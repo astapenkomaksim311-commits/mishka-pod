@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<style id="p134-hide">#menu,#hud,#runner-hud,#game,#load104{display:none!important;opacity:0!important;visibility:hidden!important}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Mishka App</title>
@@ -25420,5 +25419,23 @@ setInterval(function() {
 })();
 </script>
 <!-- ===== /ПАКЕТ 274 ===== -->
+<script>
+(function(){
+  function forceShow(){
+    var b = document.getElementById("mishka-boot");
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    var h = document.getElementById("p134-hide");
+    if (h && h.parentNode) h.parentNode.removeChild(h);
+    var m = document.getElementById("menu");
+    if (m) {
+      m.style.display = "flex";
+      m.style.opacity = "1";
+      m.style.visibility = "visible";
+    }
+  }
+  setTimeout(forceShow, 900);
+  setTimeout(forceShow, 2200);
+})();
+</script>
 </body>
 </html>
