@@ -284,6 +284,27 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 WIN_FEED_FILE = "/data/feed.json"
 WIN_FEED = {"id": 0, "title": ""}
 FEED_MIN_WIN = 1
+LIVE_WINS_FILE = "/data/live_wins.json"
+LIVE_WINS = load_json(LIVE_WINS_FILE, [])
+
+def push_live_win(kind, label, icon, uid=""):
+    try:
+        p = PLAYERS.get(str(uid)) or {}
+        who = "Стример" if p.get("hideNick") else (p.get("name") or "Игрок")
+        rec = {
+            "id": f"{int(time.time() * 1000)}_{random.randint(100, 999)}",
+            "kind": kind,
+            "label": str(label),
+            "icon": str(icon),
+            "who": str(who)[:16],
+        }
+        with LOCK:
+            LIVE_WINS.append(rec)
+            if len(LIVE_WINS) > 20:
+                LIVE_WINS[:] = LIVE_WINS[-20:]
+            save_json(LIVE_WINS_FILE, LIVE_WINS)
+    except Exception as e:
+        print("push_live_win error:", e)
 
 _FONT_CACHE = {}
 
@@ -1867,6 +1888,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     200,
                     json.dumps({"ok": True, "online": online, "total": len(players), "top": top}, ensure_ascii=False).encode("utf-8"),
                 )
+            elif self.path.startswith("/api/live_wins"):
+                with LOCK:
+                    items = list(LIVE_WINS[-20:])
+                self._reply(200, json.dumps({"ok": True, "items": items}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/requests"):
                 with LOCK:
                     lst = list(REQUESTS)
@@ -2500,7 +2525,29 @@ class ApiHandler(BaseHTTPRequestHandler):
                              round(win / max(1, price), 2), int(win),
                              extra="👑 <b>ДЖЕКПОТ!</b>" if win >= 500 else "", img="case",
                              meta={"tier_name": t_names.get(tier, tier)})
-                self._reply(200, json.dumps({"ok": True, "win": win, "stars": stars}).encode("utf-8"))
+                strip = []
+                table = CASE_PRIZE_TABLE[tier]
+                for _ in range(36):
+                    r_s = random.random()
+                    acc_s = 0.0
+                    val_s = 0
+                    for w_s, v_s in table:
+                        acc_s += w_s
+                        if r_s <= acc_s:
+                            val_s = v_s
+                            break
+                    strip.append(val_s)
+                strip[28] = win
+                if win > 0:
+                    push_live_win("stars", f"+{win} ⭐", "⭐", uid)
+                self._reply(200, json.dumps({
+                    "ok": True,
+                    "win": win,
+                    "stars": stars,
+                    "strip": strip,
+                    "winIdx": 28,
+                    "odds": [{"v": v, "p": round(w * 100, 2)} for w, v in table],
+                }).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/roll"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -2541,6 +2588,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     _pass_add_xp(uid, stake * 0.2)
                 if win:
                     threading.Timer(
+                    push_live_win("gift", g["name"], g["emoji"], uid)
                         7.2,
                         feed_win,
                         args=("⬆️ <b>Апгрейд</b>", uid, display_name(user), int(stake),
@@ -2666,27 +2714,33 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["stars"] = int(me.get("stars", 0) or 0) - bet
                     me["ts"] = time.time()
                     _pass_add_xp(uid, bet * 0.2)
-                    while True:
-                        mine = random.randint(1, 6) + random.randint(1, 6)
-                        bots = random.randint(1, 6) + random.randint(1, 6)
-                        if mine != bots:
-                            break
-                    if mine > bots:
+                    win_roll = random.random() < DICE_WIN_CHANCE
+                    pairs = [(a + b, a, b) for a in range(1, 7) for b in range(1, 7)]
+                    valid = [(s1, s2) for s1 in pairs for s2 in pairs if (s1[0] > s2[0] if win_roll else s1[0] < s2[0])]
+                    p_me, p_bot = random.choice(valid)
+                    mine, bots = p_me[0], p_bot[0]
+                    if win_roll:
                         win = int(bet * DICE_PAYOUT)
                         me["stars"] = int(me.get("stars", 0) or 0) + win
                         res = "win"
                         qprog(uid, "dice", 1)
+                        push_live_win("stars", f"+{win} ⭐", "⭐", uid)
                     else:
                         win = 0
                         res = "lose"
-                    save_players()
+                    save_players(immediate=True)
                     stars = me["stars"]
-                    if win >= FEED_MIN_WIN:
-                        feed_win("🎲 <b>Кости</b>", uid, me.get("name") or "Игрок",
-                                 int(bet), DICE_PAYOUT, int(win), img="dice")
-                self._reply(200, json.dumps({"ok": True, "you": mine, "bot": bots,
-                                             "result": res, "win": win, "stars": stars},
-                                            ensure_ascii=False).encode("utf-8"))
+                self._reply(200, json.dumps({
+                    "ok": True,
+                    "you": mine,
+                    "bot": bots,
+                    "myDice": [p_me[1], p_me[2]],
+                    "botDice": [p_bot[1], p_bot[2]],
+                    "chance": int(DICE_WIN_CHANCE * 100),
+                    "result": res,
+                    "win": win,
+                    "stars": stars,
+                }, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/pass/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -3100,6 +3154,38 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
                                              "stars": stars}).encode("utf-8"))
 
+            elif self.path.startswith("/api/ach/claim"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                aid = str(data.get("id") or "")
+                ach_rewards = {
+                    "run1": 3, "crash1": 5, "arena1": 5, "tower1": 5,
+                    "best1k": 10, "mult5": 10, "best3k": 15, "run25": 15,
+                    "crash10": 20, "streak7": 20, "best5k": 25,
+                }
+                rew = ach_rewards.get(aid, 0)
+                if not rew:
+                    self._reply(200, b'{"ok": false, "error": "bad"}')
+                    return
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    done = me.setdefault("achDone", [])
+                    if aid in done:
+                        self._reply(200, json.dumps({"ok": True, "already": True, "stars": int(me.get("stars", 0) or 0)}).encode("utf-8"))
+                        return
+                    done.append(aid)
+                    me["stars"] = int(me.get("stars", 0) or 0) + rew
+                    me["ts"] = time.time()
+                    save_players(immediate=True)
+                    stars = me["stars"]
+                push_live_win("stars", f"+{rew} ⭐", "⭐", uid)
+                self._reply(200, json.dumps({"ok": True, "reward": rew, "stars": stars}).encode("utf-8"))
             else:
                 self._reply(404, b'{"ok": false}')
         except Exception as e:
@@ -3332,7 +3418,8 @@ def qprog(uid, kind, val=1, mode="inc"):
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
 DICE_MIN = 1
 DICE_MAX = 100
-DICE_PAYOUT = 1.9
+DICE_PAYOUT = 2.0
+DICE_WIN_CHANCE = 0.48
 # ===== MISHKA PASS (ПАСС РОЯЛЬ) =====
 PASS_PRICE = 150
 PASS_STEP_XP = 100
