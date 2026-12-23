@@ -641,7 +641,7 @@ def feed_win(mode, uid, name, bet, mult, win, extra="", img="", meta=None):
             "arena": ("Арена", f"Шанс {meta.get('chance', '—')}%", "Банк раунда", f"{feed_money(meta.get('bank', win))} ⭐"),
             "case": ("Кейсы", "Звёзды", "Кейс", meta.get("tier_name", "Mishka")),
             "upgrade": ("Апгрейд", "Реальный подарок", "Шанс", f"{meta.get('chance', '—')}%"),
-            "dice": ("Кости", "Победа в дуэли", "Выплата", "×1,90"),
+            "dice": ("Кости", "Победа в дуэли", "Выплата", "×2,00"),
         }
         m_title, sub_st, s3_lbl, s3_val = mode_map.get(img, ("Игра", "Победа", "Множитель", f"×{float(mult):.2f}"))
         link = f'<a href="tg://user?id={int(uid)}">{esc(shown_name)}</a>' if uid else esc(shown_name)
@@ -1900,7 +1900,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not hasattr(ApiHandler, "_cached_html"):
                     base = os.path.dirname(os.path.abspath(__file__))
                     roots = []
-                    for r in ("/data", base, os.getcwd(), "/app", os.path.dirname(base)):
+                    for r in (base, os.getcwd(), "/app", os.path.dirname(base), "/data"):
                         if r and os.path.isdir(r) and r not in roots:
                             roots.append(r)
                     found = None
