@@ -775,7 +775,7 @@ def _apply_backup_dict(snap, overwrite=False):
 def tg_push_backup(force=False):
     global _BACKUP_DIRTY, _LAST_BACKUP_TS
     now = time.time()
-    if not force and (not _BACKUP_DIRTY or now - _LAST_BACKUP_TS < 20.0):
+    if not force and (not _BACKUP_DIRTY or now - _LAST_BACKUP_TS < 600.0):
         return False
     if not PLAYERS:
         return False
