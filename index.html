@@ -25204,5 +25204,221 @@ maskAllBalancesNow();
 })();
 </script>
 <!-- ===== /ПАКЕТ 273 ===== -->
+<!-- ===== ПАКЕТ 274 · ФИКС МИГАНИЯ PASS + ШТОРКИ ДО ПОКАЗА + LIVE-ЛЕНТА + КОЛЕСО ===== -->
+<style>
+/* 1. Плашка #m257-pass-claimed без скачков ширины и мигания */
+#m257-pass-claimed {
+  min-width: 220px !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+/* 2. Лента LIVE без пустых провалов при подмене элементов */
+#m260-live-track {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 200% !important;
+  animation: m274Marquee 24s linear infinite !important;
+}
+
+@keyframes m274Marquee {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.m260-live-chip {
+  flex: 0 0 auto !important;
+  min-width: 112px !important;
+}
+
+/* 3. Не показываем назойливый тост поверх открытого Колеса */
+body.m274-wheel-open #toast.err {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p274) return;
+window.__p274 = 1;
+
+/* 1. Стабилизируем #m257-pass-claimed на уровне сеттера textContent,
+      чтобы интервалы Пакетов 257 и 258 не перебивали текст Пакета 269 */
+var tcDesc = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+if (tcDesc && tcDesc.set && tcDesc.get) {
+  Object.defineProperty(Node.prototype, "textContent", {
+    configurable: true,
+    get: function() {
+      return tcDesc.get.call(this);
+    },
+    set: function(val) {
+      if (this && this.id === "m257-pass-claimed") {
+        var s = String(val || "");
+        if (s.indexOf("Забрано уровней:") === 0) {
+          return;
+        }
+      }
+      return tcDesc.set.call(this, val);
+    }
+  });
+}
+
+/* 2. Оборачиваем ленивые модалки (#m-cases, #m-dice, #m-quests) в нижнюю шторку
+      СИНХРОННО до показа display:flex — исчезает кадр с голым текстом без подложки */
+function wrapModalNow(modalId, sheetId) {
+  var modal = document.getElementById(modalId);
+  if (!modal || document.getElementById(sheetId)) return modal;
+  var sheet = document.createElement("div");
+  sheet.id = sheetId;
+  while (modal.firstChild) {
+    sheet.appendChild(modal.firstChild);
+  }
+  modal.appendChild(sheet);
+  return modal;
+}
+
+window.openCasesDirect = function() {
+  var btn = document.getElementById("m-case-btn");
+  if (!document.getElementById("m-cases") && btn) {
+    btn.click();
+  }
+  var modal = wrapModalNow("m-cases", "m-cases-sheet");
+  if (modal) {
+    modal.style.display = "flex";
+    document.body.classList.add("m268-overlay-open");
+  }
+  if (typeof sfx === "function") sfx("click");
+};
+
+window.openDiceDirect = function() {
+  var btn = document.getElementById("m-dice-btn");
+  if (!document.getElementById("m-dice") && btn) {
+    btn.click();
+  }
+  var modal = wrapModalNow("m-dice", "m-dice-sheet");
+  if (modal) {
+    modal.style.display = "flex";
+    document.body.classList.add("m268-overlay-open");
+  }
+  if (typeof sfx === "function") sfx("click");
+};
+
+window.openQuestsDirect = function() {
+  var btn = document.getElementById("m-q-btn");
+  if (!document.getElementById("m-quests") && btn) {
+    btn.click();
+  }
+  var modal = wrapModalNow("m-quests", "m-quests-sheet");
+  if (modal) {
+    modal.style.display = "flex";
+    document.body.classList.add("m268-overlay-open");
+  }
+  if (typeof sfx === "function") sfx("click");
+};
+
+/* 3. Убираем пустую дырку в ленте LIVE: минимум 6 карточек в половине трека */
+function padLiveTrack() {
+  var track = document.getElementById("m260-live-track");
+  if (!track) return;
+  var chips = track.querySelectorAll(".m260-live-chip");
+  if (chips.length > 0 && chips.length < 10) {
+    var baseHtml = track.innerHTML;
+    while (track.querySelectorAll(".m260-live-chip").length < 12) {
+      track.insertAdjacentHTML("beforeend", baseHtml);
+    }
+  }
+}
+setInterval(padLiveTrack, 700);
+
+/* 4. Чистое рабочее Колесо Фортуны поверх Пакетов 143 и 147:
+      не блокируем спин локальным кэшем, решение принимает сервер /api/bonus/wheel */
+var wAngle274 = 0;
+var wSpinning274 = false;
+
+window.addEventListener("click", function(e) {
+  if (!e.target || !e.target.closest) return;
+  var spinBtn = e.target.closest("#m-wspin");
+  if (!spinBtn) return;
+
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  if (wSpinning274) return;
+
+  wSpinning274 = true;
+  spinBtn.disabled = true;
+  spinBtn.textContent = "Крутим… 🎡";
+
+  apiPost("/api/bonus/wheel", {initData: (typeof tg !== "undefined" && tg.initData) ? tg.initData : ""})
+    .then(function(r) {
+      if (!r || !r.ok) {
+        wSpinning274 = false;
+        var claimed = !!(r && r.error === "claimed");
+        spinBtn.disabled = claimed;
+        spinBtn.textContent = claimed ? "Завтра снова 🌙" : "Крутить! 🎡";
+        if (claimed) {
+          try { localStorage.setItem("mWheel", JSON.stringify({day: mskDay()})); } catch (err) {}
+          var last = document.getElementById("m-wlast");
+          if (last) last.textContent = "Сегодня спин уже использован — приходи завтра 🌙";
+        } else {
+          toast("Ошибка соединения — попробуй ещё раз", true);
+        }
+        return;
+      }
+
+      var pick = Number(r.idx) || 0;
+      var targetDeg = (360 - (pick * 45) % 360) % 360;
+      var curMod = ((wAngle274 % 360) + 360) % 360;
+      var delta = (targetDeg - curMod + 360) % 360;
+      var from = wAngle274;
+      var to = wAngle274 + 360 * 6 + delta;
+      var t0 = performance.now();
+      var DUR = 3600;
+      var cv = document.getElementById("m143-wheel-cv") || document.getElementById("m-wc");
+
+      function anim(ts) {
+        var k = Math.min(1, (ts - t0) / DUR);
+        var ease = 1 - Math.pow(1 - k, 3);
+        wAngle274 = from + (to - from) * ease;
+        if (cv) cv.style.transform = "rotate(" + wAngle274.toFixed(2) + "deg)";
+        if (k < 1) {
+          requestAnimationFrame(anim);
+        } else {
+          wSpinning274 = false;
+          spinBtn.disabled = true;
+          spinBtn.textContent = "Завтра снова 🌙";
+          try { localStorage.setItem("mWheel", JSON.stringify({day: mskDay()})); } catch (err) {}
+          var lastEl = document.getElementById("m-wlast");
+          if (lastEl) lastEl.textContent = "🎉 Выпало: +" + r.reward + " ⭐";
+          if (typeof state !== "undefined" && state) {
+            state.stars = r.stars;
+            if (typeof saveState === "function") saveState();
+          }
+          toast("🎡 Колесо: +" + r.reward + " ⭐!");
+          if (typeof sfx === "function") sfx("cash");
+          if (typeof haptic === "function") haptic("success");
+          if (typeof mConfetti === "function") mConfetti(70);
+        }
+      }
+      requestAnimationFrame(anim);
+    })
+    .catch(function() {
+      wSpinning274 = false;
+      spinBtn.disabled = false;
+      spinBtn.textContent = "Крутить! 🎡";
+      toast("Ошибка соединения", true);
+    });
+}, true);
+
+setInterval(function() {
+  var mw = document.getElementById("m-wheel");
+  var isOpen = !!(mw && mw.style.display && mw.style.display !== "none");
+  document.body.classList.toggle("m274-wheel-open", isOpen);
+}, 200);
+})();
+</script>
+<!-- ===== /ПАКЕТ 274 ===== -->
 </body>
 </html>
