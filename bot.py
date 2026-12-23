@@ -2587,8 +2587,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     ghash = hashlib.sha256(seed.encode()).hexdigest()
                     _pass_add_xp(uid, stake * 0.2)
                 if win:
-                    threading.Timer(
                     push_live_win("gift", g["name"], g["emoji"], uid)
+                    threading.Timer(
                         7.2,
                         feed_win,
                         args=("⬆️ <b>Апгрейд</b>", uid, display_name(user), int(stake),
