@@ -767,6 +767,11 @@ def _apply_backup_dict(snap, overwrite=False):
                                 cur["username"] = rec["username"]
                             if rec.get("name"):
                                 cur["name"] = rec["name"]
+                            cur["achDone"] = list(rec.get("achDone", []) or [])
+                            cur["wheelDay"] = rec.get("wheelDay") or ""
+                            cur["dailyDay"] = rec.get("dailyDay") or ""
+                            cur["dailyStreak"] = int(rec.get("dailyStreak", 0) or 0)
+                            cur["passXp"] = round(float(rec.get("passXp", 0) or 0), 2)
         if isinstance(snap.get("requests"), list) and (overwrite or not REQUESTS):
             REQUESTS = list(snap["requests"])
         if isinstance(snap.get("season"), dict) and snap["season"].get("num"):
@@ -921,7 +926,7 @@ def cmd_restore(message):
 
 
 def week_num():
-    return time.strftime("%G-%V")
+    return time.strftime("%G-%V", time.gmtime(time.time() + 3 * 3600))
 
 
 CRASH_SECRET_FILE = "/data/crash_secret.txt"
@@ -1094,6 +1099,7 @@ def cr_settle_auto(idx, ms):
         cap_x = f"×{cr_mult_of(idx):.2f}".replace(".", ",")
         feed_win("🚀 <b>Краш</b>", u, nm, amt, mx2, wn, img="crash",
                  meta={"auto": True, "crash_at": cap_x})
+        push_live_win("stars", f"+{wn} ⭐", "⭐", u)
 
 
 def crash_auto_loop():
@@ -1834,6 +1840,7 @@ def arena_draw(r):
     feed_win("🏟 <b>Арена</b>", winner["uid"], winner["name"], int(winner["stake"]), float(mx), int(win),
              extra=f"🏦 Банк: {feed_money(total)} ⭐ · Игроков: {len(r['players'])}", img="arena",
              meta={"chance": round(100.0 * winner["stake"] / total, 1), "bank": total})
+    push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])
 
 
 def arena_loop():
@@ -2423,6 +2430,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         feed_win("🏰 <b>Башня</b>", uid, (me.get("name") if me else None) or "Игрок",
                                  int(tbet), float(mult), int(win),
                                  extra="👑 <b>ДЖЕКПОТ!</b> Все 9 этажей пройдены", img="tower")
+                        push_live_win("stars", f"+{int(win)} ⭐", "⭐", uid)
                         self._reply(200, json.dumps({"ok": True, "top": True, "mult": mult, "win": win,
                                                      "stars": stars, "seed": seed, "hash": ghash}).encode("utf-8"))
                         return
@@ -2469,6 +2477,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         kwargs={"extra": f"📍 Этаж {tfloor}/9", "img": "tower", "meta": {"floor_txt": f"Этаж {tfloor} из 9"}},
                         daemon=True
                     ).start()
+                    push_live_win("stars", f"+{int(win)} ⭐", "⭐", uid)
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
                                              "stars": stars, "seed": seed, "hash": ghash}).encode("utf-8"))
 
@@ -3227,6 +3236,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         kwargs={"img": "crash", "meta": {"auto": False, "crash_at": cap_f}},
                         daemon=True
                     ).start()
+                    push_live_win("stars", f"+{win_f} ⭐", "⭐", u_f)
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
                                              "stars": stars}).encode("utf-8"))
 
