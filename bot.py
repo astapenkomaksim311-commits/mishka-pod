@@ -875,6 +875,15 @@ def _backup_loop():
         tg_push_backup(force=False)
 
 
+@bot.message_handler(commands=["clearlive"])
+def cmd_clearlive(message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    with LOCK:
+        LIVE_WINS.clear()
+        save_json(LIVE_WINS_FILE, LIVE_WINS)
+    tg_push_backup(force=True)
+    bot.send_message(message.chat.id, "🧹 Лента LIVE очищена и сохранена в бэкап.")
 @bot.message_handler(commands=["backup"])
 def cmd_backup(message):
     if message.from_user.id != ADMIN_ID:
