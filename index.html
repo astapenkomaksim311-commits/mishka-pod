@@ -25974,6 +25974,340 @@ if (typeof window.laneShift === "function") {
 })();
 </script>
 <!-- ===== /ПАКЕТ 275 ===== -->
+<!-- ===== ПАКЕТ 276 · КОСТИ БЕЗ МИГАНИЯ + ТОЧНЫЙ ИКС КРАША + МГНОВЕННЫЕ ЗАДАНИЯ + СТАТИЧНАЯ LIVE-ЛЕНТА ===== -->
+<style>
+/* 1. Стабильная плашка статистики в «Костях» без дёргания ширины и текста */
+#m246-dice-cnt {
+  min-height: 24px !important;
+  white-space: nowrap !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* 2. Лента LIVE: без бесконечной прокрутки, новые выигрыши стоят на месте с плавным появлением */
+#m260-live-viewport {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: none !important;
+}
+#m260-live-viewport::-webkit-scrollbar {
+  display: none !important;
+}
+
+#m260-live-track {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  animation: none !important;
+  transform: none !important;
+}
+
+@keyframes m276CardPop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#m260-live-track .m260-live-chip.m276-pop {
+  animation: m276CardPop 0.38s cubic-bezier(0.2, 0.85, 0.3, 1) both !important;
+}
+
+#m260-live-row.m276-empty {
+  display: none !important;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p276) return;
+window.__p276 = 1;
+
+/* ===== 1. КОСТИ: единая стабильная строка без перетягивания между Пакетами 247/248/249 ===== */
+var dRolls = 0;
+var dWins = 0;
+var dStreak = 0;
+var dBest = 0;
+var diceTcDesc = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+
+function formatDiceBadge() {
+  var out = "Бросков: " + dRolls + " · Побед: " + dWins;
+  if (dStreak >= 2) out += " · 🔥 Серия: " + dStreak;
+  if (dBest >= 2) out += " · 🏆 Рекорд: " + dBest;
+  return out;
+}
+
+function paintDiceBadgeNow() {
+  var el = document.getElementById("m246-dice-cnt");
+  if (!el || !diceTcDesc || !diceTcDesc.set) return;
+  if (dRolls <= 0) {
+    el.classList.add("empty");
+    return;
+  }
+  el.classList.remove("empty");
+  el.classList.toggle("dc248-streak", dStreak >= 2);
+  diceTcDesc.set.call(el, formatDiceBadge());
+}
+
+if (diceTcDesc && diceTcDesc.set && diceTcDesc.get) {
+  Object.defineProperty(Node.prototype, "textContent", {
+    configurable: true,
+    get: function() {
+      return diceTcDesc.get.call(this);
+    },
+    set: function(val) {
+      if (this && this.id === "m246-dice-cnt") {
+        if (dRolls <= 0) return;
+        return diceTcDesc.set.call(this, formatDiceBadge());
+      }
+      return diceTcDesc.set.call(this, val);
+    }
+  });
+}
+
+/* ===== 2. КРАШ: убираем расхождение на 0.01 (точное округление вместо усечения floor) ===== */
+var SPEED_K_276 = 0.085;
+window.__crMultFromT = function(t) {
+  var s = Math.max(0, Number(t) || 0) / 1000;
+  var m = Math.exp(SPEED_K_276 * s);
+  if (m >= 25.0) return 25.0;
+  return Math.max(1.01, Math.round((m + 1e-9) * 100) / 100);
+};
+
+/* ===== 3. ЗАДАНИЯ ДНЯ + «ФИНИШ ДНЯ» (+3 ⭐): мгновенный опрос и зачисление сразу после действия ===== */
+var questCreditedIds = {};
+var questBonusCredited = false;
+var questDayKey = "";
+
+function todayKey276() {
+  return (typeof mskDay === "function") ? mskDay() : new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+}
+
+function ensureQuestDay() {
+  var d = todayKey276();
+  if (questDayKey === d) return;
+  questDayKey = d;
+  questCreditedIds = {};
+  questBonusCredited = false;
+  try {
+    var saved = JSON.parse(localStorage.getItem("m276QuestState") || "{}");
+    if (saved && saved.day === d) {
+      questCreditedIds = saved.done || {};
+      questBonusCredited = !!saved.bonus;
+    }
+  } catch (e) {}
+}
+
+function saveQuestState276() {
+  try {
+    localStorage.setItem("m276QuestState", JSON.stringify({
+      day: questDayKey,
+      done: questCreditedIds,
+      bonus: questBonusCredited
+    }));
+  } catch (e) {}
+}
+
+function renderQuestModalFromData(r) {
+  var listEl = document.getElementById("m-q-list");
+  if (!listEl || !r || !Array.isArray(r.qs)) return;
+  listEl.innerHTML = r.qs.map(function(qq) {
+    var pct = Math.min(100, Math.round(100 * (qq.prog || 0) / Math.max(1, qq.goal || 1)));
+    var right = qq.done
+      ? '<div class="m-qrew" style="color:#bbf7d0">✓ +' + qq.rew + ' ⭐</div>'
+      : '<div class="m-qrew">+' + qq.rew + ' ⭐</div>';
+    return (
+      '<div class="card m-qwrap">' +
+        '<div class="card-info">' + qq.txt +
+          (qq.done ? '' : '<div class="m-qbar"><div class="m-qfill" style="width:' + pct + '%"></div></div><div style="font-size:11px;color:#8aa">' + (qq.prog || 0) + ' / ' + qq.goal + '</div>') +
+        '</div>' + right +
+      '</div>'
+    );
+  }).join("") +
+  '<div class="card m-qwrap" style="border-color:' + (r.bonus ? '#fde68a' : '#333') + '">' +
+    '<div class="card-info">🏁 Финиш дня<div style="font-size:11px;color:#8aa">выполни все 3 задания — бонус</div></div>' +
+    '<div class="m-qrew">' + (r.bonus ? '✓ +3 ⭐' : '+3 ⭐') + '</div>' +
+  '</div>';
+}
+
+async function syncQuestsInstant() {
+  if (typeof apiPost !== "function" || typeof tg === "undefined" || !tg.initData) return;
+  ensureQuestDay();
+  try {
+    var r = await apiPost("/api/quests", {initData: tg.initData});
+    if (!r || !r.ok) return;
+
+    var qs = Array.isArray(r.qs) ? r.qs : [];
+    var deltaLocal = 0;
+    for (var i = 0; i < qs.length; i++) {
+      var qItem = qs[i];
+      if (qItem && qItem.done && !questCreditedIds[qItem.id]) {
+        questCreditedIds[qItem.id] = 1;
+        deltaLocal += Number(qItem.rew) || 0;
+      }
+    }
+    var allDone = qs.length > 0 && qs.every(function(x) { return x && x.done; });
+    if ((r.bonus || allDone) && !questBonusCredited) {
+      questBonusCredited = true;
+      deltaLocal += 3;
+    }
+
+    if (typeof state !== "undefined" && state) {
+      if (r.stars != null) {
+        state.stars = Number(r.stars);
+      } else if (deltaLocal > 0) {
+        state.stars = Math.floor(Number(state.stars) || 0) + deltaLocal;
+      }
+      if (deltaLocal > 0) {
+        saveQuestState276();
+        if (typeof saveState === "function") saveState();
+        if (typeof toast === "function") toast("📋 Награда за задание: +" + deltaLocal + " ⭐!");
+        if (typeof sfx === "function") sfx("win");
+        pushLiveEvent("stars", "+" + deltaLocal + " ⭐", "⭐", "q_" + Date.now());
+      }
+      if (typeof updateHUD === "function") updateHUD();
+    }
+    renderQuestModalFromData(r);
+  } catch (e) {}
+}
+
+/* ===== 4. ЛЕНТА LIVE: пустая при обновлении страницы, только новые выигрыши звёзд и подарков, без прокрутки ===== */
+var sessionLiveFeed = [];
+var seenLiveIds = {};
+var liveBaselineReady = false;
+
+function renderStaticLiveFeed(newestId) {
+  var row = document.getElementById("m260-live-row");
+  var track = document.getElementById("m260-live-track");
+  if (!row || !track) return;
+
+  if (!sessionLiveFeed.length) {
+    row.classList.add("m276-empty");
+    track.innerHTML = "";
+    return;
+  }
+
+  row.classList.remove("m276-empty");
+  track.innerHTML = sessionLiveFeed.map(function(it) {
+    var isNew = newestId && it.id === newestId;
+    var sub = it.kind === "gift" ? "Подарок" : "Звёзды";
+    return (
+      '<div class="m260-live-chip' + (isNew ? " m276-pop" : "") + '">' +
+        '<span style="font-size:19px">' + escH(it.icon || "⭐") + '</span>' +
+        '<div><b>' + escH(it.label) + '</b><span>' + sub + '</span></div>' +
+      '</div>'
+    );
+  }).join("");
+}
+
+function pushLiveEvent(kind, label, icon, id) {
+  var key = String(id || (kind + ":" + label + ":" + Date.now()));
+  if (seenLiveIds[key]) return;
+  seenLiveIds[key] = 1;
+  sessionLiveFeed.unshift({
+    id: key,
+    kind: kind === "gift" ? "gift" : "stars",
+    label: String(label),
+    icon: String(icon || (kind === "gift" ? "🎁" : "⭐"))
+  });
+  if (sessionLiveFeed.length > 12) sessionLiveFeed.length = 12;
+  renderStaticLiveFeed(key);
+}
+
+/* При загрузке/обновлении страницы запоминаем старые ID на сервере, чтобы лента стартовала пустой */
+async function pollNewServerWinsOnly() {
+  if (typeof apiGet !== "function") return;
+  try {
+    var r = await apiGet("/api/live_wins");
+    if (!r || !r.ok || !Array.isArray(r.items)) return;
+    if (!liveBaselineReady) {
+      for (var i = 0; i < r.items.length; i++) {
+        if (r.items[i] && r.items[i].id) seenLiveIds[String(r.items[i].id)] = 1;
+      }
+      liveBaselineReady = true;
+      renderStaticLiveFeed("");
+      return;
+    }
+    for (var j = 0; j < r.items.length; j++) {
+      var it = r.items[j];
+      if (!it || !it.id || seenLiveIds[String(it.id)]) continue;
+      if (it.kind === "gift" || it.kind === "stars") {
+        pushLiveEvent(it.kind, it.label, it.icon, it.id);
+      }
+    }
+  } catch (e) {}
+}
+
+/* Отслеживаем все ответы игровых API: обновляем Кости, мгновенно тянем Задания и добавляем только новые звёзды/подарки */
+var prevPost276 = window.apiPost;
+if (typeof prevPost276 === "function") {
+  window.apiPost = async function(ep) {
+    var res = await prevPost276.apply(this, arguments);
+    var path = String(ep || "");
+    if (res && res.ok) {
+      if (path.indexOf("/api/dice") === 0) {
+        dRolls++;
+        if (res.result === "win") {
+          dWins++;
+          dStreak++;
+          if (dStreak > dBest) dBest = dStreak;
+          if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "dice_" + Date.now());
+        } else {
+          dStreak = 0;
+        }
+        paintDiceBadgeNow();
+        setTimeout(syncQuestsInstant, 180);
+      } else if (path.indexOf("/api/crash/cashout") === 0) {
+        if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "cr_" + Date.now());
+        setTimeout(syncQuestsInstant, 180);
+      } else if (path.indexOf("/api/tower/cashout") === 0 || (path.indexOf("/api/tower/pick") === 0 && res.top)) {
+        if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "tw_" + Date.now());
+        setTimeout(syncQuestsInstant, 180);
+      } else if (path.indexOf("/api/case/open") === 0) {
+        if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "cs_" + Date.now());
+        setTimeout(syncQuestsInstant, 180);
+      } else if (path.indexOf("/api/upgrade/roll") === 0) {
+        if (res.win && res.gift) {
+          pushLiveEvent("gift", String(res.gift.name || "Подарок"), String(res.gift.emoji || "🎁"), "upg_" + Date.now());
+        }
+        setTimeout(syncQuestsInstant, 180);
+      } else if (path.indexOf("/api/crash/bet") === 0 || path.indexOf("/api/arena/bet") === 0) {
+        setTimeout(syncQuestsInstant, 180);
+      }
+    }
+    return res;
+  };
+}
+
+var prevDie276 = window.dieRunner;
+if (typeof prevDie276 === "function") {
+  window.dieRunner = function() {
+    var out = prevDie276.apply(this, arguments);
+    setTimeout(syncQuestsInstant, 600);
+    return out;
+  };
+}
+
+try { localStorage.removeItem("m275LiveWins"); } catch (e) {}
+renderStaticLiveFeed("");
+pollNewServerWinsOnly();
+setInterval(pollNewServerWinsOnly, 3500);
+setTimeout(syncQuestsInstant, 800);
+})();
+</script>
+<!-- ===== /ПАКЕТ 276 ===== -->
 <script>
 (function(){
   function forceShow(){
