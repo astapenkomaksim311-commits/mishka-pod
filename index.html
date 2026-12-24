@@ -27400,10 +27400,19 @@ paintLiveStable(true);
 async function syncSharedLive() {
   if (document.hidden || isTouchingLive || typeof apiGet !== "function") return;
   var r = await apiGet("/api/live_wins");
-  if (r && r.ok && Array.isArray(r.items)) {
-    if (mergeServerItems(r.items)) {
-      paintLiveStable(false);
+  if (!r || !r.ok || !Array.isArray(r.items)) return;
+  if (r.items.length === 0) {
+    if (orderedItems.length > 0 || lastRenderSig !== "") {
+      itemsMap = {};
+      orderedItems = [];
+      lastRenderSig = "\0";
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      paintLiveStable(true);
     }
+    return;
+  }
+  if (mergeServerItems(r.items)) {
+    paintLiveStable(false);
   }
 }
 
