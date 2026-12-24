@@ -27572,5 +27572,150 @@ window.setInterval = function(fn, delay) {
 })();
 </script>
 <!-- ===== /ПАКЕТ 282 ===== -->
+<!-- ===== ПАКЕТ 283 · 120 ГЦ ПЛАВНОСТЬ В БАШНЕ, АРЕНЕ, АПГРЕЙДЕ, КОЛЕСЕ И КЕЙСАХ + GPU-СЛОИ ===== -->
+<style>
+/* 1. Выносим все вращающиеся и сдвигающиеся элементы на отдельные GPU-слои */
+#u2-needle,
+#m279-wheel-cv,
+#m143-wheel-cv,
+#m275-reel-track,
+#ar-ball,
+#cr-timerfill,
+#ar-timerfill,
+#ps-fill,
+.tw-door,
+.ar-seg,
+.m275-die {
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* 2. Изоляция вёрстки в тяжёлых экранах — перерисовка внутри экрана не дёргает остальной DOM */
+#m260-shell,
+#m260-scroll,
+#lb-container,
+#gifts-container,
+#ps-cards,
+#inv-list,
+#m-hlist,
+#m-alist,
+#m275-case-box {
+  contain: layout style;
+}
+
+/* 3. Плавная инерция и мгновенный отклик касаний на всех кнопках и дверях */
+.tw-door,
+.ar-chip,
+.u2-chip,
+.u2-g,
+.ps-card,
+.m275-rcell,
+.m260-live-chip {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p283) return;
+window.__p283 = 1;
+
+var raf = window.requestAnimationFrame.bind(window);
+
+/* 1. Переводим полосы таймеров в Краше и Арене на плавный 120 Гц transform: scaleX вместо width */
+function patchBarToScaleX(barId) {
+  var el = document.getElementById(barId);
+  if (!el || el.__gpu283) return;
+  el.__gpu283 = 1;
+  el.style.transformOrigin = "left center";
+  el.style.transition = "none";
+  el.style.width = "100%";
+  var styleDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, "width");
+  if (!styleDesc || !styleDesc.set) return;
+  Object.defineProperty(el.style, "width", {
+    configurable: true,
+    get: function() {
+      return styleDesc.get.call(this);
+    },
+    set: function(val) {
+      var s = String(val || "").trim();
+      if (s.charAt(s.length - 1) === "%") {
+        var k = Math.max(0, Math.min(1, (parseFloat(s) || 0) / 100));
+        this.transform = "scaleX(" + k.toFixed(4) + ") translateZ(0)";
+        return;
+      }
+      return styleDesc.set.call(this, val);
+    }
+  });
+}
+
+function attachGpuBars() {
+  patchBarToScaleX("cr-timerfill");
+  patchBarToScaleX("ar-timerfill");
+}
+attachGpuBars();
+
+/* 2. Синхронизация вращения #m279-wheel-cv и шара Арены #ar-ball по реальным кадрам requestAnimationFrame */
+var origSetInterval283 = window.setInterval;
+window.setInterval = function(fn, delay) {
+  if (typeof fn === "function" && Number(delay) === 16) {
+    var alive = true;
+    var token = {__rafId: 0};
+    function tick() {
+      if (!alive) return;
+      if (!document.hidden) {
+        try { fn(); } catch (e) {}
+      }
+      token.__rafId = raf(tick);
+    }
+    token.__rafId = raf(tick);
+    token.__stop = function() {
+      alive = false;
+      try { cancelAnimationFrame(token.__rafId); } catch (e) {}
+    };
+    return token;
+  }
+  return origSetInterval283.apply(this, arguments);
+};
+
+var origClearInterval283 = window.clearInterval;
+window.clearInterval = function(id) {
+  if (id && typeof id === "object" && typeof id.__stop === "function") {
+    id.__stop();
+    return;
+  }
+  return origClearInterval283.apply(this, arguments);
+};
+
+/* 3. Мягкое пробуждение всех экранов при возврате в Telegram из фона */
+document.addEventListener("visibilitychange", function() {
+  if (document.hidden) return;
+  raf(function() {
+    attachGpuBars();
+    if (typeof isCrash !== "undefined" && isCrash && typeof crashPoll === "function") {
+      crashPoll();
+    }
+    if (typeof isArena !== "undefined" && isArena && typeof arPoll === "function") {
+      arPoll(true);
+    }
+    if (typeof isRunner !== "undefined" && isRunner && typeof resize3d === "function") {
+      resize3d();
+    }
+  });
+});
+
+/* 4. Очищаем залипшие слои will-change после завершения анимации конфетти */
+var confettiNode = document.getElementById("m-confetti");
+if (confettiNode) {
+  confettiNode.style.willChange = "transform";
+  confettiNode.style.transform = "translateZ(0)";
+}
+})();
+</script>
+<!-- ===== /ПАКЕТ 283 ===== -->
 </body>
 </html>
