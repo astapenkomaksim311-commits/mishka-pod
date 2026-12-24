@@ -1903,8 +1903,16 @@ class ApiHandler(BaseHTTPRequestHandler):
     timeout = 15
 
     def _reply(self, code, body, ctype="application/json; charset=utf-8"):
+        ae = (self.headers.get("Accept-Encoding") or "").lower()
+        use_gzip = "gzip" in ae and len(body) > 1024
+        if use_gzip:
+            import gzip
+            body = gzip.compress(body, compresslevel=5)
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         if "text/html" in ctype:
             self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Access-Control-Allow-Origin", "*")
