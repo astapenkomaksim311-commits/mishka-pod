@@ -26326,5 +26326,99 @@ setTimeout(syncQuestsInstant, 800);
   setTimeout(forceShow, 2200);
 })();
 </script>
+<!-- ===== ПАКЕТ 277 · ПОЛНЫЙ ФИКС МИГАНИЯ КОСТЕЙ + ПОДПИСЬ ×2.0 + ЧИСТАЯ СТАТИЧНАЯ LIVE-ЛЕНТА + ДОСТИЖЕНИЯ ===== -->
+<style>
+/* Прячем дублирующий бейдж Пакета 249 — вся строка рендерится целиком одним узлом */
+#m246-dice-cnt .dc249-best {
+  display: none !important;
+}
+
+#m246-dice-cnt {
+  min-height: 24px !important;
+  white-space: nowrap !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+#m260-live-track {
+  animation: none !important;
+  transform: none !important;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p277) return;
+window.__p277 = 1;
+
+/* 1. Обновляем подпись на карточке «Кости-дуэль» во вкладке «Игры» (×1.9 -> ×2.0) */
+function fixDiceCardSubtitle() {
+  var card = document.querySelector('#m260-shell .m260-game-card[data-act="dice"] small');
+  if (card && card.textContent.indexOf("1.9") >= 0) {
+    card.textContent = "Два кубика против соперника · ×2.0";
+  }
+}
+fixDiceCardSubtitle();
+
+/* 2. Убираем конфликт Пакетов 247/248/249 в «Костях»: запрещаем вставлять дочерний .dc249-best */
+var origAppend = Element.prototype.appendChild;
+Element.prototype.appendChild = function(node) {
+  if (
+    this &&
+    this.id === "m246-dice-cnt" &&
+    node &&
+    node.classList &&
+    node.classList.contains("dc249-best")
+  ) {
+    return node;
+  }
+  return origAppend.call(this, node);
+};
+
+/* 3. Блокируем перезапись ленты LIVE старыми записями из Пакетов 261 и 275:
+      показываем ТОЛЬКО новые выигрыши звёзд и подарков, полученные после загрузки страницы */
+var allowedLiveHtml = "";
+var liveTrackDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+
+if (liveTrackDesc && liveTrackDesc.set && liveTrackDesc.get) {
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    configurable: true,
+    get: function() {
+      return liveTrackDesc.get.call(this);
+    },
+    set: function(html) {
+      if (this && this.id === "m260-live-track") {
+        var s = String(html || "");
+        if (s.indexOf("m261-live") >= 0 || s.indexOf("m261-lb") >= 0) {
+          return;
+        }
+        if (s && s.indexOf("m276-pop") < 0 && s !== allowedLiveHtml) {
+          return;
+        }
+        allowedLiveHtml = s;
+      }
+      return liveTrackDesc.set.call(this, html);
+    }
+  });
+}
+
+try { localStorage.removeItem("m275LiveWins"); } catch (e) {}
+var row0 = document.getElementById("m260-live-row");
+var track0 = document.getElementById("m260-live-track");
+if (row0 && track0) {
+  row0.classList.add("m276-empty");
+  liveTrackDesc.set.call(track0, "");
+}
+
+/* 4. Повторная проверка достижений сразу при открытии окна #m-ach */
+document.addEventListener("click", function(e) {
+  if (e.target && e.target.closest && e.target.closest('[data-act="ach"]')) {
+    if (typeof saveState === "function") setTimeout(saveState, 40);
+  }
+}, true);
+})();
+</script>
+<!-- ===== /ПАКЕТ 277 ===== -->
 </body>
 </html>
