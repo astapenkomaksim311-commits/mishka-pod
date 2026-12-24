@@ -26232,46 +26232,6 @@ async function pollNewServerWinsOnly() {
   } catch (e) {}
 }
 
-/* Отслеживаем все ответы игровых API: обновляем Кости, мгновенно тянем Задания и добавляем только новые звёзды/подарки */
-var prevPost276 = window.apiPost;
-if (typeof prevPost276 === "function") {
-  window.apiPost = async function(ep) {
-    var res = await prevPost276.apply(this, arguments);
-    var path = String(ep || "");
-    if (res && res.ok) {
-      if (path.indexOf("/api/dice") === 0) {
-        dRolls++;
-        if (res.result === "win") {
-          dWins++;
-          dStreak++;
-          if (dStreak > dBest) dBest = dStreak;
-          if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "dice_" + Date.now());
-        } else {
-          dStreak = 0;
-        }
-        paintDiceBadgeNow();
-        setTimeout(syncQuestsInstant, 180);
-      } else if (path.indexOf("/api/crash/cashout") === 0) {
-        if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "cr_" + Date.now());
-        setTimeout(syncQuestsInstant, 180);
-      } else if (path.indexOf("/api/tower/cashout") === 0 || (path.indexOf("/api/tower/pick") === 0 && res.top)) {
-        if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "tw_" + Date.now());
-        setTimeout(syncQuestsInstant, 180);
-      } else if (path.indexOf("/api/case/open") === 0) {
-        if (Number(res.win) > 0) pushLiveEvent("stars", "+" + res.win + " ⭐", "⭐", "cs_" + Date.now());
-        setTimeout(syncQuestsInstant, 180);
-      } else if (path.indexOf("/api/upgrade/roll") === 0) {
-        if (res.win && res.gift) {
-          pushLiveEvent("gift", String(res.gift.name || "Подарок"), String(res.gift.emoji || "🎁"), "upg_" + Date.now());
-        }
-        setTimeout(syncQuestsInstant, 180);
-      } else if (path.indexOf("/api/crash/bet") === 0 || path.indexOf("/api/arena/bet") === 0) {
-        setTimeout(syncQuestsInstant, 180);
-      }
-    }
-    return res;
-  };
-}
 
 var prevPost276 = window.apiPost;
 if (typeof prevPost276 === "function") {
