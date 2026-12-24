@@ -27299,6 +27299,8 @@ function itemKey(it) {
   return String(it.kind || "stars") + "|" + String(it.label || "") + "|" + String(it.icon || "");
 }
 
+var htmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+
 function mergeServerItems(rawList) {
   if (!Array.isArray(rawList)) return false;
   var changed = false;
@@ -27306,17 +27308,31 @@ function mergeServerItems(rawList) {
     var it = rawList[i];
     if (!it || (it.kind !== "stars" && it.kind !== "gift")) continue;
     var k = itemKey(it);
-    if (!k || itemsMap[k]) continue;
+    if (!k) continue;
+    var tsVal = Number(it.ts || 0);
+    if (itemsMap[k]) {
+      if (tsVal > Number(itemsMap[k].ts || 0)) {
+        itemsMap[k].ts = tsVal;
+        changed = true;
+      }
+      continue;
+    }
     itemsMap[k] = {
       id: k,
       kind: it.kind,
       label: String(it.label || ""),
-      icon: String(it.icon || (it.kind === "gift" ? "🎁" : "⭐"))
+      icon: String(it.icon || (it.kind === "gift" ? "🎁" : "⭐")),
+      ts: tsVal
     };
     changed = true;
   }
   if (changed) {
-    orderedItems = Object.keys(itemsMap).map(function(k) { return itemsMap[k]; }).slice(-20).reverse();
+    orderedItems = Object.keys(itemsMap)
+      .map(function(k) { return itemsMap[k]; })
+      .sort(function(a, b) {
+        return Number(b.ts || 0) - Number(a.ts || 0);
+      })
+      .slice(0, 20);
     try { localStorage.setItem(STORE_KEY, JSON.stringify(orderedItems)); } catch (e) {}
   }
   return changed;
@@ -27336,7 +27352,6 @@ function paintLiveStable(force) {
   lastRenderSig = sig;
 
   var prevScroll = vp ? vp.scrollLeft : 0;
-  var desc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
   var html = "";
   if (!orderedItems.length) {
     html = '<div id="m279-live-wait">Ожидаем новые звёзды и подарки…</div>';
@@ -27344,7 +27359,7 @@ function paintLiveStable(force) {
     html = orderedItems.map(function(it) {
       var sub = it.kind === "gift" ? "Подарок" : "Звёзды";
       return (
-        '<div class="m260-live-chip" data-live-id="' + esc281(it.id) + '">' +
+        '<div class="m260-live-chip m276-pop" data-live-id="' + esc281(it.id) + '">' +
           '<span style="font-size:19px">' + esc281(it.icon) + '</span>' +
           '<div><b>' + esc281(it.label) + '</b><span>' + sub + '</span></div>' +
         '</div>'
@@ -27352,14 +27367,13 @@ function paintLiveStable(force) {
     }).join("");
   }
 
-  if (desc && desc.set) desc.set.call(track, html);
+  if (htmlDesc && htmlDesc.set) htmlDesc.set.call(track, html);
   else track.innerHTML = html;
 
   if (vp && prevScroll > 0) vp.scrollLeft = prevScroll;
 }
 
 /* Глушим любые сторонние перезаписи #m260-live-track из Пакетов 261, 274, 275, 276 и 277 */
-var htmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
 if (htmlDesc && htmlDesc.set && htmlDesc.get) {
   Object.defineProperty(Element.prototype, "innerHTML", {
     configurable: true,
@@ -27537,9 +27551,6 @@ function highRefreshFrame(now) {
       var alpha = 1 - Math.exp(-16 * dt);
       bearX += (targetX - bearX) * alpha;
       r3d.bear.position.x = bearX;
-    }
-    if (typeof isCrash !== "undefined" && isCrash && typeof drawCrash === "function") {
-      drawCrash();
     }
   }
   requestAnimationFrame(highRefreshFrame);
