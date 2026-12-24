@@ -1930,6 +1930,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -3620,7 +3621,12 @@ def admin_upload_html(message):
         bot.send_message(message.chat.id, f"❌ Ошибка: {e}")
 
 def run_bot():
-    bot.infinity_polling(timeout=25, long_polling_timeout=25)
+    while True:
+        try:
+            bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)
+        except Exception as e:
+            print("infinity_polling error:", e)
+            time.sleep(3)
 
 if __name__ == "__main__":
     threading.Thread(target=_players_flush_loop, daemon=True).start()
