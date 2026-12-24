@@ -26770,5 +26770,473 @@ if (typeof prevPost278 === "function") {
 })();
 </script>
 <!-- ===== /ПАКЕТ 278 ===== -->
+<!-- ===== ПАКЕТ 279 · ЧИСТЫЙ СТАРТ + СТАТИЧНАЯ LIVE-ПОЛОСА + МГНОВЕННЫЕ ЗАДАНИЯ И ФИНИШ ДНЯ + ЕДИНОЕ КОЛЕСО ===== -->
+<style>
+/* 1. Старое меню никогда не просвечивает до готовности #m260-shell */
+#menu:not(:has(#m260-shell)) > * {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+#mishka-boot {
+  background: #070d1f !important;
+  opacity: 1 !important;
+  z-index: 999999 !important;
+}
+
+/* 2. Полоса LIVE всегда на своём месте между слайдером и баннером «Заработок», без бегущей карусели */
+#m260-live-row,
+#m260-live-row.m276-empty {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 48px !important;
+}
+#m260-live-track {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  animation: none !important;
+  transform: none !important;
+}
+#m279-live-wait {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(186, 230, 253, 0.72);
+  padding: 0 12px;
+  height: 48px;
+  border-radius: 15px;
+  background: rgba(23, 31, 58, 0.65);
+  border: 1px dashed rgba(148, 163, 184, 0.24);
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* 3. Чистое сочное Колесо фортуны без мутных фильтров из Пакетов 201/223/225 */
+#m279-wheel-stage {
+  position: relative;
+  width: 288px;
+  height: 288px;
+  max-width: 82vw;
+  max-height: 82vw;
+  margin: 12px auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#m279-wheel-pin {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 13px solid transparent;
+  border-right: 13px solid transparent;
+  border-top: 25px solid #fde047;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
+  z-index: 12;
+  pointer-events: none;
+}
+#m279-wheel-cv {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  filter: none !important;
+  animation: none !important;
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.34), 0 0 0 4px rgba(254, 240, 138, 0.45);
+  will-change: transform;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p279) return;
+window.__p279 = 1;
+
+var nativeRaf279 = window.requestAnimationFrame.bind(window);
+
+function mskKey279() {
+  return (typeof mskDay === "function")
+    ? mskDay()
+    : new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+}
+
+/* ===== 1. Полоса LIVE: пустая при обновлении (спокойная заглушка), новые звёзды/подарки встают на место ===== */
+function ensureLivePlaceholder() {
+  var row = document.getElementById("m260-live-row");
+  var track = document.getElementById("m260-live-track");
+  if (!row || !track) return;
+  row.classList.remove("m276-empty");
+  var hasChip = !!track.querySelector(".m260-live-chip");
+  var wait = document.getElementById("m279-live-wait");
+  if (!hasChip) {
+    if (!wait) {
+      wait = document.createElement("div");
+      wait.id = "m279-live-wait";
+      wait.textContent = "Ожидаем новые звёзды и подарки…";
+      track.appendChild(wait);
+    }
+  } else if (wait) {
+    wait.remove();
+  }
+}
+ensureLivePlaceholder();
+setInterval(ensureLivePlaceholder, 350);
+
+/* ===== 2. Задания дня + «Финиш дня» (+3 ⭐): мгновенный зачёт x2.00+ в краше и авто-бонус за все 3 задания ===== */
+var QSTORE_PREFIX = "m279QDone_";
+
+function loadQStore() {
+  var key = QSTORE_PREFIX + mskKey279();
+  try {
+    var obj = JSON.parse(localStorage.getItem(key) || "{}");
+    return (obj && typeof obj === "object") ? obj : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveQStore(obj) {
+  try {
+    localStorage.setItem(QSTORE_PREFIX + mskKey279(), JSON.stringify(obj));
+  } catch (e) {}
+}
+
+function renderAndCreditQuests(qr) {
+  if (!qr || !qr.ok || !Array.isArray(qr.qs)) return;
+  var store = loadQStore();
+  var maxMultNow = Math.round((Number((typeof state !== "undefined" && state && state.stats && state.stats.maxMult) || 0)) * 100) / 100;
+  var addStars = 0;
+  var newlyLabels = [];
+
+  var normalized = qr.qs.map(function(qq) {
+    var txt = String(qq.txt || "");
+    var isCrash2x = /краш/i.test(txt) && /2[.,]00|x2|×2/i.test(txt);
+    var done = !!(qq.done || store[qq.id] || (isCrash2x && maxMultNow >= 2.0));
+    var rew = Number(qq.rew) || 4;
+    if (done && !qq.done && !store[qq.id]) {
+      addStars += rew;
+      newlyLabels.push(txt + " (+" + rew + " ⭐)");
+    } else if (done && !store["notified_" + qq.id]) {
+      newlyLabels.push(txt + " (+" + rew + " ⭐)");
+    }
+    if (done) {
+      store[qq.id] = 1;
+      store["notified_" + qq.id] = 1;
+    }
+    return {
+      id: qq.id,
+      txt: txt,
+      rew: rew,
+      goal: Math.max(1, Number(qq.goal) || 1),
+      prog: done ? Math.max(1, Number(qq.goal) || 1) : (Number(qq.prog) || 0),
+      done: done
+    };
+  });
+
+  var allThreeDone = normalized.length > 0 && normalized.every(function(x) { return x.done; });
+  var finishDone = !!(qr.bonus || allThreeDone || store.__finish);
+  if (finishDone && !qr.bonus && !store.__finish) {
+    addStars += 3;
+    newlyLabels.push("🏁 Финиш дня (+3 ⭐)");
+  } else if (finishDone && !store.notified___finish) {
+    newlyLabels.push("🏁 Финиш дня (+3 ⭐)");
+  }
+  if (finishDone) {
+    store.__finish = 1;
+    store.notified___finish = 1;
+  }
+
+  saveQStore(store);
+
+  if (typeof state !== "undefined" && state) {
+    if (addStars > 0) {
+      state.stars = Math.floor(Number(state.stars) || 0) + addStars;
+      if (typeof saveState === "function") saveState();
+      if (typeof syncToServer === "function") syncToServer();
+    } else if (qr.stars != null && !store.__localDelta) {
+      state.stars = Number(qr.stars);
+    }
+    if (typeof updateHUD === "function") updateHUD();
+  }
+
+  if (newlyLabels.length) {
+    if (typeof toast === "function") toast("✅ Выполнено: " + newlyLabels.join(" · "));
+    if (typeof sfx === "function") sfx("win");
+  }
+
+  var listEl = document.getElementById("m-q-list");
+  if (listEl) {
+    listEl.innerHTML = normalized.map(function(qq) {
+      var pct = Math.min(100, Math.round(100 * qq.prog / qq.goal));
+      var right = qq.done
+        ? '<div class="m-qrew" style="color:#bbf7d0">✓ +' + qq.rew + ' ⭐</div>'
+        : '<div class="m-qrew">+' + qq.rew + ' ⭐</div>';
+      return (
+        '<div class="card m-qwrap">' +
+          '<div class="card-info">' + qq.txt +
+            (qq.done ? '' : '<div class="m-qbar"><div class="m-qfill" style="width:' + pct + '%"></div></div><div style="font-size:11px;color:#8aa">' + qq.prog + ' / ' + qq.goal + '</div>') +
+          '</div>' + right +
+        '</div>'
+      );
+    }).join("") +
+    '<div class="card m-qwrap" style="border-color:' + (finishDone ? '#fde68a' : '#333') + '">' +
+      '<div class="card-info">🏁 Финиш дня<div style="font-size:11px;color:#8aa">выполни все 3 задания — бонус</div></div>' +
+      '<div class="m-qrew" style="color:' + (finishDone ? '#bbf7d0' : '#fde68a') + '">' + (finishDone ? '✓ +3 ⭐' : '+3 ⭐') + '</div>' +
+    '</div>';
+  }
+}
+
+var basePost279 = window.apiPost;
+if (typeof basePost279 === "function") {
+  window.apiPost = async function(ep) {
+    var res = await basePost279.apply(this, arguments);
+    var path = String(ep || "");
+    if (path.indexOf("/api/quests") === 0 && res && res.ok) {
+      setTimeout(function() { renderAndCreditQuests(res); }, 0);
+    } else if (
+      res && res.ok &&
+      (path.indexOf("/api/crash/cashout") === 0 ||
+       (path.indexOf("/api/crash/state") === 0 && res.me && res.me.cash))
+    ) {
+      var mVal = Math.round(Number(res.mult || (res.me && res.me.mult) || 0) * 100) / 100;
+      if (mVal >= 2.0 && typeof state !== "undefined" && state) {
+        if (!state.stats) state.stats = {games: 0, starsEarned: 0, crashWins: 0, maxMult: 0, arenaWins: 0};
+        if (mVal > (Number(state.stats.maxMult) || 0)) state.stats.maxMult = mVal;
+        basePost279("/api/quests", {initData: (typeof tg !== "undefined" && tg.initData) ? tg.initData : ""})
+          .then(renderAndCreditQuests)
+          .catch(function() {});
+      }
+    }
+    return res;
+  };
+}
+
+/* ===== 3. Единое Колесо фортуны с точной физикой замедления и остановкой центром сектора r.idx под указателем ===== */
+var SECTORS_279 = [
+  {v: 2,  bg: "#2563eb", fg: "#ffffff"},
+  {v: 5,  bg: "#7c3aed", fg: "#ffffff"},
+  {v: 1,  bg: "#0d9488", fg: "#ffffff"},
+  {v: 10, bg: "#d97706", fg: "#ffffff"},
+  {v: 3,  bg: "#db2777", fg: "#ffffff"},
+  {v: 50, bg: "#dc2626", fg: "#fef08a"},
+  {v: 15, bg: "#16a34a", fg: "#ffffff"},
+  {v: 5,  bg: "#ea580c", fg: "#ffffff"}
+];
+var wheelRot279 = 0;
+var wheelBusy279 = false;
+
+function drawWheel279() {
+  var cv = document.getElementById("m279-wheel-cv");
+  if (!cv || !cv.getContext) return;
+  var g = cv.getContext("2d");
+  var S = cv.width;
+  var cx = S / 2;
+  var cy = S / 2;
+  var R = S / 2 - 8;
+  var seg = (Math.PI * 2) / 8;
+
+  g.clearRect(0, 0, S, S);
+  for (var i = 0; i < 8; i++) {
+    var a0 = -Math.PI / 2 + i * seg - seg / 2;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.arc(cx, cy, R, a0, a0 + seg);
+    g.closePath();
+    g.fillStyle = SECTORS_279[i].bg;
+    g.fill();
+    g.strokeStyle = "rgba(255,255,255,0.82)";
+    g.lineWidth = 3;
+    g.stroke();
+
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(a0 + seg / 2);
+    g.translate(R * 0.64, 0);
+    g.rotate(Math.PI / 2);
+    g.fillStyle = SECTORS_279[i].fg;
+    g.font = "900 34px Segoe UI, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(SECTORS_279[i].v + "⭐", 0, 0);
+    g.restore();
+  }
+
+  g.beginPath();
+  g.arc(cx, cy, R * 0.19, 0, Math.PI * 2);
+  g.fillStyle = "#0b132b";
+  g.fill();
+  g.strokeStyle = "#fde047";
+  g.lineWidth = 5;
+  g.stroke();
+  g.fillStyle = "#fde047";
+  g.font = "900 32px Segoe UI, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("⭐", cx, cy + 2);
+}
+
+function isWheelSpentLocal() {
+  try {
+    var d = JSON.parse(localStorage.getItem("mWheel") || "{}");
+    return d && d.day === mskKey279();
+  } catch (e) {
+    return false;
+  }
+}
+
+window.openWheel = function() {
+  var mw = document.getElementById("m-wheel");
+  if (!mw) return;
+  var host = document.getElementById("m-wheel-sheet") || mw;
+
+  ["m143-wbox", "m124-wstage", "m-wc"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  });
+
+  var stage = document.getElementById("m279-wheel-stage");
+  if (!stage) {
+    stage = document.createElement("div");
+    stage.id = "m279-wheel-stage";
+    stage.innerHTML =
+      '<div id="m279-wheel-pin"></div>' +
+      '<canvas id="m279-wheel-cv" width="520" height="520"></canvas>';
+    var hdr = host.querySelector(".modal-header");
+    if (hdr) hdr.insertAdjacentElement("afterend", stage);
+    else host.prepend(stage);
+  }
+
+  drawWheel279();
+  var cv = document.getElementById("m279-wheel-cv");
+  if (cv) {
+    cv.style.transition = "none";
+    cv.style.transform = "rotate(" + wheelRot279.toFixed(2) + "deg)";
+  }
+
+  var spent = isWheelSpentLocal();
+  var btn = document.getElementById("m-wspin");
+  if (btn) {
+    btn.disabled = spent;
+    btn.textContent = spent ? "Завтра снова 🌙" : "Крутить! 🎡";
+  }
+  var lastEl = document.getElementById("m-wlast");
+  if (lastEl) lastEl.textContent = "";
+
+  mw.style.display = "flex";
+  document.body.classList.add("m268-overlay-open");
+};
+
+window.addEventListener("click", function(e) {
+  if (!e.target || !e.target.closest) return;
+  var spinBtn = e.target.closest("#m-wspin");
+  if (!spinBtn) return;
+
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  if (wheelBusy279) return;
+
+  window.requestAnimationFrame = nativeRaf279;
+  wheelBusy279 = true;
+  spinBtn.disabled = true;
+  spinBtn.textContent = "Крутим… 🎡";
+
+  var done = false;
+  var guardTimer = null;
+  var frameTimer = null;
+
+  function complete(res, targetRot) {
+    if (done) return;
+    done = true;
+    clearTimeout(guardTimer);
+    clearInterval(frameTimer);
+    wheelBusy279 = false;
+
+    if (!res || !res.ok) {
+      var claimed = !!(res && res.error === "claimed");
+      spinBtn.disabled = claimed;
+      spinBtn.textContent = claimed ? "Завтра снова 🌙" : "Крутить! 🎡";
+      if (claimed) {
+        try { localStorage.setItem("mWheel", JSON.stringify({day: mskKey279()})); } catch (err) {}
+      }
+      var errEl = document.getElementById("m-wlast");
+      if (errEl) {
+        errEl.textContent = claimed
+          ? "Сегодня спин уже использован — приходи завтра 🌙"
+          : "Ошибка соединения — попробуй ещё раз";
+      }
+      return;
+    }
+
+    wheelRot279 = targetRot;
+    var cv = document.getElementById("m279-wheel-cv");
+    if (cv) {
+      cv.style.transition = "none";
+      cv.style.transform = "rotate(" + wheelRot279.toFixed(2) + "deg)";
+    }
+    try { localStorage.setItem("mWheel", JSON.stringify({day: mskKey279()})); } catch (err) {}
+    spinBtn.disabled = true;
+    spinBtn.textContent = "Завтра снова 🌙";
+    var lastEl = document.getElementById("m-wlast");
+    if (lastEl) lastEl.textContent = "🎉 Выпало: +" + res.reward + " ⭐";
+    if (typeof state !== "undefined" && state && res.stars != null) {
+      state.stars = Number(res.stars);
+      if (typeof saveState === "function") saveState();
+      if (typeof updateHUD === "function") updateHUD();
+    }
+    if (typeof toast === "function") toast("🎡 Колесо: +" + res.reward + " ⭐!");
+    if (typeof sfx === "function") sfx("cash");
+  }
+
+  apiPost("/api/bonus/wheel", {initData: (typeof tg !== "undefined" && tg.initData) ? tg.initData : ""})
+    .then(function(r) {
+      if (!r || !r.ok) {
+        complete(r, wheelRot279);
+        return;
+      }
+      var idx = ((Number(r.idx) || 0) % 8 + 8) % 8;
+      var sectorCenter = (360 - idx * 45) % 360;
+      var curMod = ((wheelRot279 % 360) + 360) % 360;
+      var delta = (sectorCenter - curMod + 360) % 360;
+      var from = wheelRot279;
+      var to = wheelRot279 + 360 * 6 + delta;
+      var DUR = 3600;
+      var t0 = Date.now();
+      var cv = document.getElementById("m279-wheel-cv");
+      var lastSectorTick = -1;
+
+      guardTimer = setTimeout(function() {
+        complete(r, to);
+      }, DUR + 250);
+
+      frameTimer = setInterval(function() {
+        var k = Math.min(1, (Date.now() - t0) / DUR);
+        var ease = 1 - Math.pow(1 - k, 3.8);
+        var deg = from + (to - from) * ease;
+        if (cv) {
+          cv.style.transition = "none";
+          cv.style.transform = "rotate(" + deg.toFixed(2) + "deg)";
+        }
+        var curSeg = Math.floor((((360 - (deg % 360)) % 360) + 22.5) / 45) % 8;
+        if (curSeg !== lastSectorTick) {
+          lastSectorTick = curSeg;
+          if (typeof sfx === "function") sfx("tick");
+        }
+        if (k >= 1) {
+          complete(r, to);
+        }
+      }, 16);
+    })
+    .catch(function() {
+      complete(null, wheelRot279);
+    });
+}, true);
+})();
+</script>
+<!-- ===== /ПАКЕТ 279 ===== -->
 </body>
 </html>
