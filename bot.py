@@ -393,13 +393,17 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
         b = int(34 + t * 24)
         draw.line([(0, row), (W, row)], fill=(r, g, b))
 
-    # 1. Внешняя карточка
-    draw.rounded_rectangle([14 * S, 14 * S, W - 14 * S, H - 14 * S], radius=34 * S, fill="#0f172a", outline="#334155", width=3 * S)
+    # 1. Внешняя карточка в зимней золотой рамке со снежинками
+    draw.rounded_rectangle([14 * S, 14 * S, W - 14 * S, H - 14 * S], radius=34 * S, fill="#091a19", outline="#fde047", width=3 * S)
+    for sx, sy in ((180, 48), (340, 32), (510, 56), (690, 44), (740, 128), (62, 134)):
+        _draw_star(draw, sx * S, sy * S, 7 * S, 3 * S, "#e0f2fe")
 
-    # 2. Шапка
+    # 2. Шапка с праздничной ёлкой
     _draw_bear_badge(draw, 38 * S, 30 * S, 52 * S)
+    draw.polygon([(112 * S, 34 * S), (100 * S, 72 * S), (124 * S, 72 * S)], fill="#10b981")
+    _draw_star(draw, 112 * S, 32 * S, 7 * S, 3 * S, "#fde047")
     f_brand = _get_font(32 * S, bold=True)
-    draw.text((104 * S, 38 * S), "Mishka Game", fill="#f8fafc", font=f_brand)
+    draw.text((134 * S, 38 * S), "Mishka Game · 2027", fill="#fef9c3", font=f_brand)
 
     badge_colors = {
         "crash": "#0284c7", "tower": "#7c3aed", "arena": "#e11d48",
@@ -660,7 +664,7 @@ def feed_win(mode, uid, name, bet, mult, win, extra="", img="", meta=None):
         }
         m_title, sub_st, s3_lbl, s3_val = mode_map.get(img, ("Игра", "Победа", "Множитель", f"×{float(mult):.2f}"))
         link = f'<a href="tg://user?id={int(uid)}">{esc(shown_name)}</a>' if uid else esc(shown_name)
-        caption = f"<b>{link}</b> выигрывает <b>{feed_money(win)} ⭐</b> в режиме «{m_title}»"
+        caption = f"🎄 <b>{link}</b> выигрывает <b>{feed_money(win)} ⭐</b> в режиме «{m_title}» · с наступающим 2027!"
         if extra:
             caption += f"\n{extra}"
         try:
