@@ -289,17 +289,27 @@ LIVE_WINS = load_json(LIVE_WINS_FILE, [])
 
 def push_live_win(kind, label, icon, uid=""):
     try:
+        now = time.time()
         with LOCK:
             p = PLAYERS.get(str(uid)) or {}
             who = "Стример" if p.get("hideNick") else (p.get("name") or "Игрок")
-        rec = {
-            "id": f"{int(time.time() * 1000)}_{random.randint(100, 999)}",
-            "kind": kind,
-            "label": str(label),
-            "icon": str(icon),
-            "who": str(who)[:16],
-        }
-        with LOCK:
+            rec = {
+                "id": f"{int(now * 1000)}_{random.randint(100, 999)}",
+                "kind": kind,
+                "label": str(label),
+                "icon": str(icon),
+                "who": str(who)[:16],
+                "ts": now,
+            }
+            if LIVE_WINS:
+                prev = LIVE_WINS[-1]
+                if (
+                    prev.get("kind") == rec["kind"]
+                    and prev.get("label") == rec["label"]
+                    and prev.get("who") == rec["who"]
+                    and (now - float(prev.get("ts", 0) or 0)) < 3.0
+                ):
+                    return
             LIVE_WINS.append(rec)
             if len(LIVE_WINS) > 20:
                 LIVE_WINS[:] = LIVE_WINS[-20:]
