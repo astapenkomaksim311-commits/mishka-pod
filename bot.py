@@ -726,12 +726,13 @@ def _build_backup_bytes():
             "season": SEASON,
             "promos": PROMOS,
             "wd_history": WD_HISTORY,
+            "live_wins": LIVE_WINS[-20:],
         }
     return json.dumps(snap, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def _apply_backup_dict(snap, overwrite=False):
-    global PLAYERS, REQUESTS, SEASON, PROMOS, WD_HISTORY
+    global PLAYERS, REQUESTS, SEASON, PROMOS, WD_HISTORY, LIVE_WINS
     if not isinstance(snap, dict):
         return False
     with LOCK:
@@ -770,6 +771,9 @@ def _apply_backup_dict(snap, overwrite=False):
         save_json(SEASON_FILE, SEASON)
         save_json(PROMOS_FILE, PROMOS)
         save_json(WD_HISTORY_FILE, WD_HISTORY)
+        if isinstance(snap.get("live_wins"), list) and (overwrite or len(snap["live_wins"]) > len(LIVE_WINS)):
+            LIVE_WINS = list(snap["live_wins"][-20:])
+            save_json(LIVE_WINS_FILE, LIVE_WINS)
     return True
 
 
