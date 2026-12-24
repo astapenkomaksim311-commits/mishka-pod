@@ -1144,7 +1144,7 @@ else{btn.className='';btn.innerText='Сделать ставку ⭐'}
 const sec=Math.ceil(left/1000);
 if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
 if(crBoomAnim>0){mEl.className='boom';mEl.textContent='💥 x'+crBoomX.toFixed(2);wEl.textContent=''}
-else{mEl.className=sec<=3?'pulse':'';mEl.textContent='x1.01';mEl.style.color=crColor(1);wEl.textContent=''}}
+else{mEl.className=sec<=3?'pulse':'';mEl.textContent='x1.00';mEl.style.color=crColor(1);wEl.textContent=''}}
 else{
 const t=Math.min(off-BET_MS,cur.fly);
 crPhase='fly';crFlyT=t/1000;
@@ -1505,9 +1505,10 @@ const t=e.touches[0];runnerJump(t.clientX,t.clientY)},{passive:true});
 document.addEventListener('touchmove',e=>{if(!isRunner||!touchOn||swiped)return;
 const t=e.touches[0];const dx=t.clientX-tX0;
 if(Math.abs(dx)>28){swiped=true;laneShift(dx>0?1:-1)}},{passive:true});
-document.addEventListener('touchend',()=>{if(!isRunner||!touchOn)return;touchOn=false;
+let lastTouchEndAt=0;
+document.addEventListener('touchend',()=>{if(!isRunner||!touchOn)return;touchOn=false;lastTouchEndAt=Date.now();
 if(!swiped&&Date.now()-tT0<260)doJump()});
-document.addEventListener('mousedown',()=>{if(isRunner&&!paused&&!rOver)doJump()});
+document.addEventListener('mousedown',()=>{if(isRunner&&!paused&&!rOver&&Date.now()-lastTouchEndAt>500)doJump()});
 document.addEventListener('keydown',e=>{
 if(!isRunner||paused||rOver)return;
 if(e.code==='Space'||e.code==='ArrowUp'){doJump();e.preventDefault()}
@@ -27250,5 +27251,30 @@ window.addEventListener("click", function(e) {
 })();
 </script>
 <!-- ===== /ПАКЕТ 279 ===== -->
+<script>
+(function(){
+  if (window.__qLock280) return;
+  window.__qLock280 = 1;
+  var desc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  if (!desc || !desc.set || !desc.get) return;
+  var savedHtml = "";
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    configurable: true,
+    get: function() {
+      return desc.get.call(this);
+    },
+    set: function(val) {
+      if (this && this.id === "m-q-list") {
+        var next = String(val || "");
+        var prevDone = (savedHtml.match(/✓ \+/g) || []).length;
+        var nextDone = (next.match(/✓ \+/g) || []).length;
+        if (savedHtml && nextDone < prevDone) return;
+        if (next) savedHtml = next;
+      }
+      return desc.set.call(this, val);
+    }
+  });
+})();
+</script>
 </body>
 </html>
