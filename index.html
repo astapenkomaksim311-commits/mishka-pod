@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Mishka App</title>
+<style id="m281-early-hide">#menu:not(:has(#m260-shell)) > *{display:none!important;opacity:0!important;visibility:hidden!important}</style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -27236,5 +27237,180 @@ window.addEventListener("click", function(e) {
   });
 })();
 </script>
+<!-- ===== ПАКЕТ 281 · СОХРАНЁННАЯ LIVE-ЛЕНТА ДЛЯ ВСЕХ БЕЗ ДУБЛЕЙ И МИГАНИЯ + ЧИСТЫЙ ВХОД ===== -->
+<style>
+#m260-live-row,
+#m260-live-row.m276-empty {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 48px !important;
+}
+
+#m260-live-viewport {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-x: contain !important;
+  scrollbar-width: none !important;
+}
+#m260-live-viewport::-webkit-scrollbar {
+  display: none !important;
+}
+
+#m260-live-track {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  animation: none !important;
+  transform: none !important;
+}
+
+#m260-live-track .m260-live-chip,
+#m260-live-track .m260-live-chip.m276-pop {
+  animation: none !important;
+  transition: none !important;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p281) return;
+window.__p281 = 1;
+
+var STORE_KEY = "m281SharedLiveV1";
+var isTouchingLive = false;
+var lastRenderSig = "";
+var itemsMap = {};
+var orderedItems = [];
+
+function esc281(s) {
+  return String(s || "").replace(/[&<>"]/g, function(ch) {
+    return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch];
+  });
+}
+
+function itemKey(it) {
+  if (!it) return "";
+  if (it.id) return String(it.id);
+  return String(it.kind || "stars") + "|" + String(it.label || "") + "|" + String(it.icon || "");
+}
+
+function mergeServerItems(rawList) {
+  if (!Array.isArray(rawList)) return false;
+  var changed = false;
+  for (var i = 0; i < rawList.length; i++) {
+    var it = rawList[i];
+    if (!it || (it.kind !== "stars" && it.kind !== "gift")) continue;
+    var k = itemKey(it);
+    if (!k || itemsMap[k]) continue;
+    itemsMap[k] = {
+      id: k,
+      kind: it.kind,
+      label: String(it.label || ""),
+      icon: String(it.icon || (it.kind === "gift" ? "🎁" : "⭐"))
+    };
+    changed = true;
+  }
+  if (changed) {
+    orderedItems = Object.keys(itemsMap).map(function(k) { return itemsMap[k]; }).slice(-20).reverse();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(orderedItems)); } catch (e) {}
+  }
+  return changed;
+}
+
+function paintLiveStable(force) {
+  if (isTouchingLive && !force) return;
+  var row = document.getElementById("m260-live-row");
+  var track = document.getElementById("m260-live-track");
+  var vp = document.getElementById("m260-live-viewport");
+  if (!row || !track) return;
+
+  row.classList.remove("m276-empty");
+
+  var sig = orderedItems.map(function(x) { return x.id; }).join(",");
+  if (!force && sig === lastRenderSig && track.children.length > 0) return;
+  lastRenderSig = sig;
+
+  var prevScroll = vp ? vp.scrollLeft : 0;
+  var desc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  var html = "";
+  if (!orderedItems.length) {
+    html = '<div id="m279-live-wait">Ожидаем новые звёзды и подарки…</div>';
+  } else {
+    html = orderedItems.map(function(it) {
+      var sub = it.kind === "gift" ? "Подарок" : "Звёзды";
+      return (
+        '<div class="m260-live-chip" data-live-id="' + esc281(it.id) + '">' +
+          '<span style="font-size:19px">' + esc281(it.icon) + '</span>' +
+          '<div><b>' + esc281(it.label) + '</b><span>' + sub + '</span></div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  if (desc && desc.set) desc.set.call(track, html);
+  else track.innerHTML = html;
+
+  if (vp && prevScroll > 0) vp.scrollLeft = prevScroll;
+}
+
+/* Глушим любые сторонние перезаписи #m260-live-track из Пакетов 261, 274, 275, 276 и 277 */
+var htmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+if (htmlDesc && htmlDesc.set && htmlDesc.get) {
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    configurable: true,
+    get: function() {
+      return htmlDesc.get.call(this);
+    },
+    set: function(val) {
+      if (this && this.id === "m260-live-track") {
+        return;
+      }
+      return htmlDesc.set.call(this, val);
+    }
+  });
+}
+
+document.addEventListener("touchstart", function(e) {
+  if (e.target && e.target.closest && e.target.closest("#m260-live-viewport")) {
+    isTouchingLive = true;
+  }
+}, {passive: true});
+
+function releaseTouch() {
+  if (!isTouchingLive) return;
+  setTimeout(function() { isTouchingLive = false; }, 350);
+}
+document.addEventListener("touchend", releaseTouch, {passive: true});
+document.addEventListener("touchcancel", releaseTouch, {passive: true});
+
+try {
+  var cached = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+  if (Array.isArray(cached) && cached.length) {
+    mergeServerItems(cached.slice().reverse());
+  }
+} catch (e) {}
+
+paintLiveStable(true);
+
+async function syncSharedLive() {
+  if (document.hidden || isTouchingLive || typeof apiGet !== "function") return;
+  var r = await apiGet("/api/live_wins");
+  if (r && r.ok && Array.isArray(r.items)) {
+    if (mergeServerItems(r.items)) {
+      paintLiveStable(false);
+    }
+  }
+}
+
+syncSharedLive();
+setInterval(syncSharedLive, 2500);
+})();
+</script>
+<!-- ===== /ПАКЕТ 281 ===== -->
 </body>
 </html>
