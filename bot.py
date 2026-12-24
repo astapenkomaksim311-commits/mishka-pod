@@ -1964,6 +1964,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
             else:
+                html_path = getattr(ApiHandler, "_cached_html_path", "")
+                if html_path and os.path.isfile(html_path):
+                    mt = os.path.getmtime(html_path)
+                    if mt != getattr(ApiHandler, "_cached_html_mtime", 0):
+                        with open(html_path, "rb") as f:
+                            ApiHandler._cached_html = f.read()
+                        ApiHandler._cached_html_mtime = mt
                 if not hasattr(ApiHandler, "_cached_html"):
                     base = os.path.dirname(os.path.abspath(__file__))
                     roots = []
@@ -1985,6 +1992,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if found:
                             break
                     if found:
+                        ApiHandler._cached_html_path = found
+                        ApiHandler._cached_html_mtime = os.path.getmtime(found)
                         with open(found, "rb") as f:
                             ApiHandler._cached_html = f.read()
                 html_bytes = getattr(ApiHandler, "_cached_html", None)
