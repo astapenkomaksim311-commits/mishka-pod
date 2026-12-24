@@ -899,8 +899,14 @@ let acc=0,wCenter=pw/2;
 for(let i=0;i<pl.length;i++){acc+=pl[i].stake;
 if(pl[i].uid===res.uid||i===pl.length-1){wCenter=(acc-pl[i].stake/2)/tot*pw;break}}
 const segs=panel.querySelectorAll('.ar-seg');
-const segW=pw/pl.length;
-const segIdx=x=>Math.max(0,Math.min(pl.length-1,Math.floor(x/segW)));
+const segIdx=x=>{
+  let cur=0;
+  for(let i=0;i<pl.length;i++){
+    cur+=(pl[i].stake||0)/tot*pw;
+    if(x<cur)return i;
+  }
+  return pl.length-1;
+};
 const pad=16,W=Math.max(40,pw-2*pad),Hv=Math.max(30,phh-2*pad);
 const gy=Math.min(phh-pad,phh*0.62);
 const fx=v=>{let u=((v-pad)%(2*W)+2*W)%(2*W);return pad+(u<W?u:2*W-u)};
@@ -24665,10 +24671,11 @@ function buildCleanRefUrl() {
 
 function patchBrokenRefInputs() {
   var good = buildCleanRefUrl();
+  var prefix = ["https:/", "t.me", ""].join("/");
   var a = document.getElementById("m262-ref-link");
   if (a && a.value !== good) a.value = good;
   var b = document.getElementById("rf-link-in");
-  if (b && (!b.value || b.value.indexOf("https://t.me") !== 0)) b.value = good;
+  if (b && (!b.value || b.value.indexOf(prefix) !== 0)) b.value = good;
 }
 patchBrokenRefInputs();
 setInterval(patchBrokenRefInputs, 400);
