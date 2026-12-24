@@ -26833,27 +26833,6 @@ function mskKey279() {
     : new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
 }
 
-/* ===== 1. Полоса LIVE: пустая при обновлении (спокойная заглушка), новые звёзды/подарки встают на место ===== */
-function ensureLivePlaceholder() {
-  var row = document.getElementById("m260-live-row");
-  var track = document.getElementById("m260-live-track");
-  if (!row || !track) return;
-  row.classList.remove("m276-empty");
-  var hasChip = !!track.querySelector(".m260-live-chip");
-  var wait = document.getElementById("m279-live-wait");
-  if (!hasChip) {
-    if (!wait) {
-      wait = document.createElement("div");
-      wait.id = "m279-live-wait";
-      wait.textContent = "Ожидаем новые звёзды и подарки…";
-      track.appendChild(wait);
-    }
-  } else if (wait) {
-    wait.remove();
-  }
-}
-ensureLivePlaceholder();
-setInterval(ensureLivePlaceholder, 350);
 
 /* ===== 2. Задания дня + «Финиш дня» (+3 ⭐): мгновенный зачёт x2.00+ в краше и авто-бонус за все 3 задания ===== */
 var QSTORE_PREFIX = "m279QDone_";
