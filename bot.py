@@ -289,8 +289,9 @@ LIVE_WINS = load_json(LIVE_WINS_FILE, [])
 
 def push_live_win(kind, label, icon, uid=""):
     try:
-        p = PLAYERS.get(str(uid)) or {}
-        who = "Стример" if p.get("hideNick") else (p.get("name") or "Игрок")
+        with LOCK:
+            p = PLAYERS.get(str(uid)) or {}
+            who = "Стример" if p.get("hideNick") else (p.get("name") or "Игрок")
         rec = {
             "id": f"{int(time.time() * 1000)}_{random.randint(100, 999)}",
             "kind": kind,
@@ -772,10 +773,12 @@ def _apply_backup_dict(snap, overwrite=False):
     return True
 
 
+_BACKUP_MSG_ID = 0
+
 def tg_push_backup(force=False):
-    global _BACKUP_DIRTY, _LAST_BACKUP_TS
+    global _BACKUP_DIRTY, _LAST_BACKUP_TS, _BACKUP_MSG_ID
     now = time.time()
-    if not force and (not _BACKUP_DIRTY or now - _LAST_BACKUP_TS < 600.0):
+    if not force and (not _BACKUP_DIRTY or now - _LAST_BACKUP_TS < 300.0):
         return False
     if not PLAYERS:
         return False
@@ -784,18 +787,47 @@ def tg_push_backup(force=False):
         os.makedirs("/data", exist_ok=True)
         with open(BACKUP_FILE, "wb") as f:
             f.write(raw)
-        with open(BACKUP_FILE, "rb") as f:
-            msg = bot.send_document(
-                ADMIN_ID,
-                f,
-                visible_file_name="mishka_backup.json",
-                caption=f"AUTO_BACKUP players={len(PLAYERS)} ts={int(now)}",
-                disable_notification=True,
-            )
-        try:
-            bot.pin_chat_message(ADMIN_ID, msg.message_id, disable_notification=True)
-        except Exception as pe:
-            print("pin backup error:", pe)
+        caption = f"AUTO_BACKUP players={len(PLAYERS)} ts={int(now)}"
+        if not _BACKUP_MSG_ID:
+            try:
+                chat = bot.get_chat(ADMIN_ID)
+                pinned = getattr(chat, "pinned_message", None)
+                doc = getattr(pinned, "document", None) if pinned else None
+                if doc and (getattr(doc, "file_name", "") or "") == "mishka_backup.json":
+                    _BACKUP_MSG_ID = pinned.message_id
+            except Exception:
+                pass
+        updated = False
+        if _BACKUP_MSG_ID:
+            try:
+                with open(BACKUP_FILE, "rb") as f:
+                    media = telebot.types.InputMediaDocument(
+                        f,
+                        caption=caption,
+                        visible_file_name="mishka_backup.json",
+                    )
+                    bot.edit_message_media(
+                        media=media,
+                        chat_id=ADMIN_ID,
+                        message_id=_BACKUP_MSG_ID,
+                    )
+                updated = True
+            except Exception:
+                _BACKUP_MSG_ID = 0
+        if not updated:
+            with open(BACKUP_FILE, "rb") as f:
+                msg = bot.send_document(
+                    ADMIN_ID,
+                    f,
+                    visible_file_name="mishka_backup.json",
+                    caption=caption,
+                    disable_notification=True,
+                )
+            _BACKUP_MSG_ID = msg.message_id
+            try:
+                bot.pin_chat_message(ADMIN_ID, msg.message_id, disable_notification=True)
+            except Exception as pe:
+                print("pin backup error:", pe)
         _BACKUP_DIRTY = False
         _LAST_BACKUP_TS = now
         return True
