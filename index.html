@@ -585,7 +585,7 @@ return d}catch(e){if(tm)clearTimeout(tm);return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
 async function syncToServer(){try{if(!tg.initData)return;
-const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>x.g),runStars:pendingRunStars})});const d=await res.json();
+const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.g||x.id):x).filter(Boolean),runStars:pendingRunStars})});const d=await res.json();
 if(d.ok&&d.you){const sv=d.you.stars||0;
 if(sv!==(state.stars||0)){state.stars=sv}
 if(d.you.best>(state.best||0))state.best=d.you.best;
@@ -14070,8 +14070,9 @@ body:has(#upg2-screen[style*="flex"]) #hud {
 .u2-g .pr { font-size: 10.5px !important; font-weight: 900; color: #fde68a !important; }
 
 #u2-go {
-  position: sticky !important;
-  bottom: 0 !important;
+  position: static !important;
+  bottom: auto !important;
+  margin-top: 6px !important;
   z-index: 8 !important;
   width: 100%;
   padding: 13px 16px !important;
@@ -14636,8 +14637,8 @@ window.u2Go = function() {
   if (typeof sfx === "function") sfx("go");
   if (typeof haptic === "function") haptic("light");
 
-  var FAST_MS = 1600;
-  var SLOW_MS = 3600;
+  var FAST_MS = 2200;
+  var SLOW_MS = 5200;
   var V_FAST = 0.62;
   var t0 = performance.now();
   var ang = 0;
@@ -25756,26 +25757,6 @@ paintPureLiveFeed();
 setTimeout(refreshLiveWins, 500);
 setInterval(refreshLiveWins, 4500);
 
-/* Апгрейд: более долгое вращение и плавное замедление стрелки в самом конце */
-var origU2Go275 = window.u2Go;
-if (typeof origU2Go275 === "function") {
-  window.u2Go = function() {
-    var origRaf = window.requestAnimationFrame;
-    var startAt = performance.now();
-    window.requestAnimationFrame = function(cb) {
-      return origRaf.call(window, function(now) {
-        var elapsed = now - startAt;
-        var stretched = elapsed <= 2600 ? elapsed * 0.62 : 1612 + (elapsed - 2600) * 0.36;
-        cb(startAt + stretched);
-      });
-    };
-    try {
-      return origU2Go275.apply(this, arguments);
-    } finally {
-      setTimeout(function() { window.requestAnimationFrame = origRaf; }, 14000);
-    }
-  };
-}
 
 /* Кейсы: отдельное окно выбранного кейса с рулеткой строго по серверным шансам */
 var CASE_DEFS = {
@@ -26083,7 +26064,7 @@ window.__crMultFromT = function(t) {
   var s = Math.max(0, Number(t) || 0) / 1000;
   var m = Math.exp(SPEED_K_276 * s);
   if (m >= 25.0) return 25.0;
-  return Math.max(1.01, Math.round((m + 1e-9) * 100) / 100);
+  return Math.max(1.01, Math.floor((m + 1e-9) * 100) / 100);
 };
 
 /* ===== 3. ЗАДАНИЯ ДНЯ + «ФИНИШ ДНЯ» (+3 ⭐): мгновенный опрос и зачисление сразу после действия ===== */
@@ -26291,6 +26272,37 @@ if (typeof prevPost276 === "function") {
   };
 }
 
+var prevPost276 = window.apiPost;
+if (typeof prevPost276 === "function") {
+  window.apiPost = async function(ep) {
+    var res = await prevPost276.apply(this, arguments);
+    var path = String(ep || "");
+    if (res && res.ok) {
+      if (path.indexOf("/api/dice") === 0) {
+        dRolls++;
+        if (res.result === "win") {
+          dWins++;
+          dStreak++;
+          if (dStreak > dBest) dBest = dStreak;
+        } else {
+          dStreak = 0;
+        }
+        paintDiceBadgeNow();
+        setTimeout(syncQuestsInstant, 180);
+      } else if (
+        path.indexOf("/api/crash/") === 0 ||
+        path.indexOf("/api/tower/") === 0 ||
+        path.indexOf("/api/case/") === 0 ||
+        path.indexOf("/api/upgrade/") === 0 ||
+        path.indexOf("/api/arena/") === 0
+      ) {
+        setTimeout(syncQuestsInstant, 180);
+      }
+    }
+    return res;
+  };
+}
+
 var prevDie276 = window.dieRunner;
 if (typeof prevDie276 === "function") {
   window.dieRunner = function() {
@@ -26303,7 +26315,7 @@ if (typeof prevDie276 === "function") {
 try { localStorage.removeItem("m275LiveWins"); } catch (e) {}
 renderStaticLiveFeed("");
 pollNewServerWinsOnly();
-setInterval(pollNewServerWinsOnly, 3500);
+setInterval(pollNewServerWinsOnly, 1500);
 setTimeout(syncQuestsInstant, 800);
 })();
 </script>
