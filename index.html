@@ -25755,9 +25755,6 @@ async function refreshLiveWins() {
     paintPureLiveFeed();
   }
 }
-paintPureLiveFeed();
-setTimeout(refreshLiveWins, 500);
-setInterval(refreshLiveWins, 4500);
 
 
 /* Кейсы: отдельное окно выбранного кейса с рулеткой строго по серверным шансам */
@@ -26275,9 +26272,6 @@ if (typeof prevDie276 === "function") {
 }
 
 try { localStorage.removeItem("m275LiveWins"); } catch (e) {}
-renderStaticLiveFeed("");
-pollNewServerWinsOnly();
-setInterval(pollNewServerWinsOnly, 1500);
 setTimeout(syncQuestsInstant, 800);
 })();
 </script>
