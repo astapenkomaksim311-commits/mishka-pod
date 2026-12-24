@@ -2312,10 +2312,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     save_players()
                     stars = me["stars"]
-                seed = f"{uid}:{int(time.time() * 1000)}:{os.urandom(8).hex()}"
-                ghash = hashlib.sha256(seed.encode()).hexdigest()
-                TOWER_GAMES[uid] = {"bet": bet, "seed": seed, "hash": ghash,
-                                    "floor": 0, "path": [], "created": time.time()}
+                    seed = f"{uid}:{int(time.time() * 1000)}:{os.urandom(8).hex()}"
+                    ghash = hashlib.sha256(seed.encode()).hexdigest()
+                    TOWER_GAMES[uid] = {"bet": bet, "seed": seed, "hash": ghash,
+                                        "floor": 0, "path": [], "created": time.time()}
                 tw_save_state()
                 tw_log("start", uid, bet=bet, hash=ghash)
                 self._reply(200, json.dumps({"ok": True, "stars": stars,
