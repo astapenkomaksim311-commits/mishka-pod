@@ -1026,6 +1026,8 @@ def cr_settle_auto(idx, ms):
                     p["stars"] = int(p.get("stars", 0) or 0) + win
                     p["ts"] = time.time()
                 b["cash"] = mx
+                if mx >= 2.0:
+                    qprog(uid, "crashx2", 1)
                 if mx >= 1.30:
                     _pass_add_xp(uid, b["amt"] * 0.2)
                 changed = True
@@ -1323,6 +1325,7 @@ def merge_user(user, data):
             "dailyDay": old.get("dailyDay") or "",
             "dailyStreak": int(old.get("dailyStreak", 0) or 0),
             "wheelDay": old.get("wheelDay") or "",
+            "achDone": list(old.get("achDone", []) or []),
             "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,
             "ts": time.time(),
         }
@@ -1842,6 +1845,7 @@ def arena_state(user):
 
 class ApiHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 15
 
     def _reply(self, code, body, ctype="application/json; charset=utf-8"):
         self.send_response(code)
@@ -3356,7 +3360,7 @@ _QUESTS_LOADED = False
 
 def _quests_today(uid):
     global _QUESTS_LOADED
-    day = time.strftime("%Y-%m-%d")
+    day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600))
     if not _QUESTS_LOADED:
         saved = load_json(QUESTS_FILE, {})
         if isinstance(saved, dict):
