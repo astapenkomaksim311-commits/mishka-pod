@@ -3,6 +3,7 @@ import json
 import os
 import math
 import time
+import random
 import hmac
 import hashlib
 import threading
@@ -642,8 +643,11 @@ def feed_win(mode, uid, name, bet, mult, win, extra="", img="", meta=None):
         meta["theme"] = saved_theme if saved_theme in VALID_THEMES else "cosmos"
 
     def _worker():
+        nonlocal uid
         shown_name = name
-        if uid and (PLAYERS.get(str(uid)) or {}).get("hideNick"):
+        with LOCK:
+            hide_nick = bool(uid and (PLAYERS.get(str(uid)) or {}).get("hideNick"))
+        if hide_nick:
             shown_name = "Стример"
             uid = 0
         mode_map = {
@@ -3403,8 +3407,6 @@ def cmd_start(message):
 
 
 # ===== MISHKA UPGRADES · КЕЙСЫ =====
-import random
-
 CASE_PRICES = {"basic": 25, "rare": 100, "legend": 500}
 CASE_PRIZE_TABLE = {
     "basic": [(0.48, 0), (0.28, 5), (0.12, 10), (0.06, 20), (0.03, 40), (0.02, 100), (0.007, 300), (0.003, 1000)],
