@@ -27421,5 +27421,156 @@ setInterval(syncSharedLive, 2500);
 })();
 </script>
 <!-- ===== /ПАКЕТ 281 ===== -->
+<!-- ===== ПАКЕТ 282 · 120 FPS ДВИЖОК + МЯГКАЯ ЗАГРУЗКА И GPU-КОМПОЗИТИНГ ===== -->
+<style>
+/* 1. Мягкое затухание стартового сплэша #mishka-boot без резкого рывка */
+#mishka-boot {
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: opacity, transform !important;
+}
+#mishka-boot.m282-fadeout {
+  opacity: 0 !important;
+  transform: scale(1.03) !important;
+  pointer-events: none !important;
+}
+
+/* 2. Плавная прокрутка и аппаратное ускорение GPU на всех списках и шторках */
+#m260-scroll,
+#m260-live-viewport,
+#cr-bets,
+#cr-chips,
+#ar-players,
+#tw-hist,
+#ps-cards,
+#rf-friends,
+#lb-container,
+#gifts-container,
+#inv-list,
+[id$="-sheet"] {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* 3. Мягкий отклик нажатия на карточки и вкладки на 120 Гц */
+#m260-shell .m260-game-card,
+#m260-shell .m260-link-row,
+#m260-shell .m260-tab,
+#m260-shell .m260-gold-btn,
+#m260-shell .m260-slide-cta {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
+}
+
+/* 4. Прячем лишний 2D-холст меню #game под оболочкой #m260-shell для экономии GPU */
+body.m260-on:not(.runner-active) #game {
+  display: none !important;
+}
+</style>
+
+<script>
+(function(){
+"use strict";
+if (window.__p282) return;
+window.__p282 = 1;
+
+/* 1. Мягкое исчезновение стартового экрана #mishka-boot после готовности #m260-shell */
+function softDismissBoot() {
+  var boot = document.getElementById("mishka-boot");
+  if (!boot || boot.classList.contains("m282-fadeout")) return;
+  var fill = document.getElementById("mb-fill");
+  if (fill) {
+    fill.style.transition = "width 0.28s cubic-bezier(0.22, 1, 0.36, 1)";
+    fill.style.width = "100%";
+  }
+  setTimeout(function() {
+    boot.classList.add("m282-fadeout");
+    setTimeout(function() {
+      if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+    }, 440);
+  }, 160);
+}
+if (document.getElementById("m260-shell")) {
+  setTimeout(softDismissBoot, 120);
+} else {
+  window.addEventListener("DOMContentLoaded", function() { setTimeout(softDismissBoot, 160); });
+}
+
+/* 2. Автоопределение частоты экрана (60 / 90 / 120 Гц) и плавный 120 FPS цикл
+      с сохранением точной физической скорости (dt-масштабирование относительно 60 Гц) */
+var measuredHz = 60;
+var sampleCount = 0;
+var sampleStart = 0;
+
+function detectRefreshRate(ts) {
+  if (!sampleStart) sampleStart = ts;
+  sampleCount++;
+  if (sampleCount < 18) {
+    requestAnimationFrame(detectRefreshRate);
+    return;
+  }
+  var elapsed = Math.max(1, ts - sampleStart);
+  var rawHz = (sampleCount - 1) * 1000 / elapsed;
+  measuredHz = rawHz >= 105 ? 120 : (rawHz >= 78 ? 90 : 60);
+  document.documentElement.setAttribute("data-fps", String(measuredHz));
+}
+requestAnimationFrame(detectRefreshRate);
+
+/* 3. Не крутим фоновый 2D menuTick(), пока активна оболочка #m260-shell или вкладка свёрнута */
+var prevMenuTick282 = window.menuTick;
+if (typeof prevMenuTick282 === "function") {
+  window.menuTick = function() {
+    if (document.hidden || document.body.classList.contains("m260-on")) return;
+    return prevMenuTick282.apply(this, arguments);
+  };
+}
+
+/* 4. Плавная интерполяция позиции 3D Раннера и Краша на каждом кадре 120 Гц */
+var lastHighRefreshTs = performance.now();
+function highRefreshFrame(now) {
+  var dt = Math.min(0.05, Math.max(0.001, (now - lastHighRefreshTs) / 1000));
+  lastHighRefreshTs = now;
+
+  if (!document.hidden && measuredHz > 60) {
+    if (typeof isRunner !== "undefined" && isRunner && !paused && !rOver && typeof r3d !== "undefined" && r3d.ready && r3d.bear) {
+      var targetX = (typeof LANE_X !== "undefined" && LANE_X[bearLane] != null) ? LANE_X[bearLane] : bearX;
+      var alpha = 1 - Math.exp(-16 * dt);
+      bearX += (targetX - bearX) * alpha;
+      r3d.bear.position.x = bearX;
+    }
+    if (typeof isCrash !== "undefined" && isCrash && typeof drawCrash === "function") {
+      drawCrash();
+    }
+  }
+  requestAnimationFrame(highRefreshFrame);
+}
+requestAnimationFrame(highRefreshFrame);
+
+/* 5. Чёткий DPR до 2.0 для 3D Раннера на экранах Retina / 120 Гц */
+var prevResize3d282 = window.resize3d;
+if (typeof prevResize3d282 === "function") {
+  window.resize3d = function() {
+    if (typeof r3d !== "undefined" && r3d.ren && typeof r3d.ren.setPixelRatio === "function") {
+      r3d.ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    }
+    return prevResize3d282.apply(this, arguments);
+  };
+}
+
+/* 6. Пропускаем лишние фоновые setInterval, когда мини-приложение свёрнуто в Telegram */
+var nativeSetInterval282 = window.setInterval;
+window.setInterval = function(fn, delay) {
+  if (typeof fn === "function" && Number(delay) >= 200) {
+    var args = Array.prototype.slice.call(arguments, 2);
+    return nativeSetInterval282.call(window, function() {
+      if (document.hidden) return;
+      return fn.apply(this, args);
+    }, delay);
+  }
+  return nativeSetInterval282.apply(window, arguments);
+};
+})();
+</script>
+<!-- ===== /ПАКЕТ 282 ===== -->
 </body>
 </html>
