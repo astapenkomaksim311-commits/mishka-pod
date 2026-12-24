@@ -3613,6 +3613,8 @@ def admin_upload_html(message):
         with open("/data/index.html", "wb") as f:
             f.write(downloaded)
         ApiHandler._cached_html = downloaded
+        ApiHandler._cached_html_path = "/data/index.html"
+        ApiHandler._cached_html_mtime = os.path.getmtime("/data/index.html")
         bot.send_message(message.chat.id, "✅ Готово! Файл index.html сохранён на сервер. Можешь открывать игру!")
     except Exception as e:
         bot.send_message(message.chat.id, f"❌ Ошибка: {e}")
