@@ -1980,6 +1980,23 @@ class ApiHandler(BaseHTTPRequestHandler):
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
             else:
+                if MAINTENANCE and "adm=1" not in self.path:
+                    sdk = "https://" + "telegram.org" + "/js/telegram-web-app.js"
+                    gate = (
+                        '<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">'
+                        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                        '<script src="' + sdk + '"></script>'
+                        '<style>html,body{margin:0;height:100%;background:#070d19;color:#f1f5f9;'
+                        'display:flex;align-items:center;justify-content:center;text-align:center;'
+                        'font:800 19px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;padding:24px}</style>'
+                        '</head><body><div id="m">🛠 Бот обновляется</div><script>'
+                        'try{var tg=window.Telegram&&window.Telegram.WebApp;'
+                        'var u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;'
+                        'if(u&&Number(u.id)===' + str(ADMIN_ID) + '){'
+                        'location.replace(location.pathname+"?adm=1");}}catch(e){}</script></body></html>'
+                    ).encode("utf-8")
+                    self._reply(200, gate, "text/html; charset=utf-8")
+                    return
                 html_path = getattr(ApiHandler, "_cached_html_path", "")
                 if html_path and os.path.isfile(html_path):
                     mt = os.path.getmtime(html_path)
