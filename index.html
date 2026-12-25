@@ -1726,7 +1726,7 @@ function loadLottieOnce() {
   if (CR.lottieLib) return CR.lottieLib;
   CR.lottieLib = new Promise(function (resolve) {
     var s = document.createElement("script");
-    s.src = "https:" + "https://cloudflare.com" + "/ajax/libs/lottie-web/5.12.2/lottie.min.js";
+    s.src = "https://cloudflare.com";
     s.async = true;
     s.onload = function () { resolve(window.lottie || null); };
     s.onerror = function () { resolve(null); };
@@ -2138,7 +2138,7 @@ function giftMeta(gid) {
 }
 
 function refLink() {
-  return "https:" + "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
+  return "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
 }
 
 /* ===== ВКЛАДКИ И ФИЛЬТР ИГР ===== */
@@ -2892,7 +2892,7 @@ $("btn-ref-copy").onclick = function () {
 };
 
 $("btn-ref-share").onclick = function () {
-  var share = "https:" + "https://t.me" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent("Заходи в Mishka Game — +5 ⭐ на старт!");
+  var share = "https://t.me" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent("Заходи в Mishka Game — +5 ⭐ на старт!");
   tg.openTelegramLink(share);
 };
 
