@@ -2102,10 +2102,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
                 if MAINTENANCE and int(user.get("id", 0)) != ADMIN_ID:
                     self._reply(503, json.dumps({"ok": False, "error": "maintenance", "message": "Бот обновляется"}, ensure_ascii=False).encode("utf-8"))
-                    return
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
                 uname = (user.get("username") or "").lstrip("@")
