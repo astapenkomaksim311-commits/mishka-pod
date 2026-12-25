@@ -2894,8 +2894,8 @@ $("btn-ref-copy").onclick = function () {
 };
 
 $("btn-ref-share").onclick = function () {
-  var share = "https://t.me" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent("Заходи в Mishka Game — +5 ⭐ на старт!");
-  tg.openTelegramLink(share);
+  var q = '?url=' + encodeURIComponent(refLink()) + '&text=' + encodeURIComponent('Заходи в Mishka Game — +5 ⭐ на старт!');
+  tg.openTelegramLink(new URL('/share/url' + q, 'https://t.me').href);
 };
 
 $("btn-promo-ok").onclick = async function () {
