@@ -2102,6 +2102,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
+                if MAINTENANCE and int(user.get("id", 0)) != ADMIN_ID:
+                    self._reply(503, json.dumps({"ok": False, "error": "maintenance", "message": "Бот обновляется"}, ensure_ascii=False).encode("utf-8"))
+                    return
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
@@ -3315,6 +3318,9 @@ def run_api():
 def cmd_start(message):
     ensure_season()
     uid = str(message.from_user.id)
+    if MAINTENANCE and message.from_user.id != ADMIN_ID:
+        bot.send_message(message.chat.id, "🛠 Бот обновляется. Попробуй зайти чуть позже.")
+        return
     uname = (message.from_user.username or "").lstrip("@")
 
     # Обновляем имя пользователя в базе
@@ -3632,6 +3638,36 @@ def run_bot():
             print("infinity_polling error:", e)
             time.sleep(3)
 
+MAINT_FILE = "/data/maintenance.json"
+MAINTENANCE = bool(load_json(MAINT_FILE, {}).get("on", False))
+
+
+def _set_maintenance(on):
+    global MAINTENANCE
+    MAINTENANCE = bool(on)
+    save_json(MAINT_FILE, {"on": MAINTENANCE})
+
+
+@bot.message_handler(commands=["maint_on", "update_on"])
+def cmd_maint_on(message):
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+    _set_maintenance(True)
+    bot.send_message(
+        message.chat.id,
+        "🛠 Режим обновления включён. Игроки видят «Бот обновляется», у тебя доступ открыт.",
+    )
+
+
+@bot.message_handler(commands=["maint_off", "update_off"])
+def cmd_maint_off(message):
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+    _set_maintenance(False)
+    bot.send_message(
+        message.chat.id,
+        "✅ Режим обновления выключен. Бот снова открыт для всех игроков.",
+    )
 if __name__ == "__main__":
     threading.Thread(target=_players_flush_loop, daemon=True).start()
     load_all()
