@@ -1232,11 +1232,12 @@ var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : 
   openTelegramLink: function (u) { window.open(u, "_blank"); }
 };
 try {
-  tg.expand();
   tg.ready();
-  if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
-  if (tg.setBackgroundColor) tg.setBackgroundColor("#070d19");
-  if (tg.setHeaderColor) tg.setHeaderColor("#070d19");
+  tg.expand();
+  if (typeof tg.requestFullscreen === "function") tg.requestFullscreen();
+  if (typeof tg.disableVerticalSwipes === "function") tg.disableVerticalSwipes();
+  if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor("#070d19");
+  if (typeof tg.setHeaderColor === "function") tg.setHeaderColor("#070d19");
 } catch (e) {}
 
 var API = (location.protocol === "http:" || location.protocol === "https:") ? location.origin : "https://amvera.tech";
@@ -1571,11 +1572,12 @@ function playCash() {
   });
 }
 
-var LOFI_CHORDS = [,
- ,
- ,
-  [48, 52, 55, 59]
-];
+var LOFI_CHORDS = new Array(
+  new Array(57, 60, 64, 67),
+  new Array(52, 55, 59, 62),
+  new Array(53, 57, 60, 64),
+  new Array(48, 52, 55, 59)
+);
 setInterval(function () {
   if (!ac || ac.state !== "running" || !S.musicOn || document.hidden || !lofiBus) return;
   if (lofiNext < ac.currentTime) lofiNext = ac.currentTime + 0.06;
@@ -1724,7 +1726,7 @@ function loadLottieOnce() {
   if (CR.lottieLib) return CR.lottieLib;
   CR.lottieLib = new Promise(function (resolve) {
     var s = document.createElement("script");
-    s.src = ["https:/", "https://cloudflare.com", "ajax", "libs", "lottie-web", "5.12.2", "lottie.min.js"].join("/");
+    s.src = "https:" + "https://cloudflare.com" + "/ajax/libs/lottie-web/5.12.2/lottie.min.js";
     s.async = true;
     s.onload = function () { resolve(window.lottie || null); };
     s.onerror = function () { resolve(null); };
@@ -2111,7 +2113,7 @@ var apiPost = MK.apiPost, apiGet = MK.apiGet, paintHUD = MK.paintHUD;
 var openSheet = MK.openSheet, closeSheet = MK.closeSheet, playCash = MK.playCash;
 
 var TOWER_MULTS = [2.55, 7.65, 22.95, 68.85, 206.55, 619.65, 1858.95, 5576.85, 16730.55];
-var WHEEL_VALS =;
+var WHEEL_VALS = new Array(2, 5, 1, 10, 3, 50, 15, 5);
 var WHEEL_COLS = ["#2563eb", "#7c3aed", "#0d9488", "#d97706", "#db2777", "#dc2626", "#16a34a", "#ea580c"];
 var ACH_LIST = [
   {id: "run1",    t: "Первый забег",          r: 3},
@@ -2136,7 +2138,7 @@ function giftMeta(gid) {
 }
 
 function refLink() {
-  return "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
+  return "https:" + "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
 }
 
 /* ===== ВКЛАДКИ И ФИЛЬТР ИГР ===== */
@@ -2598,7 +2600,7 @@ function openDice() {
 function openWheel() {
   var rot = 0;
   var spinning = false;
-  var vals =;
+  var vals = WHEEL_VALS;
   openSheet(
     "🎡 Колесо фортуны",
     '<div id="wheel-stage"><div id="wheel-pin"></div><canvas id="wheel-cv" width="480" height="480"></canvas></div>' +
@@ -2873,26 +2875,24 @@ async function openAdmin() {
 
 /* ===== РЕФЕРАЛКА, ПРОМОКОД, БОНУС ДНЯ И РАННЕР ===== */
 async function loadRefInfo() {
-  var url = "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
-  $("ref-link").value = url;
+  $("ref-link").value = refLink();
   var r = await apiPost("/api/ref/info", {});
   if (!r || !r.ok) return;
   $("ref-summary").textContent = (r.count || 0) + " друзей · " + (r.earned || 0) + " ⭐";
-  var friends = Array.isArray(r.friends) ? r.friends : [];
+  var friends = Array.isArray(r.friends) ? r.friends : new Array();
   $("ref-list").innerHTML = friends.slice(-6).reverse().map(function (f) {
     return '<div class="list-row"><span>' + MK.avaEmoji(f.avatar) + " " + esc(f.name) + '</span><b>Ур. ' + f.lvl + '</b></div>';
   }).join("");
 }
 
 $("btn-ref-copy").onclick = function () {
-  var url = "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
+  var url = refLink();
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
   toast("Ссылка скопирована");
 };
 
 $("btn-ref-share").onclick = function () {
-  var url = "https://t.me" + MK.BOT_USERNAME + "?start=" + MK.myUid();
-  var share = "https://t.me" + encodeURIComponent(url) + "&text=" + encodeURIComponent("Заходи в Mishka Game — +5 ⭐ на старт!");
+  var share = "https:" + "https://t.me" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent("Заходи в Mishka Game — +5 ⭐ на старт!");
   tg.openTelegramLink(share);
 };
 
