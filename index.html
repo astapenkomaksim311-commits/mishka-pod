@@ -5776,8 +5776,56 @@ setInterval(pullLive, 5000);
     R.cam.aspect = w / h;
     R.cam.updateProjectionMatrix();
   });
+  window.__pkg8Start = startGame;
 })();
 </script>
 <!-- ===== /ПАКЕТ 8 ===== -->
+<!-- ===== ПАКЕТ 9 · ПРИНУДИТЕЛЬНЫЙ ЗАПУСК ПАКЕТА 8 ВМЕСТО ПАКЕТА 7 ===== -->
+<script>
+(function () {
+  "use strict";
+  if (window.__pkg9Ready) return;
+  window.__pkg9Ready = 1;
+
+  function killRunner7() {
+    var MK = window.__MK || {};
+    if (typeof MK.stopRunner7 === "function") {
+      try { MK.stopRunner7(); } catch (e) {}
+    }
+    var cv7 = document.getElementById("runner-cv");
+    var hud7 = document.getElementById("runner-hud");
+    var sp7 = document.getElementById("pkg7-sprint");
+    if (cv7) cv7.style.display = "none";
+    if (hud7) hud7.style.display = "none";
+    if (sp7) sp7.style.display = "none";
+  }
+
+  function launchPkg8() {
+    killRunner7();
+    var p8cv = document.getElementById("pkg8-cv");
+    if (p8cv && p8cv.style.display === "block") return;
+    if (typeof window.__pkg8Start === "function") {
+      window.__pkg8Start(false);
+    }
+  }
+
+  var lastFire = 0;
+  function handleTrigger(e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('[data-open="runner"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    var now = Date.now();
+    if (now - lastFire < 450) return;
+    lastFire = now;
+    launchPkg8();
+  }
+
+  window.addEventListener("pointerup", handleTrigger, true);
+  window.addEventListener("touchend", handleTrigger, true);
+})();
+</script>
+<!-- ===== /ПАКЕТ 9 ===== -->
 </body>
 </html>
