@@ -2087,7 +2087,8 @@ window.__MK = {
   AVATARS: AVATARS, UPGRADE_GIFTS: UPGRADE_GIFTS, GIFT_PRICES: GIFT_PRICES,
   S: S, esc: esc, avaEmoji: avaEmoji, toast: toast, mskDay: mskDay, myUid: myUid, isAdmin: isAdmin,
   apiPost: apiPost, apiGet: apiGet, paintHUD: paintHUD, syncProfile: syncProfile,
-  playCash: playCash, openSheet: openSheet, closeSheet: closeSheet,
+  playCash: playCash, crTick: crTick, crLaunch: crLaunch, crHum: crHum, crBoom: crBoom,
+  openSheet: openSheet, closeSheet: closeSheet,
   openGiftsShop: openGiftsShop,
   openCrash: function () {
     CR.open = true;
@@ -3752,6 +3753,7 @@ setInterval(pullLive, 5000);
             CR.boomX = (CR.lastSrvIdx === cur.idx - 1 && CR.lastSrvMult >= 1.01)
               ? CR.lastSrvMult
               : (Number(CR.hist[0]) || 1.01);
+            if (MK.crBoom) MK.crBoom();
           }
         } else {
           CR.phase = "fly";
@@ -3759,13 +3761,17 @@ setInterval(pullLive, 5000);
           CR.flyT = flyMs / 1000;
           var cap = (cur.mult && cur.mult < 25.0) ? cur.mult : 25.0;
           CR.mult = Math.min(cap, multFromMs(flyMs));
-          CR.wasFly = true;
+          if (!CR.wasFly) {
+            CR.wasFly = true;
+            if (MK.crLaunch) MK.crLaunch();
+          }
         }
       }
     }
 
     var boomed = CR.boomAt > 0 && now - CR.boomAt < 1400;
     var flying = CR.phase === "fly" && !boomed;
+    if (MK.crHum) MK.crHum(flying, CR.mult);
     var mVal = Math.max(1.01, boomed ? CR.boomX : (flying ? CR.mult : 1.01));
     var tSec = ts / 1000;
     var lift = flying ? Math.min(130, CR.flyT * 62) : (boomed ? 130 : 0);
@@ -3851,6 +3857,7 @@ setInterval(pullLive, 5000);
       if (label !== CR.prevLabel) {
         CR.prevLabel = label;
         CR.swapAt = now;
+        if (label !== "GO" && MK.crTick) MK.crTick(Number(label));
       }
       var swapP = Math.min(1, (now - CR.swapAt) / 220);
       c.save();
@@ -3931,6 +3938,7 @@ setInterval(pullLive, 5000);
 
   function closeCrash7() {
     CR.open = false;
+    if (MK.crHum) MK.crHum(false, 1);
     if (CR.rafId) {
       cancelAnimationFrame(CR.rafId);
       CR.rafId = 0;
