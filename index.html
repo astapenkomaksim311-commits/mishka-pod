@@ -6462,7 +6462,7 @@ setInterval(pullLive, 5000);
   }
 
   async function doCashout(isAuto) {
-    if (!C.open || C.phase !== "fly" || !C.placed || C.cashed || C.busyCash) return;
+    if (!C.open || C.phase !== "fly" || !C.placed || (!isAuto && C.cashed) || C.busyCash) return;
     var MK = mk();
     if (!MK.apiPost) return;
     C.busyCash = true;
@@ -6497,7 +6497,12 @@ setInterval(pullLive, 5000);
     C.srvNow = Number(r.now) + Math.min(250, (Date.now() - t0) / 2);
     C.locNow = Date.now();
     C.hist = Array.isArray(r.hist) ? r.hist : new Array();
-    if (C.hist.length > 0) savePrevCrash(C.hist[0]);
+    if (C.hist.length > 0) {
+      savePrevCrash(C.hist[0]);
+      if (C.boomAt > 0 && Date.now() - C.boomAt < 1400 && Number(C.hist[0]) >= 1.01) {
+        C.boomX = Number(C.hist[0]);
+      }
+    }
     C.bets = Array.isArray(r.bets) ? r.bets : new Array();
     if (r.lastIdx != null) C.lastSrvIdx = Number(r.lastIdx);
     if (r.lastMult != null && Number(r.lastMult) >= 1.01) C.lastSrvMult = Number(r.lastMult);
@@ -6614,6 +6619,7 @@ setInterval(pullLive, 5000);
           if (!C.wasFly) {
             C.wasFly = true;
             C.boomAt = 0;
+            setMood("", "");
             if (MK.crLaunch) MK.crLaunch();
           }
         }
@@ -6626,6 +6632,8 @@ setInterval(pullLive, 5000);
 
     if (flying && C.placed && !C.cashed && C.autoOn && C.autoX >= 1.1 && C.mult >= C.autoX && C.autoSentIdx !== C.seenIdx) {
       C.autoSentIdx = C.seenIdx;
+      C.cashed = true;
+      C.frozen = C.autoX;
       doCashout(true);
     }
 
@@ -6718,7 +6726,7 @@ setInterval(pullLive, 5000);
       c.font = "700 10.5px Segoe UI, sans-serif";
       var ptw = c.measureText(pLbl).width + 14;
       var pth = 18;
-      var pbx = gx2 - ptw - 2;
+      var pbx = gx1 + 6;
       var pby = Math.max(gy1 + 56, Math.min(gy2 - pth - 2, py - pth / 2));
       c.fillStyle = "rgba(13, 22, 51, 0.68)";
       c.strokeStyle = "rgba(224, 242, 254, 0.28)";
@@ -6956,7 +6964,7 @@ setInterval(pullLive, 5000);
           if (C.busyBet) return;
           var amt = Math.max(1, Math.min(500, parseInt(el("cr-bet-in").value, 10) || 10));
           C.autoOn = !!el("cr-auto-cb").checked;
-          C.autoX = Math.max(1.1, Math.min(24.99, parseFloat(el("cr-auto-in").value) || 1.5));
+          C.autoX = Math.max(1.1, Math.min(24.99, parseFloat(String(el("cr-auto-in").value || "").replace(",", ".")) || 1.5));
           if (MK.closeSheet) MK.closeSheet();
           C.busyBet = true;
           var r = await MK.apiPost("/api/crash/bet", {amount: amt, auto: C.autoOn ? C.autoX : null});
