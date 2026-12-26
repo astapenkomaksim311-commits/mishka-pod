@@ -1201,6 +1201,27 @@ def cr_auto_cross_ms(idx, auto):
     return cr_fly_ms(auto)
 
 
+# ===== CRASH_V10_SLOTS_AND_PROOF =====
+def cr_proof_of(idx):
+    tag = f"round_v2:{idx}"
+    digest = hmac.new(CRASH_SECRET.encode(), tag.encode(), hashlib.sha256).hexdigest()
+    return {"idx": idx, "mult": cr_mult_of(idx), "tag": tag, "digest": digest}
+
+
+def cr_iter_bets(rd):
+    for key, b in (rd or {}).items():
+        if isinstance(b, dict) and "amt" in b:
+            yield str(key), 0, b
+        elif isinstance(b, dict):
+            for s_key, item in b.items():
+                if isinstance(item, dict) and "amt" in item:
+                    try:
+                        slot_num = int(s_key)
+                    except Exception:
+                        slot_num = 0
+                    yield str(key), slot_num, item
+# ===== /CRASH_V10_SLOTS_AND_PROOF =====
+
 def cr_settle_auto(idx, ms):
     fed = []
     with LOCK:
@@ -1212,7 +1233,7 @@ def cr_settle_auto(idx, ms):
         if t_fly < 0:
             return
         changed = False
-        for uid, b in rd.items():
+        for uid, _slot, b in cr_iter_bets(rd):
             if b.get("cash") is not None:
                 continue
             auto = b.get("auto")
@@ -1260,7 +1281,7 @@ def crash_auto_loop():
                         settled_lose.pop()
                     with LOCK:
                         rd = CRASH_BETS.get(prev_idx) or {}
-                        for uid, b in rd.items():
+                        for uid, _slot, b in cr_iter_bets(rd):
                             if b.get("cash") is None and not b.get("xp_paid"):
                                 b["xp_paid"] = True
                                 _pass_add_xp(uid, b["amt"] * 0.15)
@@ -1301,7 +1322,7 @@ def cr_state_response(user, ms):
         online = sum(1 for p in PLAYERS.values()
                      if time.time() - float(p.get("ts", 0) or 0) < ONLINE_SEC)
     bets = []
-    for uid, b in rd.items():
+    for uid, _slot, b in cr_iter_bets(rd):
         p = PLAYERS.get(uid) or {}
         shown_nm = "Стример" if p.get("hideNick") else (b.get("name") or "Игрок")
         bets.append({"uid": uid, "name": shown_nm,
@@ -1309,18 +1330,36 @@ def cr_state_response(user, ms):
                      "amt": b["amt"],
                      "cash": bool(b.get("cash")),
                      "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
+    my_slots = [None, None]
     my = None
     my_stars = None
     if user:
         uid = str(user.get("id", ""))
-        b = rd.get(uid)
-        if b:
-            my = {"amt": b["amt"], "auto": b.get("auto"), "cash": bool(b.get("cash")),
-                  "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)}
+        raw_user_bet = rd.get(uid)
+        if isinstance(raw_user_bet, dict) and "amt" in raw_user_bet:
+            my_slots[0] = {
+                "amt": raw_user_bet["amt"],
+                "auto": raw_user_bet.get("auto"),
+                "cash": bool(raw_user_bet.get("cash")),
+                "mult": float(raw_user_bet["cash"]) if raw_user_bet.get("cash") else (m if ph == "fly" else 0.0),
+            }
+        elif isinstance(raw_user_bet, dict):
+            for s_idx in (0, 1):
+                sb = raw_user_bet.get(str(s_idx))
+                if isinstance(sb, dict):
+                    my_slots[s_idx] = {
+                        "amt": sb["amt"],
+                        "auto": sb.get("auto"),
+                        "cash": bool(sb.get("cash")),
+                        "mult": float(sb["cash"]) if sb.get("cash") else (m if ph == "fly" else 0.0),
+                    }
+        my = my_slots[0] or my_slots[1]
         p = PLAYERS.get(uid)
         if p:
             my_stars = int(p.get("stars", 0) or 0)
-    hist = [cr_mult_of(idx - 1 - k) for k in range(20) if idx - 1 - k >= 0]
+    hist_idxs = [idx - 1 - k for k in range(20) if idx - 1 - k >= 0]
+    hist = [cr_mult_of(hi) for hi in hist_idxs]
+    proofs = [cr_proof_of(hi) for hi in hist_idxs]
     last_idx = idx - 1
     last_m = cr_mult_of(last_idx) if last_idx >= 0 else 1.01
     return {"ok": True, "now": ms, "idx": idx,
@@ -1328,8 +1367,8 @@ def cr_state_response(user, ms):
             "lastMult": last_m,
             "phase": phase, "t": t, "left": left,
             "mult": m, "rate": rate,
-            "nextMs": left, "bets": bets, "me": my, "wallet": my_stars,
-            "hist": hist, "online": online,
+            "nextMs": left, "bets": bets, "me": my, "mySlots": my_slots, "wallet": my_stars,
+            "hist": hist, "proofs": proofs, "online": online,
             "start": start, "schedule": sched}
 
 
@@ -3304,18 +3343,57 @@ class ApiHandler(BaseHTTPRequestHandler):
                         CRASH_BETS.pop(k, None)
                 self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
 
+            elif self.path.startswith("/api/crash/cancel"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    slot = 1 if int(data.get("slot") or 0) == 1 else 0
+                except Exception:
+                    slot = 0
+                ms = int(time.time() * 1000)
+                idx, ph, _t, left, _prev = cr_phase(ms)
+                if ph != "bet" or left < 300:
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                with LOCK:
+                    rd = CRASH_BETS.get(idx) or {}
+                    entry = rd.get(uid)
+                    removed = None
+                    if isinstance(entry, dict) and "amt" in entry and slot == 0:
+                        removed = rd.pop(uid, None)
+                    elif isinstance(entry, dict) and str(slot) in entry:
+                        removed = entry.pop(str(slot), None)
+                        if not entry:
+                            rd.pop(uid, None)
+                    if not removed or removed.get("cash") is not None:
+                        self._reply(200, b'{"ok": false, "error": "nobet"}')
+                        return
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) + int(removed["amt"])
+                    me["ts"] = time.time()
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "stars": stars, "slot": slot}).encode("utf-8"))
+
             elif self.path.startswith("/api/crash/bet"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
+                try:
+                    slot = 1 if int(data.get("slot") or 0) == 1 else 0
+                except Exception:
+                    slot = 0
                 ms = int(time.time() * 1000)
                 idx, ph, t, left, _prev = cr_phase(ms)
-                if ph != "bet":
-                    self._reply(200, b'{"ok": false, "error": "closed"}')
-                    return
-                if left < 300:
+                if ph != "bet" or left < 300:
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
                 try:
@@ -3340,15 +3418,22 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "stars"}')
                         return
                     rd = CRASH_BETS.setdefault(idx, {})
-                    if uid in rd:
+                    cur_entry = rd.get(uid)
+                    if isinstance(cur_entry, dict) and "amt" in cur_entry:
+                        cur_entry = {"0": cur_entry}
+                        rd[uid] = cur_entry
+                    elif not isinstance(cur_entry, dict):
+                        cur_entry = {}
+                        rd[uid] = cur_entry
+                    if str(slot) in cur_entry:
                         self._reply(200, b'{"ok": false, "error": "already"}')
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - amt
-                    rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
+                    cur_entry[str(slot)] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
                     qprog(uid, "crash", 1)
                     save_players()
                     stars = me["stars"]
-                self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
+                self._reply(200, json.dumps({"ok": True, "stars": stars, "slot": slot}).encode("utf-8"))
 
             elif self.path.startswith("/api/crash/cashout"):
                 user = validate_init_data(data.get("initData", ""))
@@ -3356,13 +3441,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
+                try:
+                    slot = 1 if int(data.get("slot") or 0) == 1 else 0
+                except Exception:
+                    slot = 0
                 ms = int(time.time() * 1000)
                 idx, ph, t, left, _prev = cr_phase(ms)
                 try:
                     ridx = int(data.get("idx") or 0)
                 except Exception:
                     ridx = idx
-                # Льготное окно 250мс на сетевой пинг при нажатии «Забрать»
                 if (ph != "fly" or ridx != idx) and ridx == idx - 1:
                     _, ph_grace, t_grace, _, _ = cr_phase(ms - 250)
                     if ph_grace == "fly":
@@ -3375,7 +3463,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                 fed_crash = None
                 with LOCK:
                     rd = CRASH_BETS.get(idx)
-                    b = rd.get(uid) if rd else None
+                    raw_entry = rd.get(uid) if rd else None
+                    if isinstance(raw_entry, dict) and "amt" in raw_entry:
+                        b = raw_entry if slot == 0 else None
+                    elif isinstance(raw_entry, dict):
+                        b = raw_entry.get(str(slot))
+                    else:
+                        b = None
                     me = PLAYERS.get(uid)
                     if not b or b.get("cash") is not None or not me:
                         self._reply(200, b'{"ok": false, "error": "nobet"}')
@@ -3398,12 +3492,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     u_f, nm_f, amt_f, mx_f, win_f, cap_f = fed_crash
                     threading.Thread(
                         target=feed_win,
-                        args=("🚀 <b>Краш</b>", u_f, nm_f, amt_f, mx_f, win_f),
+                        args=("🚀 **Краш**", u_f, nm_f, amt_f, mx_f, win_f),
                         kwargs={"img": "crash", "meta": {"auto": False, "crash_at": cap_f}},
-                        daemon=True
+                        daemon=True,
                     ).start()
                     push_live_win("stars", f"+{win_f} ⭐", "⭐", u_f)
-                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
+                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx, "slot": slot,
                                              "stars": stars}).encode("utf-8"))
 
             elif self.path.startswith("/api/ach/claim"):
