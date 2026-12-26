@@ -2420,29 +2420,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
 
 
-            elif self.path.startswith("/api/giftanim"):
-                try:
-                    q_str = self.path.split("?", 1)[1] if "?" in self.path else ""
-                    gid = dict(parse_qsl(q_str)).get("g", "")
-                except Exception:
-                    gid = ""
-                anim_bytes = get_gift_anim_bytes(gid)
-                if not anim_bytes:
-                    self._reply(404, b'{"ok": false, "error": "not_found"}')
-                    return
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Cache-Control", "public, max-age=86400")
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Content-Length", str(len(anim_bytes)))
-                self.send_header("Connection", "close")
-                self.end_headers()
-                try:
-                    self.wfile.write(anim_bytes)
-                except Exception:
-                    pass
-                return
-
             elif self.path.startswith("/api/giftimg"):
                 try:
                     u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")

@@ -34689,7 +34689,7 @@ window.drawCrash = function() {
 
   c.restore();
 
-  if (now - lastChipPaint >= 90) {
+  if (now - lastChipPaint >= 350) {
     lastChipPaint = now;
     renderHistoryWithLive(null);
   }
@@ -35590,7 +35590,7 @@ window.drawCrash = function() {
     }
   }
 
-  if (now - lastChipPaint >= 90) {
+  if (now - lastChipPaint >= 350) {
     lastChipPaint = now;
     renderChipsLive(null);
   }
@@ -36078,7 +36078,7 @@ window.drawCrash = function() {
 
   c.restore();
 
-  if (now - lastChipPaint314 >= 90 && typeof window.renderChips === "function") {
+  if (now - lastChipPaint314 >= 350 && typeof window.renderChips === "function") {
     lastChipPaint314 = now;
     window.renderChips(null);
   }
@@ -36794,7 +36794,7 @@ window.drawCrash = function() {
 
   c.restore();
 
-  if (now - lastChipPaint >= 90 && typeof window.renderChips === "function") {
+  if (now - lastChipPaint >= 350 && typeof window.renderChips === "function") {
     lastChipPaint = now;
     window.renderChips(null);
   }
@@ -37610,7 +37610,7 @@ window.drawCrash = function() {
 
   c.restore();
 
-  if (now - lastChipPaint >= 90) {
+  if (now - lastChipPaint >= 350) {
     lastChipPaint = now;
     paintChips316(null);
   }
@@ -39060,7 +39060,7 @@ window.drawCrash = function() {
 
   c.restore();
 
-  if (now - lastChipPaint >= 90) {
+  if (now - lastChipPaint >= 350) {
     lastChipPaint = now;
     renderChips320(null);
   }
@@ -39087,6 +39087,49 @@ window.drawCrash = function() {
   var box = document.getElementById("gifts-container");
   if (box) new MutationObserver(fixImgs).observe(box, { childList: true, subtree: true });
   fixImgs();
+})();
+</script>
+<style id="m-perf-guard-v2">
+*, *::before, *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.m-tab-hidden *,
+body.m-tab-hidden *::before,
+body.m-tab-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+</style>
+<script id="m-perf-guard-v2-js">
+(function () {
+  "use strict";
+  if (window.__mPerfGuardV2) return;
+  window.__mPerfGuardV2 = 1;
+
+  function syncHiddenState() {
+    document.body.classList.toggle("m-tab-hidden", !!document.hidden);
+  }
+  document.addEventListener("visibilitychange", syncHiddenState, { passive: true });
+  syncHiddenState();
+
+  var chipDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  if (chipDesc && chipDesc.set && chipDesc.get) {
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      configurable: true,
+      get: function () {
+        return chipDesc.get.call(this);
+      },
+      set: function (val) {
+        if (this && this.id === "cr-chips") {
+          var next = String(val || "");
+          if (this.__lastChipsHtml === next) return;
+          this.__lastChipsHtml = next;
+        }
+        return chipDesc.set.call(this, val);
+      }
+    });
+  }
 })();
 </script>
 </body>
