@@ -5,6 +5,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+TG_SCRIPT_OLD = '<script src="' + 'https:/' + '/telegram.org"></script>'
+TG_SCRIPT_NEW = '<script src="' + 'https:/' + '/telegram.org/js/telegram-web-app.js"></script>'
+REF_OLD = '"' + 'https:/' + '/t.me" + botName + "?start="'
+REF_NEW = '"' + 'https:/' + '/t.me/" + botName + "?start="'
+SHARE_OLD = '"' + 'https:/' + '/t.me" + encodeURIComponent('
+SHARE_NEW = '"' + 'https:/' + '/t.me/share/url?url=" + encodeURIComponent('
+
 FIX_BLOCK = """<!-- ===== ПАКЕТ 321 · ТОЧЕЧНАЯ СТАБИЛИЗАЦИЯ ПОВЕРХ ОРИГИНАЛЬНОГО ДИЗАЙНА ===== -->
 <style id="m321-clean-style">
 #mishka-boot,
@@ -99,6 +106,29 @@ button, .btn, .m260-tab, .m260-game-card, .m260-link-row, .u2-g, .tw-door, .ar-c
 <!-- ===== /ПАКЕТ 321 ===== -->
 """
 
+def restore_original_index(root: Path, path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    if "m260-shell" in text:
+        return text
+    commits = subprocess.check_output(
+        ["git", "log", "-n", "30", "--format=%H", "--", "index.html"],
+        cwd=root,
+        text=True,
+    ).splitlines()
+    for sha in commits:
+        old = subprocess.check_output(
+            ["git", "show", f"{sha}:index.html"],
+            cwd=root,
+            text=True,
+            errors="ignore",
+        )
+        if "m260-shell" in old:
+            print(f"Восстановлен исходный index.html из коммита {sha[:7]}")
+            return old
+    raise RuntimeError(
+        "В истории git не найден коммит с m260-shell (добавь fetch-depth: 0 в actions/checkout@v4)."
+    )
+
 def verify_js(html_text: str) -> None:
     node = shutil.which("node")
     if not node:
@@ -115,24 +145,13 @@ def verify_js(html_text: str) -> None:
                 raise RuntimeError(f"Ошибка JS в блоке #{i}: {res.stderr.strip()}")
     print(f"JS проверен: {len(blocks)} блок(ов), ошибок нет")
 
-def patch_index_in_place(path: Path) -> None:
-    text = path.read_text(encoding="utf-8")
-    if "m260-shell" not in text:
-        raise RuntimeError(
-            "В index.html сейчас упрощённый шаблон. Сначала откати index.html в GitHub History к версии до Rebuild files via rebuilder.py."
-        )
-    text = text.replace(
-        '<script src="https://telegram.org"></script>',
-        '<script src="https://telegram.org"></script>',
-    )
-    text = text.replace(
-        '"https://t.me" + botName + "?start="',
-        '"https://t.me" + botName + "?start="',
-    )
-    text = text.replace(
-        '"https://t.me" + encodeURIComponent(',
-        '"https://t.me" + encodeURIComponent(',
-    )
+def main() -> None:
+    root = Path(__file__).resolve().parent
+    path = root / "index.html"
+    text = restore_original_index(root, path)
+    text = text.replace(TG_SCRIPT_OLD, TG_SCRIPT_NEW)
+    text = text.replace(REF_OLD, REF_NEW)
+    text = text.replace(SHARE_OLD, SHARE_NEW)
     text = re.sub(
         r"<!-- ===== ПАКЕТ 321[\s\S]*?<!-- ===== /ПАКЕТ 321 ===== -->\s*",
         "",
@@ -143,11 +162,7 @@ def patch_index_in_place(path: Path) -> None:
     text = text.replace("</body>", FIX_BLOCK + "</body>", 1)
     verify_js(text)
     path.write_text(text, encoding="utf-8")
-    print(f"index.html пропатчен на месте с сохранением всего дизайна ({len(text)} байт)")
-
-def main() -> None:
-    root = Path(__file__).resolve().parent
-    patch_index_in_place(root / "index.html")
+    print(f"index.html готов с сохранением всего дизайна ({len(text)} байт)")
     bot = root / "bot.py"
     if bot.is_file():
         py_compile.compile(str(bot), doraise=True)
