@@ -6581,10 +6581,22 @@ setInterval(pullLive, 5000);
       if (cur) {
         if (C.seenIdx !== cur.idx) {
           if (C.wasFly && C.lastFlyIdx === cur.idx - 1) {
+            var exactEnd = 0;
+            for (var ri = 0; ri < C.sched.length; ri++) {
+              if (C.sched[ri] && C.sched[ri].idx === cur.idx - 1 && Number(C.sched[ri].mult) >= 1.01) {
+                exactEnd = Number(C.sched[ri].mult);
+                break;
+              }
+            }
             C.boomAt = now;
-            C.boomX = (C.lastSrvIdx === cur.idx - 1 && C.lastSrvMult >= 1.01)
-              ? C.lastSrvMult
-              : Math.max(1.01, Math.min(25.0, Math.round(C.lastFlyMult * 100) / 100));
+            C.boomX = exactEnd || (
+              (C.lastSrvIdx === cur.idx - 1 && C.lastSrvMult >= 1.01)
+                ? C.lastSrvMult
+                : Math.max(1.01, Math.min(25.0, Math.round(C.lastFlyMult * 100) / 100))
+            );
+            if (C.hist.length === 0 || Number(C.hist[0]) !== C.boomX) {
+              C.hist.unshift(C.boomX);
+            }
             savePrevCrash(C.boomX);
             C.burstSeeded = false;
             if (C.placed && !C.cashed) {
@@ -6729,7 +6741,7 @@ setInterval(pullLive, 5000);
       c.font = "700 10.5px Segoe UI, sans-serif";
       var ptw = c.measureText(pLbl).width + 14;
       var pth = 18;
-      var pbx = gx1 + 6;
+      var pbx = Math.round(gx1 + (gx2 - gx1) * 0.44);
       var pby = Math.max(gy1 + 56, Math.min(gy2 - pth - 2, py - pth / 2));
       c.fillStyle = "rgba(13, 22, 51, 0.68)";
       c.strokeStyle = "rgba(224, 242, 254, 0.28)";
