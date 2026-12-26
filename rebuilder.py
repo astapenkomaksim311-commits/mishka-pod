@@ -16,6 +16,10 @@ body.m260-on #m260-tabbar {
   -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
 }
 
+body.m260-on #bet-modal,
+body.m260-on #ar-res,
+body.m260-on #u2-win,
+body.m260-on #m275-case-modal,
 body.m260-on [id$="-sheet"],
 body.m260-on .m260-game-card,
 body.m260-on .m260-link-row,
