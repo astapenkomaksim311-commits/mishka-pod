@@ -2294,6 +2294,24 @@ class ApiHandler(BaseHTTPRequestHandler):
             except Exception:
                 data = {}
 
+
+            if _m326_read_state().get("active") and any(
+                self.path.startswith(p)
+                for p in (
+                    "/api/crash/bet",
+                    "/api/tower/start",
+                    "/api/tower/pick",
+                    "/api/arena/bet",
+                    "/api/case/open",
+                    "/api/upgrade/roll",
+                    "/api/dice",
+                )
+            ):
+                _u_m = validate_init_data(data.get("initData", ""))
+                if not _u_m or str(_u_m.get("id", "")) != _M326_ADMIN:
+                    self._reply(503, b'{"ok": false, "error": "maintenance"}')
+                    return
+
             if self.path.startswith("/api/requests/done"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user or int(user.get("id", 0)) != ADMIN_ID:
@@ -3558,7 +3576,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     u_f, nm_f, amt_f, mx_f, win_f, cap_f = fed_crash
                     threading.Thread(
                         target=feed_win,
-                        args=("🚀 **Краш**", u_f, nm_f, amt_f, mx_f, win_f),
+                        args=("🚀 <b>Краш</b>", u_f, nm_f, amt_f, mx_f, win_f),
                         kwargs={"img": "crash", "meta": {"auto": False, "crash_at": cap_f}},
                         daemon=True,
                     ).start()
