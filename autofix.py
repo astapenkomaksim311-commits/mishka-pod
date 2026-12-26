@@ -33,8 +33,8 @@ OLD_GUARD_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
-CLEAN_CRASH_MARKER = 'id="m-clean-crash-v9"'
-CLEAN_CRASH_BLOCK = """<style id="m-clean-crash-v9">
+CLEAN_CRASH_MARKER = 'id="m-clean-crash-v10"'
+CLEAN_CRASH_BLOCK = """<style id="m-clean-crash-v10">
 *, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -48,7 +48,9 @@ body.m-tab-hidden *::after {
 #m314-gift-layer,
 #m312-chips-bar > button,
 #m313-chips-bar > button,
-#m316-chips-bar > button {
+#m316-chips-bar > button,
+#cr179-mood,
+.fly-star {
   display: none !important;
 }
 #crash-screen {
@@ -59,8 +61,8 @@ body.m-tab-hidden *::after {
 #cr-cvwrap {
   position: relative !important;
   width: 100% !important;
-  height: 36vh !important;
-  min-height: 235px !important;
+  height: 35vh !important;
+  min-height: 225px !important;
   border-radius: 22px !important;
   border: 1px solid rgba(148, 163, 184, 0.24) !important;
   background: #070d1d !important;
@@ -69,26 +71,20 @@ body.m-tab-hidden *::after {
 #cr-mult {
   display: block !important;
   opacity: 1 !important;
-  top: 10% !important;
-  font-size: 46px !important;
+  top: 6% !important;
+  font-size: 42px !important;
   font-weight: 900 !important;
   font-variant-numeric: tabular-nums !important;
   z-index: 4 !important;
 }
 #cr-win {
   display: block !important;
-  top: calc(10% + 52px) !important;
+  top: calc(6% + 46px) !important;
   bottom: auto !important;
   font-size: 13px !important;
   font-weight: 800 !important;
   color: #86efac !important;
   z-index: 4 !important;
-}
-#cr-timerline {
-  display: flex !important;
-  align-items: center !important;
-  gap: 10px !important;
-  width: 100% !important;
 }
 #cr-chips {
   display: flex !important;
@@ -114,31 +110,7 @@ body.m-tab-hidden *::after {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-}
-#cr-pre {
-  margin-top: 2px !important;
-  margin-bottom: 2px !important;
-}
-.fly-star {
-  display: none !important;
-}
-#crash-screen ~ #toast {
-  top: auto !important;
-  bottom: calc(78px + env(safe-area-inset-bottom)) !important;
-  padding: 7px 14px !important;
-  font-size: 12px !important;
-  opacity: 0.94 !important;
-  pointer-events: none !important;
-}
-#cr-mult {
-  top: 6% !important;
-  font-size: 42px !important;
-}
-#cr-win {
-  top: calc(6% + 46px) !important;
-}
-#cr179-mood {
-  display: none !important;
+  cursor: pointer !important;
 }
 #cr-chips .cr-chip.hot {
   color: var(--c-fg, #38bdf8) !important;
@@ -146,12 +118,90 @@ body.m-tab-hidden *::after {
   border: 1.5px solid var(--c-fg, #38bdf8) !important;
   box-shadow: 0 0 12px var(--c-bg, rgba(56, 189, 248, 0.35)) !important;
 }
+#cr-slots-v10 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+.cr-slot-btn {
+  height: 34px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+}
+.cr-slot-btn.act {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.32);
+  color: #f8fafc;
+}
+#cr-cancel-v10 {
+  display: none;
+  width: 100%;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(251, 113, 133, 0.48);
+  background: rgba(159, 18, 57, 0.36);
+  color: #fecdd3;
+  font-size: 13px;
+  font-weight: 800;
+}
+#cr-cancel-v10.show {
+  display: block;
+}
+#cr-proof-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 8, 20, 0.86);
+}
+#cr-proof-card {
+  width: 100%;
+  max-width: 360px;
+  border-radius: 20px;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: #0d172e;
+  color: #e2e8f0;
+  padding: 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-all;
+}
+#cr-proof-card h4 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #7dd3fc;
+}
+#cr-proof-close {
+  margin-top: 12px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  border: none;
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 800;
+}
 </style>
-<script id="m-clean-crash-v9-js">
+<script id="m-clean-crash-v10-js">
 (function () {
   "use strict";
-  if (window.__mCleanCrashV9) return;
-  window.__mCleanCrashV9 = 1;
+  if (window.__mCleanCrashV10) return;
+  window.__mCleanCrashV10 = 1;
+
+  var SPEED_K = 0.085;
+  window.__crMultFromT = function (t) {
+    var s = Math.max(0, Number(t) || 0) / 1000;
+    var m = Math.exp(SPEED_K * s);
+    return m >= 25.0 ? 25.0 : Math.floor((m + 1e-9) * 100) / 100;
+  };
 
   function syncHidden() {
     if (document.body) {
@@ -168,12 +218,117 @@ body.m-tab-hidden *::after {
     return { fg: "#facc15", bg: "rgba(161, 98, 7, 0.30)", bd: "rgba(250, 204, 21, 0.50)" };
   }
 
+  var activeSlot = 0;
+  var mySlots = { 0: null, 1: null };
   var exactByRound = {};
-  var prevFetch9 = window.fetch;
-  if (typeof prevFetch9 === "function" && !prevFetch9.__v9) {
-    var wrappedFetch9 = function (url) {
-      var pr = prevFetch9.apply(this, arguments);
-      if (String(url || "").indexOf("/api/crash/state") >= 0) {
+  var proofsByIdx = {};
+  var histIdxList = [];
+  var prevCrashX = 0;
+
+  function ensureControls() {
+    var actionBtn = document.getElementById("cr-action");
+    if (!actionBtn || !actionBtn.parentNode) return;
+
+    if (!document.getElementById("cr-slots-v10")) {
+      var bar = document.createElement("div");
+      bar.id = "cr-slots-v10";
+      bar.innerHTML =
+        '<button type="button" class="cr-slot-btn act" data-slot="0">Слот 1: свободно</button>' +
+        '<button type="button" class="cr-slot-btn" data-slot="1">Слот 2: свободно</button>';
+      bar.addEventListener("click", function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest("[data-slot]") : null;
+        if (!btn) return;
+        activeSlot = Number(btn.getAttribute("data-slot")) === 1 ? 1 : 0;
+        syncSlotUi();
+      });
+      actionBtn.parentNode.insertBefore(bar, actionBtn);
+    }
+
+    if (!document.getElementById("cr-cancel-v10")) {
+      var cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.id = "cr-cancel-v10";
+      cBtn.textContent = "Отменить ставку до взлёта";
+      cBtn.addEventListener("click", function () {
+        if (typeof apiPost !== "function") return;
+        apiPost("/api/crash/cancel", {
+          initData: (typeof tg !== "undefined" && tg.initData) ? tg.initData : "",
+          slot: activeSlot
+        }).then(function (r) {
+          if (r && r.ok) {
+            mySlots[activeSlot] = null;
+            if (r.stars != null && typeof state !== "undefined") {
+              state.stars = r.stars;
+              if (typeof saveState === "function") saveState();
+            }
+            if (typeof toast === "function") toast("Ставка отменена, звёзды возвращены");
+            syncSlotUi();
+          } else if (typeof toast === "function") {
+            toast("Отмена недоступна", true);
+          }
+        }).catch(function () {});
+      });
+      actionBtn.insertAdjacentElement("afterend", cBtn);
+    }
+
+    if (!document.getElementById("cr-proof-modal")) {
+      var pm = document.createElement("div");
+      pm.id = "cr-proof-modal";
+      pm.innerHTML =
+        '<div id="cr-proof-card">' +
+          '<h4>Проверка честности раунда</h4>' +
+          '<div id="cr-proof-body"></div>' +
+          '<button type="button" id="cr-proof-close">Закрыть</button>' +
+        '</div>';
+      pm.addEventListener("click", function (ev) {
+        if (ev.target === pm || (ev.target && ev.target.id === "cr-proof-close")) {
+          pm.style.display = "none";
+        }
+      });
+      document.body.appendChild(pm);
+    }
+  }
+
+  function syncSlotUi() {
+    var btns = document.querySelectorAll("#cr-slots-v10 .cr-slot-btn");
+    for (var i = 0; i < btns.length; i++) {
+      var s = Number(btns[i].getAttribute("data-slot")) === 1 ? 1 : 0;
+      var info = mySlots[s];
+      btns[i].classList.toggle("act", s === activeSlot);
+      if (!info) {
+        btns[i].textContent = "Слот " + (s + 1) + ": свободно";
+      } else if (info.cash) {
+        btns[i].textContent = "Слот " + (s + 1) + ": ✓ " + Number(info.mult || 1).toFixed(2) + "x";
+      } else {
+        btns[i].textContent = "Слот " + (s + 1) + ": " + info.amt + " ⭐";
+      }
+    }
+    var cur = mySlots[activeSlot];
+    if (typeof crPlaced !== "undefined") window.crPlaced = !!cur;
+    if (typeof crBet !== "undefined") window.crBet = cur ? Number(cur.amt || 0) : 0;
+    if (typeof crCashed !== "undefined") window.crCashed = !!(cur && cur.cash);
+    if (typeof crFrozen !== "undefined") window.crFrozen = (cur && cur.cash) ? Number(cur.mult || 0) : 0;
+
+    var cBtn = document.getElementById("cr-cancel-v10");
+    if (cBtn) {
+      var canCancel = (typeof crPhase !== "undefined" && crPhase === "bet" && cur && !cur.cash);
+      cBtn.classList.toggle("show", !!canCancel);
+    }
+  }
+
+  var prevFetch10 = window.fetch;
+  if (typeof prevFetch10 === "function" && !prevFetch10.__v10) {
+    var wrappedFetch10 = function (url, opts) {
+      var u = String(url || "");
+      if ((u.indexOf("/api/crash/bet") >= 0 || u.indexOf("/api/crash/cashout") >= 0) && opts && typeof opts.body === "string") {
+        try {
+          var body = JSON.parse(opts.body);
+          if (body && body.slot == null) body.slot = activeSlot;
+          opts = Object.assign({}, opts, { body: JSON.stringify(body) });
+        } catch (e) {}
+      }
+      var pr = prevFetch10.call(this, url, opts);
+      if (u.indexOf("/api/crash/state") >= 0) {
         pr.then(function (resp) {
           if (!resp || typeof resp.clone !== "function") return;
           resp.clone().json().then(function (d) {
@@ -181,21 +336,36 @@ body.m-tab-hidden *::after {
             if (d.lastIdx != null && Number(d.lastMult) >= 1.0 && Number(d.lastMult) <= 25.0) {
               var exact = Math.round(Number(d.lastMult) * 100) / 100;
               exactByRound[Number(d.lastIdx)] = exact;
+              prevCrashX = exact;
               if (typeof crBoomAnim !== "undefined" && crBoomAnim > 0 && Number(crBoomedIdx) === Number(d.lastIdx)) {
                 window.crBoomX = exact;
               }
             }
+            if (Array.isArray(d.proofs)) {
+              histIdxList = d.proofs.map(function (p) {
+                proofsByIdx[p.idx] = p;
+                return p.idx;
+              });
+            }
+            if (Array.isArray(d.mySlots)) {
+              mySlots = { 0: d.mySlots[0] || null, 1: d.mySlots[1] || null };
+            } else {
+              mySlots = { 0: d.me || null, 1: null };
+            }
+            ensureControls();
+            syncSlotUi();
           }).catch(function () {});
         }).catch(function () {});
       }
       return pr;
     };
-    wrappedFetch9.__v9 = 1;
-    window.fetch = wrappedFetch9;
+    wrappedFetch10.__v10 = 1;
+    window.fetch = wrappedFetch10;
   }
 
   var lastHistSig = "";
   window.renderChips = function (arr) {
+    ensureControls();
     var box = document.getElementById("cr-chips");
     if (!box || !Array.isArray(arr)) return;
     var clean = [];
@@ -207,27 +377,39 @@ body.m-tab-hidden *::after {
     lastHistSig = sig;
     box.innerHTML = clean.map(function (v, idx) {
       var c = chipColors(v);
+      var rIdx = histIdxList[idx] != null ? histIdxList[idx] : "";
       return (
-        '<span class="cr-chip' + (idx === 0 ? " hot" : "") + '" ' +
+        '<span class="cr-chip' + (idx === 0 ? " hot" : "") + '" data-ridx="' + rIdx + '" ' +
         'style="--c-fg:' + c.fg + ';--c-bg:' + c.bg + ';color:' + c.fg + ';background:' + c.bg + ';border:1px solid ' + c.bd + '">' +
         v.toFixed(2) + "x</span>"
       );
     }).join("");
   };
 
-  function placePreBelowChips() {
-    var chips = document.getElementById("cr-chips");
-    var pre = document.getElementById("cr-pre");
-    if (!chips || !pre || !chips.parentNode) return;
-    if (chips.compareDocumentPosition(pre) & Node.DOCUMENT_POSITION_PRECEDING) {
-      chips.parentNode.insertBefore(pre, chips.nextSibling);
+  document.addEventListener("click", function (ev) {
+    var chip = ev.target && ev.target.closest ? ev.target.closest("#cr-chips .cr-chip") : null;
+    if (!chip) return;
+    var rIdx = chip.getAttribute("data-ridx");
+    var pf = rIdx ? proofsByIdx[rIdx] : null;
+    var modal = document.getElementById("cr-proof-modal");
+    var body = document.getElementById("cr-proof-body");
+    if (!modal || !body) return;
+    if (pf) {
+      body.innerHTML =
+        "<b>Раунд:</b> #" + pf.idx +
+        "<br><b>Исход:</b> " + Number(pf.mult).toFixed(2) + "x" +
+        "<br><b>Метка HMAC:</b> " + pf.tag +
+        "<br><b>HMAC-SHA256:</b><br>" + pf.digest;
+    } else {
+      body.textContent = "Данные проверки для этого раунда ещё загружаются.";
     }
-  }
+    modal.style.display = "flex";
+  });
 
-  var boomAt9 = 0;
+  var boomAt10 = 0;
   var boomSparks = [];
   function spawnBurst(x, y) {
-    boomAt9 = Date.now();
+    boomAt10 = Date.now();
     boomSparks = [];
     var cols = ["#ffffff", "#fde047", "#fb923c", "#fb7185", "#38bdf8"];
     for (var i = 0; i < 28; i++) {
@@ -242,14 +424,6 @@ body.m-tab-hidden *::after {
     var exact = Number(x || 1.01);
     if (roundIdx != null && exactByRound[Number(roundIdx)] != null) {
       exact = exactByRound[Number(roundIdx)];
-    } else if (typeof crSched !== "undefined" && Array.isArray(crSched) && roundIdx != null) {
-      for (var i = 0; i < crSched.length; i++) {
-        var sm = Number(crSched[i].mult);
-        if (Number(crSched[i].idx) === Number(roundIdx) && sm >= 1.0 && sm < 25.0) {
-          exact = sm;
-          break;
-        }
-      }
     }
     if (exact >= 25.0 && typeof crMult !== "undefined" && Number(crMult) >= 1.0 && Number(crMult) < 25.0) {
       exact = Number(crMult);
@@ -321,18 +495,13 @@ body.m-tab-hidden *::after {
     c.strokeStyle = col;
     c.lineWidth = 1.6;
     c.stroke();
-    c.fillStyle = "#ffffff";
-    c.beginPath();
-    c.arc(1.2, -1.2, 1.2, 0, Math.PI * 2);
-    c.fill();
-
     c.restore();
   }
 
   window.drawCrash = function () {
     var c = (typeof cctx !== "undefined") ? cctx : null;
     if (!c) return;
-    placePreBelowChips();
+    ensureControls();
 
     var wrap = document.getElementById("cr-cvwrap");
     var w = (wrap && wrap.clientWidth) || (typeof cW !== "undefined" && cW) || 340;
@@ -376,6 +545,32 @@ body.m-tab-hidden *::after {
       c.fillText(lv.toFixed(1) + "x", padL - 6, y);
     });
 
+    if (prevCrashX > 1.01 && prevCrashX <= topScale) {
+      var pyPrev = gy2 - (gy2 - padT) * Math.min(0.92, (prevCrashX - 1) / (topScale - 1));
+      c.strokeStyle = "rgba(224, 242, 254, 0.28)";
+      c.lineWidth = 1;
+      c.setLineDash([3, 5]);
+      c.beginPath();
+      c.moveTo(padL, pyPrev);
+      c.lineTo(gx2, pyPrev);
+      c.stroke();
+      c.setLineDash([]);
+    }
+
+    var activeBet = mySlots[activeSlot];
+    if (activeBet && activeBet.auto && Number(activeBet.auto) > 1.01 && Number(activeBet.auto) <= topScale) {
+      var autoVal = Number(activeBet.auto);
+      var ay = gy2 - (gy2 - padT) * Math.min(0.92, (autoVal - 1) / (topScale - 1));
+      c.strokeStyle = (activeBet.cash || mVal >= autoVal) ? "rgba(74, 222, 128, 0.85)" : "rgba(250, 204, 21, 0.78)";
+      c.lineWidth = 1.4;
+      c.setLineDash([6, 4]);
+      c.beginPath();
+      c.moveTo(padL, ay);
+      c.lineTo(gx2, ay);
+      c.stroke();
+      c.setLineDash([]);
+    }
+
     var prog = (flying || boomed) ? Math.min(1, Math.log(Math.max(1.0, mVal)) / Math.log(25)) : 0;
     var ratioY = (flying || boomed) ? Math.min(0.62, Math.max(0, (mVal - 1) / (topScale - 1))) : 0;
     var sx = padL + 4;
@@ -412,21 +607,12 @@ body.m-tab-hidden *::after {
 
     if (flying) {
       drawModernRocket(c, ex, ey, Math.atan2(ey - cy, ex - cx), tSec, lineCol);
-    } else if (boomed && boomAt9 > 0) {
-      var el = (now - boomAt9) / 1000;
+    } else if (boomed && boomAt10 > 0) {
+      var el = (now - boomAt10) / 1000;
       if (el >= 0 && el < 0.55) {
         var fade = 1 - el / 0.55;
         c.save();
         c.globalAlpha = fade;
-        var rg = c.createRadialGradient(ex, ey, 2, ex, ey, 16 + el * 95);
-        rg.addColorStop(0, "#ffffff");
-        rg.addColorStop(0.4, "#fde047");
-        rg.addColorStop(0.75, "rgba(251, 113, 133, 0.65)");
-        rg.addColorStop(1, "rgba(251, 113, 133, 0)");
-        c.fillStyle = rg;
-        c.beginPath();
-        c.arc(ex, ey, 16 + el * 95, 0, Math.PI * 2);
-        c.fill();
         for (var k = 0; k < boomSparks.length; k++) {
           var sp = boomSparks[k];
           c.fillStyle = sp.c;
@@ -452,10 +638,191 @@ body.m-tab-hidden *::after {
 </script>
 """
 
+BOT_CRASH_HELPERS = """# ===== CRASH_V10_SLOTS_AND_PROOF =====
+def cr_proof_of(idx):
+    tag = f"round_v2:{idx}"
+    digest = hmac.new(CRASH_SECRET.encode(), tag.encode(), hashlib.sha256).hexdigest()
+    return {"idx": idx, "mult": cr_mult_of(idx), "tag": tag, "digest": digest}
+
+
+def cr_iter_bets(rd):
+    for key, b in (rd or {}).items():
+        if isinstance(b, dict) and "amt" in b:
+            yield str(key), 0, b
+        elif isinstance(b, dict):
+            for s_key, item in b.items():
+                if isinstance(item, dict) and "amt" in item:
+                    try:
+                        slot_num = int(s_key)
+                    except Exception:
+                        slot_num = 0
+                    yield str(key), slot_num, item
+# ===== /CRASH_V10_SLOTS_AND_PROOF =====
+"""
+
+BOT_CRASH_ENDPOINTS = '''            elif self.path.startswith("/api/crash/cancel"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    slot = 1 if int(data.get("slot") or 0) == 1 else 0
+                except Exception:
+                    slot = 0
+                ms = int(time.time() * 1000)
+                idx, ph, _t, left, _prev = cr_phase(ms)
+                if ph != "bet" or left < 300:
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                with LOCK:
+                    rd = CRASH_BETS.get(idx) or {}
+                    entry = rd.get(uid)
+                    removed = None
+                    if isinstance(entry, dict) and "amt" in entry and slot == 0:
+                        removed = rd.pop(uid, None)
+                    elif isinstance(entry, dict) and str(slot) in entry:
+                        removed = entry.pop(str(slot), None)
+                        if not entry:
+                            rd.pop(uid, None)
+                    if not removed or removed.get("cash") is not None:
+                        self._reply(200, b'{"ok": false, "error": "nobet"}')
+                        return
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) + int(removed["amt"])
+                    me["ts"] = time.time()
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "stars": stars, "slot": slot}).encode("utf-8"))
+
+            elif self.path.startswith("/api/crash/bet"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    slot = 1 if int(data.get("slot") or 0) == 1 else 0
+                except Exception:
+                    slot = 0
+                ms = int(time.time() * 1000)
+                idx, ph, t, left, _prev = cr_phase(ms)
+                if ph != "bet" or left < 300:
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                try:
+                    amt = int(data.get("amount") or 0)
+                except Exception:
+                    amt = 0
+                if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:
+                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    return
+                auto = data.get("auto")
+                if auto is not None:
+                    try:
+                        auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)
+                    except Exception:
+                        auto = None
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < amt:
+                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    rd = CRASH_BETS.setdefault(idx, {})
+                    cur_entry = rd.get(uid)
+                    if isinstance(cur_entry, dict) and "amt" in cur_entry:
+                        cur_entry = {"0": cur_entry}
+                        rd[uid] = cur_entry
+                    elif not isinstance(cur_entry, dict):
+                        cur_entry = {}
+                        rd[uid] = cur_entry
+                    if str(slot) in cur_entry:
+                        self._reply(200, b'{"ok": false, "error": "already"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) - amt
+                    cur_entry[str(slot)] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
+                    qprog(uid, "crash", 1)
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "stars": stars, "slot": slot}).encode("utf-8"))
+
+            elif self.path.startswith("/api/crash/cashout"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    slot = 1 if int(data.get("slot") or 0) == 1 else 0
+                except Exception:
+                    slot = 0
+                ms = int(time.time() * 1000)
+                idx, ph, t, left, _prev = cr_phase(ms)
+                try:
+                    ridx = int(data.get("idx") or 0)
+                except Exception:
+                    ridx = idx
+                if (ph != "fly" or ridx != idx) and ridx == idx - 1:
+                    _, ph_grace, t_grace, _, _ = cr_phase(ms - 250)
+                    if ph_grace == "fly":
+                        ms = ms - 250
+                        idx, ph, t = ridx, "fly", t_grace
+                if ph != "fly" or ridx != idx:
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                m = cr_mult_at(ms)
+                fed_crash = None
+                with LOCK:
+                    rd = CRASH_BETS.get(idx)
+                    raw_entry = rd.get(uid) if rd else None
+                    if isinstance(raw_entry, dict) and "amt" in raw_entry:
+                        b = raw_entry if slot == 0 else None
+                    elif isinstance(raw_entry, dict):
+                        b = raw_entry.get(str(slot))
+                    else:
+                        b = None
+                    me = PLAYERS.get(uid)
+                    if not b or b.get("cash") is not None or not me:
+                        self._reply(200, b'{"ok": false, "error": "nobet"}')
+                        return
+                    mx = m
+                    win = int(b["amt"] * mx)
+                    me["stars"] = int(me.get("stars", 0) or 0) + win
+                    me["ts"] = time.time()
+                    b["cash"] = mx
+                    if mx >= 1.30:
+                        _pass_add_xp(uid, b["amt"] * 0.2)
+                    save_players()
+                    if mx >= 2:
+                        qprog(uid, "crashx2", 1)
+                    stars = me["stars"]
+                    if win >= FEED_MIN_WIN:
+                        cap_x = f"×{cr_mult_of(idx):.2f}".replace(".", ",")
+                        fed_crash = (uid, b.get("name") or "Игрок", int(b["amt"]), float(mx), int(win), cap_x)
+                if fed_crash:
+                    u_f, nm_f, amt_f, mx_f, win_f, cap_f = fed_crash
+                    threading.Thread(
+                        target=feed_win,
+                        args=("🚀 **Краш**", u_f, nm_f, amt_f, mx_f, win_f),
+                        kwargs={"img": "crash", "meta": {"auto": False, "crash_at": cap_f}},
+                        daemon=True,
+                    ).start()
+                    push_live_win("stars", f"+{win_f} ⭐", "⭐", u_f)
+                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx, "slot": slot,
+                                             "stars": stars}).encode("utf-8"))'''
+
+
 def backup_once(path: Path) -> None:
     bak = path.with_suffix(path.suffix + ".bak")
     if not bak.exists():
         shutil.copy2(path, bak)
+
 
 def find_index_file(root: Path) -> Path | None:
     for name in ("index.html", "index.html.txt"):
@@ -464,11 +831,17 @@ def find_index_file(root: Path) -> Path | None:
             return candidate
     return None
 
+
 def check_js_blocks(html_text: str) -> list[str]:
     node = shutil.which("node")
     if not node:
         return ["node не найден — проверка JS пропущена"]
-    scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script>", html_text, flags=re.IGNORECASE)
+    close_script = "<" + SLASH + "script>"
+    scripts = re.findall(
+        rf"<script\b[^>]*>([\s\S]*?){re.escape(close_script)}",
+        html_text,
+        flags=re.IGNORECASE,
+    )
     errors: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         for i, code in enumerate(scripts, start=1):
@@ -484,10 +857,11 @@ def check_js_blocks(html_text: str) -> list[str]:
             )
             if proc.returncode != 0:
                 first_line = (proc.stderr or "").strip().splitlines()[:1]
-                errors.append(f"JS-ошибка в <script> #{i}: {' '.join(first_line)}")
+                errors.append(f"JS-ошибка в блоке #{i}: {' '.join(first_line)}")
     if not errors:
-        return [f"синтаксис всех <script>-блоков проверен ({len(scripts)} шт., OK)"]
+        return [f"синтаксис всех JS-блоков проверен ({len(scripts)} шт., OK)"]
     return errors
+
 
 def fix_index(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
@@ -497,7 +871,7 @@ def fix_index(path: Path) -> list[str]:
     removed = 0
     for pkg in CONFLICT_CRASH_PKGS:
         pat = re.compile(
-            rf"<!--\s*=+\s*ПАКЕТ\s+{pkg}\b[\s\S]*?<!--\s*=+\s*/ПАКЕТ\s+{pkg}\s*=+\s*-->\s*",
+            rf'<(?:style|script)\b[^>]*id=["\'][^"\']*(?:m|pkg){pkg}[^"\']*["\'][^>]*>[\s\S]*?<{SLASH}(?:style|script)>\s*',
             flags=re.IGNORECASE,
         )
         text, n = pat.subn("", text)
@@ -523,7 +897,6 @@ def fix_index(path: Path) -> list[str]:
             "исправлен URL шаринга (Пакет 265)",
         ),
     ]
-
     for old, new, label in replacements:
         count = text.count(old)
         if count:
@@ -534,12 +907,12 @@ def fix_index(path: Path) -> list[str]:
     if CLEAN_CRASH_MARKER not in text and close_body in text:
         text = OLD_GUARD_RE.sub("", text)
         text = text.replace(close_body, CLEAN_CRASH_BLOCK + close_body, 1)
-        notes.append("установлен чистый единый движок Краша m-clean-crash-v6")
+        notes.append("установлен единый движок Краша m-clean-crash-v10 (2 слота, отмена, проверка честности)")
 
     opens = len(re.findall(r"<script\b", text, flags=re.IGNORECASE))
     closes = len(re.findall(r"<" + SLASH + r"script>", text, flags=re.IGNORECASE))
     if opens != closes:
-        notes.append(f"ВНИМАНИЕ: не совпадает число <script> ({opens}) и закрывающих тегов ({closes})")
+        notes.append(f"ВНИМАНИЕ: не совпадает число открывающих ({opens}) и закрывающих ({closes}) тегов script")
         return notes
 
     if text != original:
@@ -548,6 +921,7 @@ def fix_index(path: Path) -> list[str]:
 
     notes.extend(check_js_blocks(text))
     return notes
+
 
 def fix_bot(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
@@ -559,6 +933,71 @@ def fix_bot(path: Path) -> list[str]:
     if old_hmac in text:
         text = text.replace(old_hmac, new_hmac, 1)
         notes.append("заменено сравнение хэша initData на hmac.compare_digest")
+
+    if "CRASH_V10_SLOTS_AND_PROOF" not in text and "def cr_settle_auto(idx, ms):" in text:
+        text = text.replace("def cr_settle_auto(idx, ms):", BOT_CRASH_HELPERS + "\ndef cr_settle_auto(idx, ms):", 1)
+        notes.append("добавлены хелперы cr_proof_of и cr_iter_bets")
+
+    text_new = text.replace("for uid, b in rd.items():", "for uid, _slot, b in cr_iter_bets(rd):")
+    if text_new != text:
+        text = text_new
+        notes.append("обновлён обход ставок Краша под 2 слота")
+
+    state_pat = re.compile(
+        r'    my = None\n    my_stars = None\n    if user:[\s\S]*?    return \{"ok": True, "now": ms,[\s\S]*?"start": start, "schedule": sched\}',
+    )
+    state_repl = '''    my_slots = [None, None]
+    my = None
+    my_stars = None
+    if user:
+        uid = str(user.get("id", ""))
+        raw_user_bet = rd.get(uid)
+        if isinstance(raw_user_bet, dict) and "amt" in raw_user_bet:
+            my_slots[0] = {
+                "amt": raw_user_bet["amt"],
+                "auto": raw_user_bet.get("auto"),
+                "cash": bool(raw_user_bet.get("cash")),
+                "mult": float(raw_user_bet["cash"]) if raw_user_bet.get("cash") else (m if ph == "fly" else 0.0),
+            }
+        elif isinstance(raw_user_bet, dict):
+            for s_idx in (0, 1):
+                sb = raw_user_bet.get(str(s_idx))
+                if isinstance(sb, dict):
+                    my_slots[s_idx] = {
+                        "amt": sb["amt"],
+                        "auto": sb.get("auto"),
+                        "cash": bool(sb.get("cash")),
+                        "mult": float(sb["cash"]) if sb.get("cash") else (m if ph == "fly" else 0.0),
+                    }
+        my = my_slots[0] or my_slots[1]
+        p = PLAYERS.get(uid)
+        if p:
+            my_stars = int(p.get("stars", 0) or 0)
+    hist_idxs = [idx - 1 - k for k in range(20) if idx - 1 - k >= 0]
+    hist = [cr_mult_of(hi) for hi in hist_idxs]
+    proofs = [cr_proof_of(hi) for hi in hist_idxs]
+    last_idx = idx - 1
+    last_m = cr_mult_of(last_idx) if last_idx >= 0 else 1.01
+    return {"ok": True, "now": ms, "idx": idx,
+            "lastIdx": last_idx,
+            "lastMult": last_m,
+            "phase": phase, "t": t, "left": left,
+            "mult": m, "rate": rate,
+            "nextMs": left, "bets": bets, "me": my, "mySlots": my_slots, "wallet": my_stars,
+            "hist": hist, "proofs": proofs, "online": online,
+            "start": start, "schedule": sched}'''
+    if '"proofs": proofs' not in text:
+        text, count = state_pat.subn(state_repl, text, count=1)
+        if count:
+            notes.append("обновлён ответ cr_state_response (mySlots + proofs)")
+
+    endpoints_pat = re.compile(
+        r'            elif self\.path\.startswith\("/api/crash/bet"\):[\s\S]*?(?=            elif self\.path\.startswith\("/api/ach/claim"\):)',
+    )
+    if '"/api/crash/cancel"' not in text:
+        text, count = endpoints_pat.subn(BOT_CRASH_ENDPOINTS + "\n\n", text, count=1)
+        if count:
+            notes.append("добавлен /api/crash/cancel и поддержка слотов 0/1 в bet/cashout")
 
     if text != original:
         backup_once(path)
@@ -572,6 +1011,7 @@ def fix_bot(path: Path) -> list[str]:
 
     return notes
 
+
 def fix_amvera(path: Path) -> list[str]:
     if not path.is_file():
         path.write_text(AMVERA_SINGLETON, encoding="utf-8")
@@ -582,6 +1022,7 @@ def fix_amvera(path: Path) -> list[str]:
         path.write_text(AMVERA_SINGLETON, encoding="utf-8")
         return ["обновлён amvera.yml до конфигурации singleton: true"]
     return ["amvera.yml уже использует singleton: true"]
+
 
 def main() -> None:
     root = Path(__file__).resolve().parent
@@ -605,6 +1046,7 @@ def main() -> None:
     print("[amvera.yml]")
     for note in fix_amvera(root / "amvera.yml"):
         print(" -", note)
+
 
 if __name__ == "__main__":
     main()
