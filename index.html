@@ -4663,7 +4663,7 @@ setInterval(pullLive, 5000);
 
   window.addEventListener("click", function (e) {
     if (!e.target || !e.target.closest) return;
-    if (e.target.closest('[data-open="runner"]')) {
+    if (false && e.target.closest('[data-open="runner"]')) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -4931,16 +4931,14 @@ setInterval(pullLive, 5000);
         }
       }, {passive: true});
 
+      var lastTouchTs = 0;
       cv.addEventListener("touchend", function () {
+        lastTouchTs = Date.now();
         if (!R.active || R.paused || R.dying) return;
         if (!laneSwiped) jump();
         laneSwiped = false;
       }, {passive: true});
 
-      var lastTouchTs = 0;
-      cv.addEventListener("touchend", function () {
-        lastTouchTs = Date.now();
-      }, {passive: true});
       cv.addEventListener("mousedown", function (e) {
         if (Date.now() - lastTouchTs < 500) return;
         if (R.active && !R.paused && !R.dying && e.button === 0) jump();
@@ -5781,6 +5779,13 @@ setInterval(pullLive, 5000);
     R.cam.aspect = w / h;
     R.cam.updateProjectionMatrix();
   });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && R.active && !R.paused && !R.dying) {
+      togglePause(true);
+    }
+  });
+
   window.__pkg8Start = startGame;
 })();
 </script>
