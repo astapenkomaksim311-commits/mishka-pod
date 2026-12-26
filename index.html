@@ -7075,5 +7075,1372 @@ setInterval(pullLive, 5000);
 })();
 </script>
 <!-- ===== /ПАКЕТ 10 ===== -->
+<!-- ===== ПАКЕТ 12 · ЖИВАЯ ПОЛЯРНАЯ ОБОЛОЧКА MISHKA (5 ВКЛАДОК, СЛАЙДЕР, LIVE, ФИЛЬТРЫ, ПРОФИЛЬ И ОТКЛИК НА КАЖДЫЙ ТАП) ===== -->
+<style id="pkg12-polar-ui">
+:root {
+  --pl-bg: #070d19;
+  --pl-card: #10192b;
+  --pl-card-hi: #16233b;
+  --pl-line: rgba(125, 211, 252, 0.18);
+  --pl-line-hi: rgba(110, 231, 183, 0.42);
+  --pl-aurora: linear-gradient(125deg, #34d399 0%, #38bdf8 52%, #a78bfa 100%);
+  --pl-gold: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  --pl-star: #fef08a;
+  --pl-mint: #6ee7b7;
+  --pl-text: #f1f5f9;
+  --pl-sub: #94a3b8;
+  --pl-ink: #06131f;
+}
+
+body.p12-on #hud,
+body.p12-on #menu > :not(#m260-shell) {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body.p12-on #menu::before,
+body.p12-on #menu::after {
+  display: none !important;
+  content: none !important;
+}
+
+body.p12-on #menu {
+  position: fixed !important;
+  inset: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background:
+    radial-gradient(ellipse at 22% -4%, rgba(52, 211, 153, 0.22) 0%, transparent 45%),
+    radial-gradient(ellipse at 78% 6%, rgba(56, 189, 248, 0.22) 0%, transparent 48%),
+    radial-gradient(ellipse at 52% 24%, rgba(167, 139, 250, 0.14) 0%, transparent 50%),
+    var(--pl-bg) !important;
+}
+
+body.p12-overlay-open #m260-tabbar,
+body.runner-active #m260-tabbar,
+body.in-game #m260-tabbar {
+  display: none !important;
+}
+
+#m260-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--pl-text);
+  isolation: isolate;
+}
+
+#m260-topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background: rgba(7, 13, 25, 0.92);
+  border-bottom: 1px solid var(--pl-line);
+  z-index: 6;
+}
+
+#m260-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#m260-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  background: radial-gradient(circle at 30% 28%, #0f766e 0%, #1e3a8a 68%, #0b1120 100%);
+  border: 1.5px solid rgba(110, 231, 183, 0.65);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.28);
+  flex-shrink: 0;
+}
+
+#m260-bal-pill {
+  height: 36px;
+  padding: 0 4px 0 11px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--pl-card);
+  border: 1px solid var(--pl-line);
+  font-size: 13px;
+  font-weight: 900;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+#m260-top-plus {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: none;
+  background: var(--pl-aurora);
+  color: var(--pl-ink);
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+#m260-top-ava {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(254, 240, 138, 0.58);
+  background: var(--pl-card-hi);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+#m260-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: 12px 14px calc(104px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m260-pane {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.m260-pane.act {
+  display: flex;
+}
+
+#m260-hero {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  min-height: 130px;
+  box-shadow: 0 14px 30px rgba(4, 7, 18, 0.48);
+}
+
+.m260-slide {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 16px 22px;
+  min-height: 130px;
+}
+
+.m260-slide.act {
+  display: flex;
+}
+
+.m260-slide-upg {
+  background: linear-gradient(125deg, #c25e00 0%, #f59e0b 58%, #fbbf24 100%);
+}
+
+.m260-slide-qst {
+  background: linear-gradient(125deg, #065f46 0%, #10b981 58%, #34d399 100%);
+}
+
+.m260-slide-pass {
+  background: linear-gradient(125deg, #4c1d95 0%, #7c3aed 58%, #38bdf8 100%);
+}
+
+.m260-slide h3 {
+  margin: 0 0 3px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.m260-slide p {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.m260-slide-cta {
+  height: 31px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: none;
+  background: var(--pl-aurora);
+  color: var(--pl-ink);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.m260-slide-art {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  background: rgba(15, 23, 42, 0.24);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  animation: p12Float 2.8s ease-in-out infinite;
+}
+
+@keyframes p12Float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(4deg); }
+}
+
+#m260-dots {
+  position: absolute;
+  right: 12px;
+  bottom: 9px;
+  display: flex;
+  gap: 5px;
+}
+
+.m260-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.45);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.m260-dot.act {
+  width: 16px;
+  background: #fff;
+}
+
+#m260-live-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+#m260-live-pill {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--pl-card);
+  border: 1px solid var(--pl-line-hi);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #e2e8f0;
+}
+
+#m260-live-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
+#m260-live-viewport {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+#m260-live-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+#m260-live-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+}
+
+.m260-live-chip {
+  height: 48px;
+  padding: 0 12px 0 9px;
+  border-radius: 15px;
+  background: var(--pl-card);
+  border: 1px solid var(--pl-line);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.m260-live-chip b {
+  display: block;
+  font-size: 11px;
+  color: #f8fafc;
+}
+
+.m260-live-chip span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--pl-mint);
+}
+
+.p12-live-x {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 900;
+  font-style: normal;
+  color: var(--pl-ink);
+  background: linear-gradient(125deg, #fde68a, #5eead4);
+}
+
+#m288-today {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--pl-card);
+  border: 1px solid var(--pl-line);
+}
+
+.m288-today-btn {
+  position: relative;
+  min-height: 56px;
+  padding: 7px 6px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: var(--pl-card-hi);
+  color: var(--pl-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.m288-today-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pl-mint);
+  box-shadow: 0 0 8px rgba(110, 231, 183, 0.85);
+}
+
+.m288-today-btn.done .m288-today-dot {
+  display: none;
+}
+
+.m288-today-btn.done {
+  opacity: 0.62;
+}
+
+.m260-banner {
+  border-radius: 20px;
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background:
+    radial-gradient(circle at 88% 50%, rgba(168, 85, 247, 0.34), transparent 55%),
+    linear-gradient(135deg, #162247 0%, #2a1c5e 100%);
+  border: 1px solid rgba(196, 181, 253, 0.3);
+}
+
+.m260-banner h4 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.m260-banner p {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.m260-gold-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: none;
+  background: var(--pl-aurora);
+  color: var(--pl-ink);
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.m260-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--pl-card);
+  border: 1px solid var(--pl-line);
+  color: #f8fafc;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.m260-sec-ttl {
+  margin: 4px 2px -2px;
+  font-size: 19px;
+  font-weight: 900;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#m288-game-filter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.m288-gf-btn {
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 99px;
+  border: 1px solid var(--pl-line);
+  background: var(--pl-card);
+  color: var(--pl-sub);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.m288-gf-btn.act {
+  background: var(--pl-aurora);
+  color: var(--pl-ink);
+  border-color: transparent;
+}
+
+.m260-game-card {
+  position: relative;
+  border-radius: 20px;
+  padding: 15px 16px;
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  border: 1px solid var(--pl-line);
+  background:
+    radial-gradient(circle at 90% 15%, rgba(56, 189, 248, 0.14), transparent 52%),
+    linear-gradient(125deg, #10192b 0%, #16233b 62%, #1d2247 100%);
+  overflow: hidden;
+  width: 100%;
+  box-shadow: 0 10px 24px rgba(4, 7, 18, 0.36);
+}
+
+.m260-game-card.p12-hidden {
+  display: none !important;
+}
+
+.m260-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 900;
+  margin-bottom: 5px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+}
+
+.m260-game-card h5 {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.m260-game-card small {
+  font-size: 11.5px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.m260-game-art {
+  font-size: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  animation: p12Float 3s ease-in-out infinite;
+}
+
+.m260-xpill {
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #052e16;
+  background: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
+
+.m260-card {
+  border-radius: 20px;
+  padding: 15px;
+  background: var(--pl-card);
+  border: 1px solid var(--pl-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m260-stats3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.m260-stats3 > div {
+  border-radius: 13px;
+  padding: 8px 4px;
+  text-align: center;
+  background: rgba(7, 13, 25, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.m260-stats3 span {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.m260-stats3 b {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  color: #fde68a;
+}
+
+.m260-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.m260-switch input {
+  width: 40px;
+  height: 22px;
+  accent-color: #34d399;
+}
+
+.p12-rl {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.p12-rl b {
+  color: var(--pl-star);
+}
+
+.p12-ref-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.p12-ref-btns button {
+  height: 36px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+#p12-ref-copy {
+  border: 1px solid rgba(110, 231, 183, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  color: #bbf7d0;
+}
+
+#p12-ref-share {
+  border: none;
+  background: var(--pl-gold);
+  color: #1c1000;
+}
+
+.p12-promo-row {
+  display: flex;
+  gap: 8px;
+}
+
+#p12-promo-in {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--pl-line);
+  background: rgba(7, 13, 25, 0.85);
+  color: #fff;
+  padding: 0 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+#m260-tabbar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  height: 62px;
+  border-radius: 22px;
+  background: rgba(10, 17, 34, 0.96);
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  padding: 0 4px;
+  z-index: 26;
+}
+
+.m260-tab {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 0;
+  min-height: 44px;
+}
+
+.m260-tab .ic {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.m260-tab.act {
+  color: #f8fafc;
+}
+
+.m260-tab-center .m260-orb {
+  width: 46px;
+  height: 46px;
+  margin-top: -22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: radial-gradient(circle at 35% 30%, #fde047, #0ea5e9 58%, #4c1d95 100%);
+  border: 2px solid rgba(110, 231, 183, 0.8);
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.45);
+}
+
+.p12-pressable {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease !important;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.p12-pressable:active {
+  transform: scale(0.962) !important;
+  filter: brightness(1.08);
+}
+
+.p12-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.42) 0%, rgba(56, 189, 248, 0.24) 55%, transparent 75%);
+  animation: p12Ripple 0.52s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  z-index: 9;
+}
+
+@keyframes p12Ripple {
+  to {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+.modal,
+.sheet {
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(52, 211, 153, 0.18), transparent 52%),
+    radial-gradient(ellipse at 86% 10%, rgba(167, 139, 250, 0.16), transparent 52%),
+    linear-gradient(175deg, #10192b 0%, #070d19 100%) !important;
+}
+
+.primary-btn {
+  background: var(--pl-aurora) !important;
+  color: var(--pl-ink) !important;
+  border: none !important;
+  border-radius: 99px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 10px 24px rgba(56, 189, 248, 0.28) !important;
+}
+
+.chip-btn {
+  border-radius: 99px !important;
+  background: var(--pl-card-hi) !important;
+  border: 1px solid var(--pl-line) !important;
+  color: var(--pl-text) !important;
+}
+
+.num-in {
+  border-radius: 14px !important;
+  background: rgba(7, 13, 25, 0.86) !important;
+  border: 1.5px solid var(--pl-line) !important;
+  color: #f8fafc !important;
+}
+
+.num-in:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2) !important;
+  outline: none !important;
+}
+</style>
+
+<script>
+(function () {
+  "use strict";
+  if (window.__pkg12PolarShell) return;
+  window.__pkg12PolarShell = 1;
+
+  var menu = document.getElementById("menu") || document.querySelector(".menu");
+  if (!menu) {
+    menu = document.createElement("div");
+    menu.id = "menu";
+    document.body.appendChild(menu);
+  }
+  document.body.classList.add("p12-on");
+
+  var hideNick = false;
+  var hideBal = false;
+  try {
+    hideNick = localStorage.getItem("m260HideNick") === "1";
+    hideBal = localStorage.getItem("m260HideBal") === "1";
+  } catch (e) {}
+
+  function tgObj() {
+    return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  }
+
+  function mk() {
+    return window.__MK || {};
+  }
+
+  function clickSelector(sel) {
+    var node = document.querySelector(sel);
+    if (node && typeof node.click === "function") {
+      node.click();
+      return true;
+    }
+    return false;
+  }
+
+  function callAny(fnNames, fallbackSel) {
+    for (var i = 0; i < fnNames.length; i++) {
+      var fn = window[fnNames[i]];
+      if (typeof fn === "function") {
+        fn();
+        return true;
+      }
+    }
+    if (fallbackSel) return clickSelector(fallbackSel);
+    return false;
+  }
+
+  function pulseHaptic() {
+    try {
+      var w = tgObj();
+      if (w && w.HapticFeedback && w.HapticFeedback.impactOccurred) {
+        w.HapticFeedback.impactOccurred("light");
+      }
+    } catch (e) {}
+  }
+
+  var existingShell = document.getElementById("m260-shell");
+  if (existingShell && existingShell.parentNode) {
+    existingShell.parentNode.removeChild(existingShell);
+  }
+
+  var shell = document.createElement("div");
+  shell.id = "m260-shell";
+  shell.innerHTML =
+    '<div id="m260-topbar">' +
+      '<div id="m260-top-left">' +
+        '<div id="m260-logo">🐻‍❄️</div>' +
+        '<div id="m260-bal-pill"><span>⭐ <span id="m260-bal-val">0</span></span><button type="button" id="m260-top-plus">Пополнить</button></div>' +
+      '</div>' +
+      '<button type="button" id="m260-top-ava" aria-label="Профиль">❄️</button>' +
+    '</div>' +
+    '<div id="m260-scroll">' +
+      '<div class="m260-pane act" data-pane="games">' +
+        '<div id="m260-hero">' +
+          '<div class="m260-slide m260-slide-upg act">' +
+            '<div><h3>Северная кузня</h3><p>Улучши подарок с шансом до 95%</p><button type="button" class="m260-slide-cta" data-act="upgrade">Открыть</button></div>' +
+            '<div class="m260-slide-art">⬆️</div>' +
+          '</div>' +
+          '<div class="m260-slide m260-slide-qst">' +
+            '<div><h3>Задания дня</h3><p>Выполняй миссии и забирай ⭐</p><button type="button" class="m260-slide-cta" data-act="quests">Открыть</button></div>' +
+            '<div class="m260-slide-art">🧭</div>' +
+          '</div>' +
+          '<div class="m260-slide m260-slide-pass">' +
+            '<div><h3>Mishka Pass</h3><p>Сезонные звёзды и подарки</p><button type="button" class="m260-slide-cta" data-act="pass">Открыть</button></div>' +
+            '<div class="m260-slide-art">👑</div>' +
+          '</div>' +
+          '<div id="m260-dots"><span class="m260-dot act"></span><span class="m260-dot"></span><span class="m260-dot"></span></div>' +
+        '</div>' +
+        '<div id="m260-live-row">' +
+          '<div id="m260-live-pill"><i></i><span>LIVE</span></div>' +
+          '<div id="m260-live-viewport"><div id="m260-live-track"></div></div>' +
+        '</div>' +
+        '<div id="m288-today">' +
+          '<button type="button" class="m288-today-btn" id="m288-t-daily" data-act="daily"><span class="m288-today-dot"></span><span style="font-size:17px">🎁</span><span>Бонус дня</span></button>' +
+          '<button type="button" class="m288-today-btn" id="m288-t-wheel" data-act="wheel"><span class="m288-today-dot"></span><span style="font-size:17px">🎡</span><span>Колесо</span></button>' +
+          '<button type="button" class="m288-today-btn" id="m288-t-quest" data-act="quests"><span class="m288-today-dot"></span><span style="font-size:17px">🧭</span><span>Задания</span></button>' +
+        '</div>' +
+        '<div class="m260-banner">' +
+          '<div><h4>Заработок</h4><p>Ежедневные задания, колесо и бонус серии</p><button type="button" class="m260-gold-btn" data-tab-jump="earn">К заданиям ›</button></div>' +
+          '<div style="font-size:38px">⭐</div>' +
+        '</div>' +
+        '<div class="m260-sec-ttl"><span>Игры</span></div>' +
+        '<div id="m288-game-filter">' +
+          '<button type="button" class="m288-gf-btn act" data-gf="all">Все</button>' +
+          '<button type="button" class="m288-gf-btn" data-gf="fast">Быстрые</button>' +
+          '<button type="button" class="m288-gf-btn" data-gf="gifts">С подарками</button>' +
+          '<button type="button" class="m288-gf-btn" data-gf="solo">Соло</button>' +
+        '</div>' +
+        '<button type="button" class="m260-game-card" data-act="crash" data-tags="all fast">' +
+          '<div><span class="m260-tag">● LIVE</span><h5>Полярный старт</h5><small>Полёт полярной ракеты до ×25.00</small></div>' +
+          '<div class="m260-game-art"><span class="m260-xpill" id="p12-last-x">×1.50</span>🚀</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="runner" data-tags="all solo">' +
+          '<div><span class="m260-tag">● 3D</span><h5>Тропа полярника</h5><small>3D-забег сквозь сияние и личный рекорд</small></div>' +
+          '<div class="m260-game-art">🏂</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="upgrade" data-tags="all gifts solo">' +
+          '<div><h5>Северная кузня</h5><small>Собери созвездие и улучши подарок до 95%</small></div>' +
+          '<div class="m260-game-art">🎁</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="cases" data-tags="all gifts solo">' +
+          '<div><h5>Ледяные сундуки</h5><small>Сундуки со звёздами: базовый, редкий, сияющий</small></div>' +
+          '<div class="m260-game-art">📦</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="tower" data-tags="all fast solo">' +
+          '<div><span class="m260-tag">● Новое</span><h5>Ледяной маяк</h5><small>9 ярусов над льдами · джекпот ×16730</small></div>' +
+          '<div class="m260-game-art">🏰</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="arena" data-tags="all fast">' +
+          '<div><h5>Круг созвездий</h5><small>Общий банк звёзд между участниками</small></div>' +
+          '<div class="m260-game-art">🏟</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="dice" data-tags="all fast solo">' +
+          '<div><h5>Две грани льда</h5><small>Дуэль кубиков · честный множитель ×2.0</small></div>' +
+          '<div class="m260-game-art">🎲</div>' +
+        '</button>' +
+      '</div>' +
+      '<div class="m260-pane" data-pane="earn">' +
+        '<div class="m260-sec-ttl"><span>Заработок</span></div>' +
+        '<div class="m260-banner">' +
+          '<div><h4>Зарабатывай без вложений</h4><p>Ежедневные задания, колесо и бонус серии</p><button type="button" class="m260-gold-btn" data-act="quests">Начать</button></div>' +
+          '<div style="font-size:38px">🎯</div>' +
+        '</div>' +
+        '<button type="button" class="m260-game-card" data-act="quests">' +
+          '<div><h5>Задания дня</h5><small>3 миссии каждый день + бонус за все</small></div>' +
+          '<div class="m260-game-art">📋</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="wheel">' +
+          '<div><h5>Колесо фортуны</h5><small>Бесплатный спин раз в день · до 50 ⭐</small></div>' +
+          '<div class="m260-game-art">🎡</div>' +
+        '</button>' +
+        '<button type="button" class="m260-game-card" data-act="daily">' +
+          '<div><h5>Бонус дня</h5><small>Серия до 7 дней · награда до 21 ⭐</small></div>' +
+          '<div class="m260-game-art">🎁</div>' +
+        '</button>' +
+      '</div>' +
+      '<div class="m260-pane" data-pane="bonuses">' +
+        '<div class="m260-sec-ttl"><span>Бонусы</span></div>' +
+        '<div class="m260-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+            '<b style="font-size:15px;color:#f8fafc">🤝 Друзья · +10 ⭐ за друга</b>' +
+            '<button type="button" class="m260-gold-btn" data-act="ref">Открыть</button>' +
+          '</div>' +
+          '<div style="font-size:12px;color:#94a3b8">Друг получает +5 ⭐ на старт, а ты — 5% с пополнений</div>' +
+          '<div class="m260-stats3">' +
+            '<div><span>ПРИГЛАШЕНО</span><b id="p12-rf-cnt">0</b></div>' +
+            '<div><span>СТУПЕНЬ</span><b id="p12-rf-tier">Следопыт</b></div>' +
+            '<div><span>ЗАРАБОТАНО</span><b id="p12-rf-earn">0 ⭐</b></div>' +
+          '</div>' +
+          '<div class="p12-ref-btns">' +
+            '<button type="button" id="p12-ref-copy">Скопировать</button>' +
+            '<button type="button" id="p12-ref-share">Поделиться</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="m260-card">' +
+          '<b style="font-size:15px;color:#f8fafc">🎟 Промокоды</b>' +
+          '<div style="font-size:12px;color:#94a3b8">Введи код и сразу забери звёзды на баланс</div>' +
+          '<div class="p12-promo-row">' +
+            '<input id="p12-promo-in" type="text" placeholder="ВВЕДИ КОД">' +
+            '<button type="button" id="p12-promo-btn" class="m260-gold-btn" style="height:38px;padding:0 14px">Применить</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="m260-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+            '<b style="font-size:15px;color:#f8fafc">👑 Mishka Pass</b>' +
+            '<span id="p12-midnight" style="font-size:12px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums">00:00:00</span>' +
+          '</div>' +
+          '<div style="font-size:12px;color:#94a3b8">Копи XP в играх и забирай звёзды и подарки Telegram</div>' +
+          '<button type="button" class="m260-gold-btn" style="height:36px" data-act="pass">Открыть награды сезона</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="m260-pane" data-pane="profile">' +
+        '<div class="m260-card">' +
+          '<div style="display:flex;align-items:center;gap:12px">' +
+            '<div id="p12-prof-ava" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;background:#16233b;border:1.5px solid rgba(254,240,138,0.55)">❄️</div>' +
+            '<div style="flex:1;min-width:0">' +
+              '<div id="p12-prof-name" style="font-size:17px;font-weight:900;color:#f8fafc">Игрок</div>' +
+              '<div id="p12-prof-id" style="font-size:11.5px;color:#94a3b8;cursor:pointer">ID: —</div>' +
+            '</div>' +
+            '<div id="p12-prof-bal" style="font-size:16px;font-weight:900;color:#fde68a;font-variant-numeric:tabular-nums">0 ⭐</div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+            '<button type="button" class="m260-gold-btn" style="height:36px" data-act="topup">Пополнить</button>' +
+            '<button type="button" class="m260-link-row" style="justify-content:center;height:36px;padding:0" data-act="withdraw">Вывод</button>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="m260-link-row" data-act="inv"><span>🎒 Мои предметы</span><span style="opacity:.7">›</span></button>' +
+        '<button type="button" class="m260-link-row" data-act="hist"><span>📜 История игр</span><span style="opacity:.7">›</span></button>' +
+        '<button type="button" class="m260-link-row" data-act="gifts"><span>🎁 Магазин подарков</span><span style="opacity:.7">›</span></button>' +
+        '<button type="button" class="m260-link-row" data-act="lb"><span>🏆 Лидеры</span><span style="opacity:.7">›</span></button>' +
+        '<button type="button" class="m260-link-row" data-act="ach"><span>🏅 Достижения</span><span style="opacity:.7">›</span></button>' +
+        '<button type="button" class="m260-link-row" data-act="stats"><span>📊 Статистика</span><span style="opacity:.7">›</span></button>' +
+        '<button type="button" class="m260-link-row" data-act="avatars"><span>✨ Выбрать аватарку</span><span style="opacity:.7">›</span></button>' +
+        '<div class="m260-card">' +
+          '<b style="font-size:14px;color:#f8fafc">🛡 Режим стримера</b>' +
+          '<label class="m260-switch"><span>Скрыть ник</span><input id="p12-sw-nick" type="checkbox"></label>' +
+          '<label class="m260-switch"><span>Скрыть баланс</span><input id="p12-sw-bal" type="checkbox"></label>' +
+        '</div>' +
+        '<div class="m260-card">' +
+          '<b style="font-size:14px;color:#f8fafc">ℹ️ Лимиты и правила</b>' +
+          '<div class="p12-rl"><span>Вывод звёзд</span><b>50–1000 ⭐</b></div>' +
+          '<div class="p12-rl"><span>Пополнение и Краш / Башня</span><b>1–500 ⭐</b></div>' +
+          '<div class="p12-rl"><span>Арена</span><b>10–500 ⭐</b></div>' +
+          '<div class="p12-rl"><span>Кости и Апгрейд</span><b>1–100 ⭐</b></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<nav id="m260-tabbar">' +
+      '<button type="button" class="m260-tab act" data-tab="games"><span class="ic">🏠</span><span>Игры</span></button>' +
+      '<button type="button" class="m260-tab" data-tab="earn"><span class="ic">✅</span><span>Заработок</span></button>' +
+      '<button type="button" class="m260-tab m260-tab-center" data-act="upgrade"><span class="m260-orb">⬆️</span><span>Апгрейд</span></button>' +
+      '<button type="button" class="m260-tab" data-tab="bonuses"><span class="ic">⭐</span><span>Бонусы</span></button>' +
+      '<button type="button" class="m260-tab" data-tab="profile"><span class="ic">👤</span><span>Профиль</span></button>' +
+    '</nav>';
+
+  menu.appendChild(shell);
+
+  var LIVE_ITEMS = new Array(
+    {ico: "🧸", nm: "Мишка",  val: "+18 ⭐"},
+    {ico: "🌹", nm: "Роза",   val: "+30 ⭐"},
+    {ico: "🚀", nm: "Краш",   val: "×3.40"},
+    {ico: "🎂", nm: "Торт",   val: "+60 ⭐"},
+    {ico: "🏰", nm: "Башня",  val: "×7.65"},
+    {ico: "💍", nm: "Кольцо", val: "+120 ⭐"}
+  );
+
+  function renderLive(items) {
+    var track = document.getElementById("m260-live-track");
+    if (!track) return;
+    var src = (Array.isArray(items) && items.length) ? items : LIVE_ITEMS;
+    var grouped = new Array();
+    var seen = {};
+    for (var i = 0; i < src.length; i++) {
+      var key = src[i].nm + "|" + src[i].val;
+      if (!seen[key]) {
+        seen[key] = {ico: src[i].ico, nm: src[i].nm, val: src[i].val, cnt: 1};
+        grouped.push(seen[key]);
+      } else {
+        seen[key].cnt++;
+      }
+    }
+    track.innerHTML = grouped.map(function (it) {
+      var xBadge = it.cnt > 1 ? (' <em class="p12-live-x">×' + it.cnt + '</em>') : "";
+      return (
+        '<div class="m260-live-chip">' +
+          '<span style="font-size:19px">' + it.ico + '</span>' +
+          '<div><b>' + it.nm + xBadge + '</b><span>' + it.val + '</span></div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+  renderLive(LIVE_ITEMS);
+
+  function buildRefLink() {
+    var w = tgObj();
+    var u = w && w.initDataUnsafe && w.initDataUnsafe.user;
+    var uid = u && u.id ? String(u.id) : "0";
+    var bot = (typeof window.BOT_USERNAME === "string" && window.BOT_USERNAME)
+      ? window.BOT_USERNAME.replace(/^@+/, "")
+      : "MishkaRunGame_bot";
+    return ["https:/", "t.me", bot].join("/") + "?start=" + uid;
+  }
+
+  function copySafe(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {});
+    }
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    return Promise.resolve();
+  }
+
+  var ACTIONS = {
+    crash:    function () { callAny(new Array("openCrash"), '[data-open="crash"]'); },
+    runner:   function () {
+      if (typeof window.__pkg8Start === "function") window.__pkg8Start(false);
+      else callAny(new Array("startRunner"), '[data-open="runner"]');
+    },
+    upgrade:  function () { callAny(new Array("openUpgrade"), '[data-open="upgrade"]'); },
+    tower:    function () { callAny(new Array("openTower"), '[data-open="tower"]'); },
+    arena:    function () { callAny(new Array("openArena"), '[data-open="arena"]'); },
+    cases:    function () { callAny(new Array("openCasesDirect", "openCases"), '[data-open="cases"]'); },
+    dice:     function () { callAny(new Array("openDiceDirect", "openDice"), '[data-open="dice"]'); },
+    quests:   function () { callAny(new Array("openQuestsDirect", "openQuests"), '[data-open="quests"]'); },
+    wheel:    function () { callAny(new Array("openWheel"), '[data-open="wheel"]'); },
+    daily:    function () { callAny(new Array("dailyBonus"), '[data-open="daily"]'); },
+    pass:     function () { callAny(new Array("openMishkaPass"), '[data-open="pass"]'); },
+    ref:      function () { callAny(new Array("inviteFriend"), '[data-open="ref"]'); },
+    topup:    function () { callAny(new Array("topUpStars"), '[data-open="topup"]'); },
+    withdraw: function () { callAny(new Array("openWithdraw"), '[data-open="withdraw"]'); },
+    inv:      function () { callAny(new Array("openInventory"), '[data-open="inv"]'); },
+    hist:     function () { callAny(new Array("openHistDirect"), '[data-open="hist"]'); },
+    gifts:    function () { callAny(new Array("renderGifts"), '[data-open="gifts"]'); },
+    lb:       function () { callAny(new Array("openLeaderboard"), '[data-open="lb"]'); },
+    ach:      function () { callAny(new Array("openAchDirect", "openAch"), '[data-open="ach"]'); },
+    stats:    function () { callAny(new Array("renderStats"), '[data-open="stats"]'); },
+    avatars:  function () { callAny(new Array("renderAvatars"), '[data-open="avatars"]'); }
+  };
+
+  function switchTab(name) {
+    shell.querySelectorAll(".m260-pane").forEach(function (p) {
+      p.classList.toggle("act", p.getAttribute("data-pane") === name);
+    });
+    shell.querySelectorAll(".m260-tab[data-tab]").forEach(function (b) {
+      b.classList.toggle("act", b.getAttribute("data-tab") === name);
+    });
+    var sc = document.getElementById("m260-scroll");
+    if (sc) sc.scrollTop = 0;
+  }
+
+  shell.addEventListener("click", function (e) {
+    if (!e.target || !e.target.closest) return;
+    pulseHaptic();
+
+    var gf = e.target.closest("#m288-game-filter [data-gf]");
+    if (gf) {
+      var key = gf.getAttribute("data-gf") || "all";
+      shell.querySelectorAll("#m288-game-filter .m288-gf-btn").forEach(function (b) {
+        b.classList.toggle("act", b === gf);
+      });
+      shell.querySelectorAll('.m260-pane[data-pane="games"] .m260-game-card').forEach(function (c) {
+        var tags = c.getAttribute("data-tags") || "all";
+        c.classList.toggle("p12-hidden", tags.indexOf(key) < 0);
+      });
+      return;
+    }
+
+    var tBtn = e.target.closest("[data-tab]");
+    if (tBtn) {
+      switchTab(tBtn.getAttribute("data-tab"));
+      return;
+    }
+    var jBtn = e.target.closest("[data-tab-jump]");
+    if (jBtn) {
+      switchTab(jBtn.getAttribute("data-tab-jump"));
+      return;
+    }
+    var aBtn = e.target.closest("[data-act]");
+    if (aBtn) {
+      var act = aBtn.getAttribute("data-act");
+      if (ACTIONS[act]) ACTIONS[act]();
+    }
+  });
+
+  var plusBtn = document.getElementById("m260-top-plus");
+  if (plusBtn) plusBtn.addEventListener("click", function () { ACTIONS.topup(); });
+  var topAva = document.getElementById("m260-top-ava");
+  if (topAva) topAva.addEventListener("click", function () { switchTab("profile"); });
+
+  var copyBtn = document.getElementById("p12-ref-copy");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", function () {
+      var url = buildRefLink();
+      copySafe(url).then(function () {
+        var MK = mk();
+        if (MK.toast) MK.toast("📋 Реферальная ссылка скопирована");
+        copyBtn.textContent = "✓ Скопировано";
+        setTimeout(function () { copyBtn.textContent = "Скопировать"; }, 1200);
+      });
+    });
+  }
+
+  var shareBtn = document.getElementById("p12-ref-share");
+  if (shareBtn) {
+    shareBtn.addEventListener("click", function () {
+      var url = buildRefLink();
+      var msg = "Заходи в Mishka Game 🐻 — Краш, Раннер 3D, Башня и Арена! Лови +5 ⭐:";
+      var shareUrl = ["https:/", "t.me", "share", "url"].join("/") +
+        "?url=" + encodeURIComponent(url) +
+        "&text=" + encodeURIComponent(msg);
+      var w = tgObj();
+      if (w && w.openTelegramLink) w.openTelegramLink(shareUrl);
+      else copySafe(url);
+    });
+  }
+
+  var promoBtn = document.getElementById("p12-promo-btn");
+  if (promoBtn) {
+    promoBtn.addEventListener("click", function () {
+      var inp = document.getElementById("p12-promo-in");
+      var code = inp ? inp.value.trim().toUpperCase() : "";
+      var MK = mk();
+      if (!code || !MK.apiPost) {
+        if (MK.toast) MK.toast("Введи промокод", true);
+        return;
+      }
+      MK.apiPost("/api/promo", {code: code}).then(function (r) {
+        if (r && r.ok) {
+          if (inp) inp.value = "";
+          if (MK.toast) MK.toast("🎉 Промокод активирован: +" + (r.reward || 0) + " ⭐");
+          syncData();
+        } else if (MK.toast) {
+          MK.toast("Промокод не найден или уже использован", true);
+        }
+      });
+    });
+  }
+
+  var profIdEl = document.getElementById("p12-prof-id");
+  if (profIdEl) {
+    profIdEl.addEventListener("click", function () {
+      var w = tgObj();
+      var uid = w && w.initDataUnsafe && w.initDataUnsafe.user && w.initDataUnsafe.user.id;
+      if (!uid) return;
+      copySafe(String(uid)).then(function () {
+        var MK = mk();
+        if (MK.toast) MK.toast("📋 ID скопирован: " + uid);
+      });
+    });
+  }
+
+  var swNick = document.getElementById("p12-sw-nick");
+  var swBal = document.getElementById("p12-sw-bal");
+  if (swNick) {
+    swNick.checked = hideNick;
+    swNick.addEventListener("change", function () {
+      hideNick = !!swNick.checked;
+      try { localStorage.setItem("m260HideNick", hideNick ? "1" : "0"); } catch (e) {}
+      syncData();
+    });
+  }
+  if (swBal) {
+    swBal.checked = hideBal;
+    swBal.addEventListener("change", function () {
+      hideBal = !!swBal.checked;
+      try { localStorage.setItem("m260HideBal", hideBal ? "1" : "0"); } catch (e) {}
+      syncData();
+    });
+  }
+
+  var slideIdx = 0;
+  setInterval(function () {
+    if (document.hidden) return;
+    var slides = shell.querySelectorAll(".m260-slide");
+    var dots = shell.querySelectorAll(".m260-dot");
+    if (!slides.length) return;
+    slideIdx = (slideIdx + 1) % slides.length;
+    for (var i = 0; i < slides.length; i++) {
+      slides[i].classList.toggle("act", i === slideIdx);
+      if (dots[i]) dots[i].classList.toggle("act", i === slideIdx);
+    }
+  }, 4500);
+
+  var PRESS_SEL = "button, .m260-game-card, .m260-link-row, .m288-today-btn, .m288-gf-btn, .m260-tab, .chip-btn, .primary-btn, .cr-chip";
+  document.addEventListener("pointerdown", function (e) {
+    var target = e.target && e.target.closest ? e.target.closest(PRESS_SEL) : null;
+    if (!target || target.disabled) return;
+    target.classList.add("p12-pressable");
+    var rect = target.getBoundingClientRect();
+    if (rect.width < 12 || rect.height < 12) return;
+    var wave = document.createElement("span");
+    wave.className = "p12-ripple";
+    var sz = Math.max(rect.width, rect.height) * 0.9;
+    wave.style.width = sz + "px";
+    wave.style.height = sz + "px";
+    wave.style.left = (e.clientX - rect.left) + "px";
+    wave.style.top = (e.clientY - rect.top) + "px";
+    target.appendChild(wave);
+    setTimeout(function () {
+      if (wave.parentNode) wave.parentNode.removeChild(wave);
+    }, 540);
+  }, {passive: true});
+
+  function syncData() {
+    var w = tgObj();
+    var u = w && w.initDataUnsafe && w.initDataUnsafe.user;
+    var st = window.state || {};
+    var starsNode = document.getElementById("stars");
+    var starsVal = st.stars != null
+      ? Math.floor(Number(st.stars) || 0)
+      : (starsNode ? parseInt(starsNode.textContent || "0", 10) || 0 : 0);
+
+    var bTop = document.getElementById("m260-bal-val");
+    var bProf = document.getElementById("p12-prof-bal");
+    if (bTop) bTop.textContent = hideBal ? "•••" : String(starsVal);
+    if (bProf) bProf.textContent = hideBal ? "••• ⭐" : (starsVal + " ⭐");
+
+    var pName = document.getElementById("p12-prof-name");
+    var pId = document.getElementById("p12-prof-id");
+    if (pName) pName.textContent = hideNick ? "Стример" : ((u && u.first_name) || "Игрок");
+    if (pId) {
+      pId.textContent = hideNick
+        ? "Режим стримера"
+        : ("ID: " + ((u && u.id) || "—") + (u && u.username ? " · @" + u.username : ""));
+    }
+
+    var today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+    var dBtn = document.getElementById("m288-t-daily");
+    var wBtn = document.getElementById("m288-t-wheel");
+    if (dBtn) dBtn.classList.toggle("done", st.dailyClaimed === today);
+    try {
+      var wh = JSON.parse(localStorage.getItem("mWheel") || "{}");
+      if (wBtn) wBtn.classList.toggle("done", wh && wh.day === today);
+    } catch (e) {}
+
+    var msk = Date.now() + 3 * 3600000;
+    var left = Math.max(0, Math.floor((86400000 - (msk % 86400000)) / 1000));
+    var hh = ("0" + Math.floor(left / 3600)).slice(-2);
+    var mm = ("0" + Math.floor((left % 3600) / 60)).slice(-2);
+    var ss = ("0" + (left % 60)).slice(-2);
+    var mid = document.getElementById("p12-midnight");
+    if (mid) mid.textContent = hh + ":" + mm + ":" + ss;
+
+    var anyOverlay = !!(
+      document.querySelector(".scr.open, .screen.open") ||
+      (document.getElementById("pkg8-cv") && document.getElementById("pkg8-cv").style.display === "block")
+    );
+    document.body.classList.toggle("p12-overlay-open", anyOverlay);
+  }
+
+  function pollLiveCrash() {
+    var MK = mk();
+    if (document.hidden || !MK.apiPost) return;
+    MK.apiPost("/api/crash/state", {}).then(function (r) {
+      if (!r || !r.ok) return;
+      var list = new Array();
+      if (Array.isArray(r.hist) && r.hist.length > 0) {
+        var xPill = document.getElementById("p12-last-x");
+        if (xPill) xPill.textContent = "×" + (Number(r.hist[0]) || 1.01).toFixed(2);
+        for (var i = 0; i < Math.min(4, r.hist.length); i++) {
+          list.push({ico: "🚀", nm: "Полярный старт", val: "×" + (Number(r.hist[i]) || 1.01).toFixed(2)});
+        }
+      }
+      if (Array.isArray(r.bets)) {
+        for (var j = 0; j < Math.min(3, r.bets.length); j++) {
+          var b = r.bets[j];
+          if (b && b.cash) {
+            list.push({
+              ico: "⭐",
+              nm: String(b.name || "Игрок").replace(/^@/, ""),
+              val: "+" + Math.floor((Number(b.amt) || 0) * (Number(b.mult) || 1)) + " ⭐"
+            });
+          }
+        }
+      }
+      if (list.length) renderLive(list);
+    }).catch(function () {});
+  }
+
+  try {
+    var w = tgObj();
+    if (w) {
+      if (w.setBackgroundColor) w.setBackgroundColor("#070d19");
+      if (w.setHeaderColor) w.setHeaderColor("#070d19");
+      if (w.expand) w.expand();
+      if (w.disableVerticalSwipes) w.disableVerticalSwipes();
+    }
+  } catch (e) {}
+
+  syncData();
+  pollLiveCrash();
+  setInterval(syncData, 700);
+  setInterval(pollLiveCrash, 7000);
+})();
+</script>
+<!-- ===== /ПАКЕТ 12 ===== -->
+</body>
+</html>
 </body>
 </html>
