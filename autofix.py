@@ -26,13 +26,15 @@ run:
   zeroDowntime: false
 """
 
+CONFLICT_CRASH_PKGS = (312, 313, 315, 316, 317, 318, 319, 320)
+
 OLD_GUARD_RE = re.compile(
-    r'<style id="m-perf-guard-v\d+">[\s\S]*?</script>\s*',
+    r'<style id="m-(?:perf-guard-v\d+|clean-crash-v\d+)">[\s\S]*?</script>\s*',
     flags=re.IGNORECASE,
 )
 
-PERF_GUARD_MARKER = 'id="m-perf-guard-v4"'
-PERF_GUARD_BLOCK = """<style id="m-perf-guard-v4">
+CLEAN_CRASH_MARKER = 'id="m-clean-crash-v6"'
+CLEAN_CRASH_BLOCK = """<style id="m-clean-crash-v6">
 *, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -43,89 +45,267 @@ body.m-tab-hidden *::after {
   animation-play-state: paused !important;
   transition: none !important;
 }
-.m-live-row::-webkit-scrollbar {
-  display: none;
+#m314-gift-layer,
+#m312-chips-bar > button,
+#m313-chips-bar > button,
+#m316-chips-bar > button {
+  display: none !important;
+}
+#crash-screen {
+  background: radial-gradient(ellipse at 50% 0%, #122244 0%, #091124 56%, #050914 100%) !important;
+  gap: 8px !important;
+  padding: calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)) !important;
+}
+#cr-cvwrap {
+  position: relative !important;
+  width: 100% !important;
+  height: 36vh !important;
+  min-height: 235px !important;
+  border-radius: 22px !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  background: #070d1d !important;
+  overflow: hidden !important;
+}
+#cr-mult {
+  display: block !important;
+  opacity: 1 !important;
+  top: 10% !important;
+  font-size: 46px !important;
+  font-weight: 900 !important;
+  font-variant-numeric: tabular-nums !important;
+  z-index: 4 !important;
+}
+#cr-win {
+  display: block !important;
+  top: calc(10% + 52px) !important;
+  bottom: auto !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #86efac !important;
+  z-index: 4 !important;
+}
+#cr-timerline {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+#cr-chips {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 32px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+  padding: 2px 4px !important;
+}
+#cr-chips::-webkit-scrollbar {
+  display: none !important;
+}
+#cr-chips .cr-chip {
+  flex-shrink: 0 !important;
+  height: 28px !important;
+  padding: 0 11px !important;
+  border-radius: 99px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#cr-pre {
+  margin-top: 2px !important;
+  margin-bottom: 2px !important;
 }
 </style>
-<script id="m-perf-guard-v4-js">
+<script id="m-clean-crash-v6-js">
 (function () {
   "use strict";
-  if (window.__mPerfGuardV4) return;
-  window.__mPerfGuardV4 = 1;
+  if (window.__mCleanCrashV6) return;
+  window.__mCleanCrashV6 = 1;
 
-  function syncHiddenState() {
-    if (!document.body) return;
-    document.body.classList.toggle("m-tab-hidden", !!document.hidden);
+  function syncHidden() {
+    if (document.body) {
+      document.body.classList.toggle("m-tab-hidden", !!document.hidden);
+    }
   }
-  document.addEventListener("visibilitychange", syncHiddenState, { passive: true });
-  syncHiddenState();
+  document.addEventListener("visibilitychange", syncHidden, { passive: true });
+  syncHidden();
 
-  var chipDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
-  if (chipDesc && chipDesc.set && chipDesc.get) {
-    Object.defineProperty(Element.prototype, "innerHTML", {
-      configurable: true,
-      get: function () {
-        return chipDesc.get.call(this);
-      },
-      set: function (val) {
-        if (this && this.id === "cr-chips") {
-          var next = String(val || "");
-          if (this.__lastChipsHtml === next) return;
-          this.__lastChipsHtml = next;
+  function chipColors(val) {
+    if (val < 2) return { fg: "#38bdf8", bg: "rgba(14, 116, 144, 0.28)", bd: "rgba(56, 189, 248, 0.42)" };
+    if (val < 5) return { fg: "#4ade80", bg: "rgba(21, 128, 61, 0.28)", bd: "rgba(74, 222, 128, 0.42)" };
+    if (val < 10) return { fg: "#fb923c", bg: "rgba(194, 65, 12, 0.28)", bd: "rgba(251, 146, 60, 0.42)" };
+    return { fg: "#facc15", bg: "rgba(161, 98, 7, 0.30)", bd: "rgba(250, 204, 21, 0.46)" };
+  }
+
+  var lastHistSig = "";
+  window.renderChips = function (arr) {
+    var box = document.getElementById("cr-chips");
+    if (!box || !Array.isArray(arr)) return;
+    var clean = [];
+    for (var i = 0; i < arr.length && clean.length < 20; i++) {
+      var n = Math.max(1.0, Math.round((Number(arr[i]) || 1.0) * 100) / 100);
+      clean.push(n);
+    }
+    var sig = clean.map(function (x) { return x.toFixed(2); }).join("|");
+    if (sig === lastHistSig && box.children.length > 0) return;
+    lastHistSig = sig;
+    box.innerHTML = clean.map(function (v, idx) {
+      var c = chipColors(v);
+      return (
+        '<span class="cr-chip' + (idx === 0 ? " hot" : "") + '" ' +
+        'style="color:' + c.fg + ';background:' + c.bg + ';border:1px solid ' + c.bd + '">' +
+        v.toFixed(2) + "x</span>"
+      );
+    }).join("");
+  };
+
+  function placePreBelowChips() {
+    var chips = document.getElementById("cr-chips");
+    var pre = document.getElementById("cr-pre");
+    if (!chips || !pre || !chips.parentNode) return;
+    if (chips.compareDocumentPosition(pre) & Node.DOCUMENT_POSITION_PRECEDING) {
+      chips.parentNode.insertBefore(pre, chips.nextSibling);
+    }
+  }
+
+  var origTriggerBoom = window.triggerBoom;
+  window.triggerBoom = function (x, roundIdx, px, py) {
+    var exact = Number(x || 1.01);
+    if (typeof crSched !== "undefined" && Array.isArray(crSched) && roundIdx != null) {
+      for (var i = 0; i < crSched.length; i++) {
+        if (Number(crSched[i].idx) === Number(roundIdx) && Number(crSched[i].mult) >= 1.0) {
+          exact = Number(crSched[i].mult);
+          break;
         }
-        return chipDesc.set.call(this, val);
       }
+    }
+    exact = Math.round(exact * 100) / 100;
+    if (typeof origTriggerBoom === "function") {
+      return origTriggerBoom.call(this, exact, roundIdx, px, py);
+    }
+  };
+
+  window.drawCrash = function () {
+    var c = (typeof cctx !== "undefined") ? cctx : null;
+    if (!c) return;
+    placePreBelowChips();
+
+    var wrap = document.getElementById("cr-cvwrap");
+    var w = (wrap && wrap.clientWidth) || (typeof cW !== "undefined" && cW) || 340;
+    var h = (wrap && wrap.clientHeight) || (typeof cH !== "undefined" && cH) || 240;
+    var boomed = (typeof crBoomAnim !== "undefined" && crBoomAnim > 0);
+    var flying = (typeof crPhase !== "undefined" && crPhase === "fly" && !boomed);
+    var mVal = Math.max(1.0, Number(boomed ? crBoomX : (flying ? crMult : 1.0)) || 1.0);
+
+    c.clearRect(0, 0, w, h);
+    var bg = c.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "#081024");
+    bg.addColorStop(1, "#0e1d3d");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, w, h);
+
+    var topScale = Math.max(2.0, mVal * 1.25);
+    var padL = 44;
+    var padR = 18;
+    var padT = 22;
+    var padB = 26;
+    var gx2 = w - padR;
+    var gy2 = h - padB;
+
+    c.font = "700 11px Segoe UI, sans-serif";
+    c.textAlign = "right";
+    c.textBaseline = "middle";
+    [1.0, 1 + (topScale - 1) / 2, topScale].forEach(function (lv, idx) {
+      var y = idx === 0 ? gy2 : (idx === 1 ? (padT + gy2) / 2 : padT);
+      c.strokeStyle = "rgba(148, 163, 184, 0.16)";
+      c.lineWidth = 1;
+      c.setLineDash([4, 4]);
+      c.beginPath();
+      c.moveTo(padL, y);
+      c.lineTo(gx2, y);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "rgba(203, 213, 225, 0.78)";
+      c.fillText(lv.toFixed(1) + "x", padL - 6, y);
     });
-  }
 
-  function normalizeLiveStrip() {
-    var nodes = document.querySelectorAll("div, span");
-    var liveLabel = null;
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (el.children.length === 0 && (el.textContent || "").trim() === "LIVE") {
-        liveLabel = el;
-        break;
+    var prog = (flying || boomed) ? Math.min(1, Math.log(Math.max(1.0, mVal)) / Math.log(25)) : 0;
+    var ratioY = (flying || boomed) ? Math.min(0.94, Math.max(0, (mVal - 1) / (topScale - 1))) : 0;
+    var sx = padL + 4;
+    var sy = gy2;
+    var ex = sx + (gx2 - sx - 18) * (0.04 + 0.92 * prog);
+    var ey = gy2 - (gy2 - padT) * ratioY;
+    var cx = sx + (ex - sx) * 0.6;
+    var cy = sy - (sy - ey) * 0.12;
+    var lineCol = boomed ? "#fb7185" : chipColors(mVal).fg;
+
+    window.crRocketX = ex;
+    window.crRocketY = ey;
+
+    if (flying || boomed) {
+      var fill = c.createLinearGradient(0, ey, 0, sy);
+      fill.addColorStop(0, boomed ? "rgba(251, 113, 133, 0.25)" : "rgba(56, 189, 248, 0.25)");
+      fill.addColorStop(1, "rgba(8, 16, 36, 0)");
+      c.fillStyle = fill;
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo(cx, cy, ex, ey);
+      c.lineTo(ex, sy);
+      c.closePath();
+      c.fill();
+
+      c.strokeStyle = lineCol;
+      c.lineWidth = 3.5;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo(cx, cy, ex, ey);
+      c.stroke();
+    }
+
+    if (flying) {
+      var ang = Math.atan2(ey - cy, ex - cx);
+      c.save();
+      c.translate(ex, ey);
+      c.rotate(ang);
+      c.fillStyle = "#f8fafc";
+      c.beginPath();
+      c.moveTo(16, 0);
+      c.quadraticCurveTo(2, -8, -12, -5);
+      c.lineTo(-12, 5);
+      c.quadraticCurveTo(2, 8, 16, 0);
+      c.closePath();
+      c.fill();
+      c.fillStyle = "#fb7185";
+      c.beginPath();
+      c.moveTo(-6, -5);
+      c.lineTo(-14, -12);
+      c.lineTo(-12, -3);
+      c.closePath();
+      c.fill();
+      c.beginPath();
+      c.moveTo(-6, 5);
+      c.lineTo(-14, 12);
+      c.lineTo(-12, 3);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+
+    var mEl = document.getElementById("cr-mult");
+    if (mEl) {
+      mEl.style.setProperty("color", boomed ? "#fb7185" : (flying ? lineCol : "#f8fafc"), "important");
+      if (boomed) {
+        mEl.textContent = mVal.toFixed(2) + "x";
+      } else if (flying) {
+        mEl.textContent = mVal.toFixed(2) + "x";
       }
     }
-    if (!liveLabel) return;
-
-    var badge = liveLabel.parentElement;
-    var outer = badge && badge.parentElement;
-    if (!outer) return;
-
-    badge.style.flexShrink = "0";
-    outer.style.display = "flex";
-    outer.style.alignItems = "center";
-    outer.style.gap = "8px";
-    outer.style.overflow = "visible";
-
-    var track = badge.nextElementSibling;
-    if (!track) return;
-    track.classList.add("m-live-row");
-    track.style.display = "flex";
-    track.style.flex = "1 1 auto";
-    track.style.minWidth = "0";
-    track.style.gap = "8px";
-    track.style.overflowX = "auto";
-    track.style.overflowY = "hidden";
-    track.style.webkitOverflowScrolling = "touch";
-    track.style.scrollbarWidth = "none";
-    track.style.paddingRight = "18px";
-    track.style.webkitMaskImage = "linear-gradient(90deg, #000 0%, #000 84%, transparent 100%)";
-    track.style.maskImage = "linear-gradient(90deg, #000 0%, #000 84%, transparent 100%)";
-
-    for (var j = 0; j < track.children.length; j++) {
-      track.children[j].style.flexShrink = "0";
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", normalizeLiveStrip, { once: true });
-  } else {
-    normalizeLiveStrip();
-  }
-  setTimeout(normalizeLiveStrip, 800);
+  };
 })();
 </script>
 """
@@ -172,6 +352,17 @@ def fix_index(path: Path) -> list[str]:
     original = text
     notes: list[str] = []
 
+    removed = 0
+    for pkg in CONFLICT_CRASH_PKGS:
+        pat = re.compile(
+            rf"<!--\s*=+\s*ПАКЕТ\s+{pkg}\b[\s\S]*?<!--\s*=+\s*/ПАКЕТ\s+{pkg}\s*=+\s*-->\s*",
+            flags=re.IGNORECASE,
+        )
+        text, n = pat.subn("", text)
+        removed += n
+    if removed:
+        notes.append(f"удалены конфликтующие пакеты Краша 312–320 ({removed} шт.)")
+
     share_prefix = TME_BASE + SLASH + "share" + SLASH + "url?url="
     replacements = [
         (
@@ -189,16 +380,6 @@ def fix_index(path: Path) -> list[str]:
             '"' + share_prefix + '" + encodeURIComponent(shareUrl) + "&text="',
             "исправлен URL шаринга (Пакет 265)",
         ),
-        (
-            "lastChipPaint >= 90",
-            "lastChipPaint >= 350",
-            "снижена частота перерисовки фишек Краша (90 -> 350 мс)",
-        ),
-        (
-            "lastChipPaint314 >= 90",
-            "lastChipPaint314 >= 350",
-            "снижена частота перерисовки фишек Краша 314 (90 -> 350 мс)",
-        ),
     ]
 
     for old, new, label in replacements:
@@ -207,15 +388,16 @@ def fix_index(path: Path) -> list[str]:
             text = text.replace(old, new)
             notes.append(f"{label} ({count} шт.)")
 
-    if PERF_GUARD_MARKER not in text and "</body>" in text:
+    close_body = "<" + SLASH + "body>"
+    if CLEAN_CRASH_MARKER not in text and close_body in text:
         text = OLD_GUARD_RE.sub("", text)
-        text = text.replace("</body>", PERF_GUARD_BLOCK + "</body>", 1)
-        notes.append("установлен блок m-perf-guard-v4 (FPS + скролл ленты LIVE)")
+        text = text.replace(close_body, CLEAN_CRASH_BLOCK + close_body, 1)
+        notes.append("установлен чистый единый движок Краша m-clean-crash-v6")
 
     opens = len(re.findall(r"<script\b", text, flags=re.IGNORECASE))
-    closes = len(re.findall(r"</script>", text, flags=re.IGNORECASE))
+    closes = len(re.findall(r"<" + SLASH + r"script>", text, flags=re.IGNORECASE))
     if opens != closes:
-        notes.append(f"ВНИМАНИЕ: не совпадает число <script> ({opens}) и </script> ({closes})")
+        notes.append(f"ВНИМАНИЕ: не совпадает число <script> ({opens}) и закрывающих тегов ({closes})")
         return notes
 
     if text != original:
@@ -236,62 +418,6 @@ def fix_bot(path: Path) -> list[str]:
         text = text.replace(old_hmac, new_hmac, 1)
         notes.append("заменено сравнение хэша initData на hmac.compare_digest")
 
-    old_reset = (
-        "    if _ch:\n"
-        "        save_json(PROMOS_FILE, PROMOS)\n"
-        '        reset = load_json(RESET_FILE, {"zeroed2": False})\n'
-        '        if not reset.get("zeroed2"):\n'
-        "            for p in PLAYERS.values():\n"
-        '                p["best"] = 0\n'
-        '                p["seasonPts"] = 0\n'
-        "        save_players()\n"
-        '        save_json(RESET_FILE, {"zeroed2": True})\n'
-        '        print("records reset to 0 for all players")'
-    )
-    new_reset = (
-        "    if _ch:\n"
-        "        save_json(PROMOS_FILE, PROMOS)\n"
-        '    reset = load_json(RESET_FILE, {"zeroed2": False})\n'
-        '    if not reset.get("zeroed2"):\n'
-        "        for p in PLAYERS.values():\n"
-        '            p["best"] = 0\n'
-        '            p["seasonPts"] = 0\n'
-        "        save_players()\n"
-        '        save_json(RESET_FILE, {"zeroed2": True})\n'
-        '        print("records reset to 0 for all players")'
-    )
-    if old_reset in text:
-        text = text.replace(old_reset, new_reset, 1)
-        notes.append("исправлен отступ одноразового сброса RESET_FILE в load_all()")
-
-    dup_post_giftanim = (
-        '            elif self.path.startswith("/api/giftanim"):\n'
-        "                try:\n"
-        '                    q_str = self.path.split("?", 1)[1] if "?" in self.path else ""\n'
-        '                    gid = dict(parse_qsl(q_str)).get("g", "")\n'
-        "                except Exception:\n"
-        '                    gid = ""\n'
-        "                anim_bytes = get_gift_anim_bytes(gid)\n"
-        "                if not anim_bytes:\n"
-        '                    self._reply(404, b\'{"ok": false, "error": "not_found"}\')\n'
-        "                    return\n"
-        "                self.send_response(200)\n"
-        '                self.send_header("Content-Type", "application/json; charset=utf-8")\n'
-        '                self.send_header("Cache-Control", "public, max-age=86400")\n'
-        '                self.send_header("Access-Control-Allow-Origin", "*")\n'
-        '                self.send_header("Content-Length", str(len(anim_bytes)))\n'
-        '                self.send_header("Connection", "close")\n'
-        "                self.end_headers()\n"
-        "                try:\n"
-        "                    self.wfile.write(anim_bytes)\n"
-        "                except Exception:\n"
-        "                    pass\n"
-        "                return\n\n"
-    )
-    if dup_post_giftanim in text:
-        text = text.replace(dup_post_giftanim, "", 1)
-        notes.append("удалён дублирующийся обработчик /api/giftanim из do_POST")
-
     if text != original:
         backup_once(path)
         path.write_text(text, encoding="utf-8")
@@ -304,7 +430,6 @@ def fix_bot(path: Path) -> list[str]:
 
     return notes
 
-
 def fix_amvera(path: Path) -> list[str]:
     if not path.is_file():
         path.write_text(AMVERA_SINGLETON, encoding="utf-8")
@@ -315,7 +440,6 @@ def fix_amvera(path: Path) -> list[str]:
         path.write_text(AMVERA_SINGLETON, encoding="utf-8")
         return ["обновлён amvera.yml до конфигурации singleton: true"]
     return ["amvera.yml уже использует singleton: true"]
-
 
 def main() -> None:
     root = Path(__file__).resolve().parent
@@ -339,7 +463,6 @@ def main() -> None:
     print("[amvera.yml]")
     for note in fix_amvera(root / "amvera.yml"):
         print(" -", note)
-
 
 if __name__ == "__main__":
     main()
