@@ -6444,15 +6444,17 @@ setInterval(pullLive, 5000);
         } else {
           box.innerHTML = C.bets.map(function (b) {
             var mine = String(b.uid) === uid;
-            var mTxt = b.cash
-              ? ("×" + Number(b.mult).toFixed(2) + " ✓")
+            var isOut = !!b.cash || (mine && C.cashed);
+            var outM = b.cash ? Number(b.mult) : (C.frozen || C.mult);
+            var mTxt = isOut
+              ? ("×" + outM.toFixed(2) + " ✓")
               : (C.phase === "fly" ? ("×" + C.mult.toFixed(2)) : "Ожидание");
             var av = MK.avaEmoji ? MK.avaEmoji(b.avatar) : "❄️";
             var nm = MK.esc ? MK.esc(b.name) : String(b.name || "Игрок");
             return (
               '<div class="list-row' + (mine ? " me" : "") + '">' +
                 "<span>" + av + " " + nm + " · <b>" + b.amt + " ⭐</b></span>" +
-                '<b style="color:' + (b.cash ? "var(--mint)" : "#dbeafe") + '">' + mTxt + "</b>" +
+                '<b style="color:' + (isOut ? "var(--mint)" : "#dbeafe") + '">' + mTxt + "</b>" +
               "</div>"
             );
           }).join("");
@@ -6583,8 +6585,9 @@ setInterval(pullLive, 5000);
           if (C.wasFly && C.lastFlyIdx === cur.idx - 1) {
             var exactEnd = 0;
             for (var ri = 0; ri < C.sched.length; ri++) {
-              if (C.sched[ri] && C.sched[ri].idx === cur.idx - 1 && Number(C.sched[ri].mult) >= 1.01) {
-                exactEnd = Number(C.sched[ri].mult);
+              var rm = C.sched[ri] ? Number(C.sched[ri].mult) : 0;
+              if (C.sched[ri] && C.sched[ri].idx === cur.idx - 1 && rm >= 1.01 && rm < 25.0) {
+                exactEnd = rm;
                 break;
               }
             }
