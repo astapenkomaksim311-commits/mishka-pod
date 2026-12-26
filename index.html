@@ -23152,7 +23152,7 @@ var GIFTS_MAP = {
 function currentRefUrl() {
   var botName = (typeof BOT_USERNAME !== "undefined" && BOT_USERNAME) ? BOT_USERNAME : "MishkaRunGame_bot";
   var uid = (typeof myUid === "function") ? myUid() : "0";
-  return "https://t.me" + botName + "?start=" + (uid || "0");
+  return "https://t.me/" + botName + "?start=" + (uid || "0");
 }
 
 function copyFallback(val) {
@@ -23212,7 +23212,7 @@ function mountBonusRefControls() {
         var txt = "Заходи в Mishka Game 🐻 — Краш, Башня, Арена и Апгрейд! Лови +5 ⭐ по моей ссылке:";
         if (typeof sfx === "function") sfx("click");
         try {
-          tg.openTelegramLink("https://t.me" + encodeURIComponent(url) + "&text=" + encodeURIComponent(txt));
+          tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(txt));
         } catch (e) {
           copyFallback(url);
           if (typeof toast === "function") toast("📋 Ссылка скопирована!");
@@ -23527,7 +23527,7 @@ var AV_MAP = {
 function exactRefLink() {
   var botName = (typeof BOT_USERNAME !== "undefined" && BOT_USERNAME) ? String(BOT_USERNAME).replace(/^@/, "") : "MishkaRunGame_bot";
   var uid = (typeof myUid === "function") ? String(myUid() || "0") : "0";
-  return "https://t.me" + botName + "?start=" + uid;
+  return "https://t.me/" + botName + "?start=" + uid;
 }
 
 function escapeTxt(s) {
@@ -23660,7 +23660,7 @@ function exactRefUrl265() {
     ? String(BOT_USERNAME).replace(/^@/, "")
     : "MishkaRunGame_bot";
   var uid = (typeof myUid === "function") ? String(myUid() || "0") : "0";
-  return "https://t.me" + botName + "?start=" + uid;
+  return "https://t.me/" + botName + "?start=" + uid;
 }
 
 function copyFallback265(val) {
@@ -23759,7 +23759,7 @@ document.addEventListener("click", function(e) {
     if (typeof sfx === "function") sfx("click");
     try {
       tg.openTelegramLink(
-        "https://t.me" + encodeURIComponent(shareUrl) + "&text=" + encodeURIComponent(text)
+        "https://t.me/share/url?url=" + encodeURIComponent(shareUrl) + "&text=" + encodeURIComponent(text)
       );
     } catch (err) {
       copyFallback265(shareUrl);
@@ -39089,7 +39089,7 @@ window.drawCrash = function() {
   fixImgs();
 })();
 </script>
-<style id="m-perf-guard-v3">
+<style id="m-perf-guard-v4">
 *, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -39104,11 +39104,11 @@ body.m-tab-hidden *::after {
   display: none;
 }
 </style>
-<script id="m-perf-guard-v3-js">
+<script id="m-perf-guard-v4-js">
 (function () {
   "use strict";
-  if (window.__mPerfGuardV3) return;
-  window.__mPerfGuardV3 = 1;
+  if (window.__mPerfGuardV4) return;
+  window.__mPerfGuardV4 = 1;
 
   function syncHiddenState() {
     if (!document.body) return;
@@ -39136,7 +39136,6 @@ body.m-tab-hidden *::after {
   }
 
   function normalizeLiveStrip() {
-    if (document.hidden) return;
     var nodes = document.querySelectorAll("div, span");
     var liveLabel = null;
     for (var i = 0; i < nodes.length; i++) {
@@ -39148,27 +39147,33 @@ body.m-tab-hidden *::after {
     }
     if (!liveLabel) return;
 
-    var row = liveLabel.closest("section, div");
-    while (row && row.parentElement && row.children.length < 2) {
-      row = row.parentElement;
-    }
-    if (!row || row.__mLiveFixed) return;
-    row.__mLiveFixed = 1;
-    row.classList.add("m-live-row");
-    row.style.display = "flex";
-    row.style.alignItems = "center";
-    row.style.gap = "8px";
-    row.style.overflowX = "auto";
-    row.style.overflowY = "hidden";
-    row.style.webkitOverflowScrolling = "touch";
-    row.style.scrollbarWidth = "none";
-    row.style.paddingRight = "14px";
-    row.style.webkitMaskImage = "linear-gradient(90deg, #000 0%, #000 88%, transparent 100%)";
-    row.style.maskImage = "linear-gradient(90deg, #000 0%, #000 88%, transparent 100%)";
+    var badge = liveLabel.parentElement;
+    var outer = badge && badge.parentElement;
+    if (!outer) return;
 
-    var kids = row.children;
-    for (var j = 0; j < kids.length; j++) {
-      kids[j].style.flexShrink = "0";
+    badge.style.flexShrink = "0";
+    outer.style.display = "flex";
+    outer.style.alignItems = "center";
+    outer.style.gap = "8px";
+    outer.style.overflow = "visible";
+
+    var track = badge.nextElementSibling;
+    if (!track) return;
+    track.classList.add("m-live-row");
+    track.style.display = "flex";
+    track.style.flex = "1 1 auto";
+    track.style.minWidth = "0";
+    track.style.gap = "8px";
+    track.style.overflowX = "auto";
+    track.style.overflowY = "hidden";
+    track.style.webkitOverflowScrolling = "touch";
+    track.style.scrollbarWidth = "none";
+    track.style.paddingRight = "18px";
+    track.style.webkitMaskImage = "linear-gradient(90deg, #000 0%, #000 84%, transparent 100%)";
+    track.style.maskImage = "linear-gradient(90deg, #000 0%, #000 84%, transparent 100%)";
+
+    for (var j = 0; j < track.children.length; j++) {
+      track.children[j].style.flexShrink = "0";
     }
   }
 
