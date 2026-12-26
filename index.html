@@ -6497,15 +6497,17 @@ setInterval(pullLive, 5000);
     C.srvNow = Number(r.now) + Math.min(250, (Date.now() - t0) / 2);
     C.locNow = Date.now();
     C.hist = Array.isArray(r.hist) ? r.hist : new Array();
-    if (C.hist.length > 0) {
-      savePrevCrash(C.hist[0]);
-      if (C.boomAt > 0 && Date.now() - C.boomAt < 1400 && Number(C.hist[0]) >= 1.01) {
-        C.boomX = Number(C.hist[0]);
-      }
-    }
     C.bets = Array.isArray(r.bets) ? r.bets : new Array();
     if (r.lastIdx != null) C.lastSrvIdx = Number(r.lastIdx);
     if (r.lastMult != null && Number(r.lastMult) >= 1.01) C.lastSrvMult = Number(r.lastMult);
+    if (C.lastSrvIdx === C.seenIdx - 1 && C.lastSrvMult >= 1.01) {
+      savePrevCrash(C.lastSrvMult);
+      if (C.boomAt > 0 && Date.now() - C.boomAt < 1400) {
+        C.boomX = C.lastSrvMult;
+      }
+    } else if (C.hist.length > 0 && C.boomAt === 0) {
+      savePrevCrash(C.hist[0]);
+    }
 
     C.placed = !!r.me;
     if (r.me) {
@@ -6519,8 +6521,9 @@ setInterval(pullLive, 5000);
         var srvM = Number(r.me.mult) || C.mult;
         if (MK.toast) MK.toast("Автовывод ×" + srvM.toFixed(2) + " → +" + Math.floor(C.bet * srvM) + " ⭐");
       }
-      C.cashed = !!r.me.cash;
-      C.frozen = Number(r.me.mult) || 0;
+      var lockedAuto = C.autoSentIdx === C.seenIdx || C.busyCash;
+      C.cashed = !!r.me.cash || (lockedAuto && C.cashed);
+      C.frozen = Number(r.me.mult) || C.frozen || 0;
     } else {
       C.cashed = false;
       C.frozen = 0;
