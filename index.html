@@ -34146,7 +34146,7 @@ warmupAllGifts();
   fixImgs();
 })();
 </script>
-<style id="m-clean-crash-v7">
+<style id="m-clean-crash-v8">
 *, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -34250,11 +34250,7 @@ body.m-tab-hidden *::after {
   top: calc(6% + 46px) !important;
 }
 #cr179-mood {
-  top: 10px !important;
-  right: 10px !important;
-  bottom: auto !important;
-  left: auto !important;
-  transform: none !important;
+  display: none !important;
 }
 </style>
 <script id="m-clean-crash-v6-js">
@@ -34314,11 +34310,15 @@ body.m-tab-hidden *::after {
     var exact = Number(x || 1.01);
     if (typeof crSched !== "undefined" && Array.isArray(crSched) && roundIdx != null) {
       for (var i = 0; i < crSched.length; i++) {
-        if (Number(crSched[i].idx) === Number(roundIdx) && Number(crSched[i].mult) >= 1.0) {
-          exact = Number(crSched[i].mult);
+        var sm = Number(crSched[i].mult);
+        if (Number(crSched[i].idx) === Number(roundIdx) && sm >= 1.0 && sm < 25.0) {
+          exact = sm;
           break;
         }
       }
+    }
+    if (exact >= 25.0 && typeof crMult !== "undefined" && Number(crMult) >= 1.0 && Number(crMult) < 25.0) {
+      exact = Number(crMult);
     }
     exact = Math.round(exact * 100) / 100;
     if (typeof origTriggerBoom === "function") {
