@@ -7093,6 +7093,7 @@ setInterval(pullLive, 5000);
 }
 
 body.p12-on #hud,
+body.p12-on #shell,
 body.p12-on #menu > :not(#m260-shell) {
   display: none !important;
   visibility: hidden !important;
@@ -7108,6 +7109,7 @@ body.p12-on #menu::after {
 body.p12-on #menu {
   position: fixed !important;
   inset: 0 !important;
+  z-index: 25 !important;
   padding: 0 !important;
   overflow: hidden !important;
   background:
@@ -8171,15 +8173,19 @@ body.in-game #m260-tabbar {
     wheel:    function () { callAny(new Array("openWheel"), '[data-open="wheel"]'); },
     daily:    function () { callAny(new Array("dailyBonus"), '[data-open="daily"]'); },
     pass:     function () { callAny(new Array("openMishkaPass"), '[data-open="pass"]'); },
-    ref:      function () { callAny(new Array("inviteFriend"), '[data-open="ref"]'); },
+    ref:      function () { switchTab("bonuses"); },
     topup:    function () { callAny(new Array("topUpStars"), '[data-open="topup"]'); },
     withdraw: function () { callAny(new Array("openWithdraw"), '[data-open="withdraw"]'); },
     inv:      function () { callAny(new Array("openInventory"), '[data-open="inv"]'); },
-    hist:     function () { callAny(new Array("openHistDirect"), '[data-open="hist"]'); },
-    gifts:    function () { callAny(new Array("renderGifts"), '[data-open="gifts"]'); },
+    hist:     function () { callAny(new Array("openWithdraw"), '[data-open="withdraw"]'); },
+    gifts:    function () {
+      var MK = mk();
+      if (MK.openGiftsShop) MK.openGiftsShop();
+      else clickSelector('[data-open="gifts"]');
+    },
     lb:       function () { callAny(new Array("openLeaderboard"), '[data-open="lb"]'); },
     ach:      function () { callAny(new Array("openAchDirect", "openAch"), '[data-open="ach"]'); },
-    stats:    function () { callAny(new Array("renderStats"), '[data-open="stats"]'); },
+    stats:    function () { callAny(new Array("openLeaderboard"), '[data-open="lb"]'); },
     avatars:  function () { callAny(new Array("renderAvatars"), '[data-open="avatars"]'); }
   };
 
@@ -8350,8 +8356,9 @@ body.in-game #m260-tabbar {
   function syncData() {
     var w = tgObj();
     var u = w && w.initDataUnsafe && w.initDataUnsafe.user;
-    var st = window.state || {};
-    var starsNode = document.getElementById("stars");
+    var MK = mk();
+    var st = MK.S || {};
+    var starsNode = document.getElementById("top-stars");
     var starsVal = st.stars != null
       ? Math.floor(Number(st.stars) || 0)
       : (starsNode ? parseInt(starsNode.textContent || "0", 10) || 0 : 0);
@@ -8360,6 +8367,14 @@ body.in-game #m260-tabbar {
     var bProf = document.getElementById("p12-prof-bal");
     if (bTop) bTop.textContent = hideBal ? "•••" : String(starsVal);
     if (bProf) bProf.textContent = hideBal ? "••• ⭐" : (starsVal + " ⭐");
+
+    if (MK.avaEmoji && st.avatar) {
+      var em = MK.avaEmoji(st.avatar);
+      var tAva = document.getElementById("m260-top-ava");
+      var pAva = document.getElementById("p12-prof-ava");
+      if (tAva) tAva.textContent = em;
+      if (pAva) pAva.textContent = em;
+    }
 
     var pName = document.getElementById("p12-prof-name");
     var pId = document.getElementById("p12-prof-id");
@@ -8370,14 +8385,11 @@ body.in-game #m260-tabbar {
         : ("ID: " + ((u && u.id) || "—") + (u && u.username ? " · @" + u.username : ""));
     }
 
-    var today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+    var today = MK.mskDay ? MK.mskDay() : new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
     var dBtn = document.getElementById("m288-t-daily");
     var wBtn = document.getElementById("m288-t-wheel");
-    if (dBtn) dBtn.classList.toggle("done", st.dailyClaimed === today);
-    try {
-      var wh = JSON.parse(localStorage.getItem("mWheel") || "{}");
-      if (wBtn) wBtn.classList.toggle("done", wh && wh.day === today);
-    } catch (e) {}
+    if (dBtn) dBtn.classList.toggle("done", st.dailyDay === today);
+    if (wBtn) wBtn.classList.toggle("done", st.wheelDay === today);
 
     var msk = Date.now() + 3 * 3600000;
     var left = Math.max(0, Math.floor((86400000 - (msk % 86400000)) / 1000));
@@ -8440,7 +8452,5 @@ body.in-game #m260-tabbar {
 })();
 </script>
 <!-- ===== /ПАКЕТ 12 ===== -->
-</body>
-</html>
 </body>
 </html>
