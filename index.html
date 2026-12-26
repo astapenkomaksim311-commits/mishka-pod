@@ -5221,13 +5221,20 @@ setInterval(pullLive, 5000);
     R.lane = Math.max(0, Math.min(LANE_X.length - 1, R.lane + dir));
   }
 
-  function startRunner7() {
-    if (!window.THREE) {
-      if (MK.toast) MK.toast("Загрузка 3D-движка...");
+  async function startRunner7() {
+    if (R.active) return;
+    var T = await ensureThree7();
+    if (!T) {
+      if (MK.toast) MK.toast("Не удалось загрузить 3D-движок", true);
       return;
     }
-    if (R.active) return;
-    setupScene7(window.THREE);
+    if (!el("pkg7-sprint")) {
+      var sp = document.createElement("div");
+      sp.id = "pkg7-sprint";
+      document.body.appendChild(sp);
+    }
+
+    setupScene7(T);
     clearRunnerDynamic();
 
     R.active = true;
@@ -5313,6 +5320,23 @@ setInterval(pullLive, 5000);
     R.cam.updateProjectionMatrix();
   }
 
+  window.addEventListener("click", function (e) {
+    if (!e.target || !e.target.closest) return;
+    if (e.target.closest('[data-open="runner"]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      startRunner7();
+      return;
+    }
+    if (R.active && e.target.closest("#btn-runner-exit")) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      stopRunner7();
+    }
+  }, true);
+
   var cv7 = el("runner-cv");
   if (cv7 && !cv7.dataset.pkg7Bound) {
     cv7.dataset.pkg7Bound = "1";
@@ -5333,6 +5357,7 @@ setInterval(pullLive, 5000);
   MK.jumpRunner7 = jumpRunner7;
   MK.shiftLane7 = shiftLane7;
 })();
-// КОНЕЦ ПАКЕТА 7
+</script>
+<!-- ===== /ПАКЕТ 7 ===== -->
 </body>
 </html>
