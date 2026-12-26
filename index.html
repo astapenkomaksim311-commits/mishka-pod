@@ -6050,7 +6050,7 @@ setInterval(pullLive, 5000);
     "stellarrocket-68951"
   );
   var NFT_SIZE = 96;
-  var NFT_TILT = 0.08;
+  var NFT_TILT = 0.45;
   var BET_MS = 10000;
   var SPEED_K = 0.085;
 
@@ -6576,7 +6576,7 @@ setInterval(pullLive, 5000);
             C.boomAt = now;
             C.boomX = (C.lastSrvIdx === cur.idx - 1 && C.lastSrvMult >= 1.01)
               ? C.lastSrvMult
-              : Math.max(1.01, C.lastFlyMult, Number(C.hist[0]) || 1.01);
+              : Math.max(1.01, Math.min(25.0, Math.round(C.lastFlyMult * 100) / 100));
             savePrevCrash(C.boomX);
             C.burstSeeded = false;
             if (C.placed && !C.cashed) {
@@ -6718,8 +6718,8 @@ setInterval(pullLive, 5000);
       c.font = "700 10.5px Segoe UI, sans-serif";
       var ptw = c.measureText(pLbl).width + 14;
       var pth = 18;
-      var pbx = gx1 + 6;
-      var pby = Math.max(gy1 + 2, Math.min(gy2 - pth - 2, py - pth / 2));
+      var pbx = gx2 - ptw - 2;
+      var pby = Math.max(gy1 + 56, Math.min(gy2 - pth - 2, py - pth / 2));
       c.fillStyle = "rgba(13, 22, 51, 0.68)";
       c.strokeStyle = "rgba(224, 242, 254, 0.28)";
       c.lineWidth = 1;
@@ -6905,7 +6905,7 @@ setInterval(pullLive, 5000);
     }
     if (timerEl) {
       timerEl.textContent = C.phase === "bet"
-        ? ("До взлёта " + secLeft + " с")
+        ? (C.sched ? ("До взлёта " + secLeft + " с") : "Подключение к раунду…")
         : "🚀 Полёт · забирай до краша!";
     }
     if (fillEl) {
@@ -7044,136 +7044,5 @@ setInterval(pullLive, 5000);
 })();
 </script>
 <!-- ===== /ПАКЕТ 10 ===== -->
-<!-- ===== ПАКЕТ 11 · ТОЧЕЧНЫЕ ФИКСЫ КРАША ПОВЕРХ ПАКЕТА 10 (НАКЛОН NFT, ПЛАШКА «ПРОШЛЫЙ», ЧИСЛО КРАША) ===== -->
-<script>
-(function () {
-  "use strict";
-  if (window.__pkg11CrashFix) return;
-  window.__pkg11CrashFix = 1;
-
-  var EXTRA_TILT = 0.64;
-  var adjustingTransform = false;
-
-  function patchGiftTilt() {
-    var layer = document.getElementById("cr-gift-layer");
-    if (!layer || layer.dataset.pkg11Tilt) return;
-    layer.dataset.pkg11Tilt = "1";
-
-    new MutationObserver(function () {
-      if (adjustingTransform) return;
-      var tr = layer.style.transform || "";
-      var m = tr.match(/rotate\((-?\d+(?:\.\d+)?)rad\)/);
-      if (!m) return;
-      var nextRad = (parseFloat(m[1]) + EXTRA_TILT).toFixed(4);
-      adjustingTransform = true;
-      layer.style.transform = tr.replace(/rotate\(-?\d+(?:\.\d+)?rad\)/, "rotate(" + nextRad + "rad)");
-      adjustingTransform = false;
-    }).observe(layer, {attributes: true, attributeFilter: ["style"]});
-  }
-
-  var prevBoxShift = null;
-  var origRoundRect = CanvasRenderingContext2D.prototype.roundRect;
-  var origRect = CanvasRenderingContext2D.prototype.rect;
-  var origFillText = CanvasRenderingContext2D.prototype.fillText;
-
-  function shiftPrevCapsule(ctx, x, y, w, h) {
-    if (
-      ctx &&
-      ctx.canvas &&
-      ctx.canvas.id === "cr-canvas" &&
-      h === 18 &&
-      x >= 54 &&
-      x <= 60 &&
-      y < 76
-    ) {
-      var cw = ctx.canvas.clientWidth || 340;
-      var nx = cw - 22 - w;
-      var ny = 76;
-      prevBoxShift = {dx: nx - (x + w / 2), dy: ny + h / 2 + 0.5 - (y + h / 2 + 0.5), ts: Date.now()};
-      return {x: nx, y: ny};
-    }
-    return null;
-  }
-
-  if (typeof origRoundRect === "function") {
-    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
-      var moved = shiftPrevCapsule(this, x, y, w, h);
-      if (moved) return origRoundRect.call(this, moved.x, moved.y, w, h, r);
-      return origRoundRect.apply(this, arguments);
-    };
-  }
-
-  CanvasRenderingContext2D.prototype.rect = function (x, y, w, h) {
-    var moved = shiftPrevCapsule(this, x, y, w, h);
-    if (moved) return origRect.call(this, moved.x, moved.y, w, h);
-    return origRect.apply(this, arguments);
-  };
-
-  CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
-    if (
-      this &&
-      this.canvas &&
-      this.canvas.id === "cr-canvas" &&
-      typeof text === "string" &&
-      text.indexOf("Прошлый ×") === 0 &&
-      prevBoxShift &&
-      Date.now() - prevBoxShift.ts < 30
-    ) {
-      var sx = x + prevBoxShift.dx;
-      var sy = y + prevBoxShift.dy;
-      prevBoxShift = null;
-      return origFillText.call(this, text, sx, sy);
-    }
-    return origFillText.apply(this, arguments);
-  };
-
-  var srvLastMult = 0;
-  var nativeFetch = window.fetch;
-  if (typeof nativeFetch === "function") {
-    window.fetch = function (input) {
-      var p = nativeFetch.apply(this, arguments);
-      try {
-        var u = typeof input === "string" ? input : (input && input.url) || "";
-        if (u.indexOf("/api/crash/state") >= 0) {
-          p.then(function (resp) {
-            if (!resp || !resp.clone) return;
-            resp.clone().json().then(function (d) {
-              if (d && d.ok && Array.isArray(d.hist) && d.hist.length > 0) {
-                var first = Number(d.hist[0]);
-                if (first >= 1.01) srvLastMult = first;
-              }
-            }).catch(function () {});
-          }).catch(function () {});
-        }
-      } catch (e) {}
-      return p;
-    };
-  }
-
-  function patchMultJump() {
-    var node = document.getElementById("pkg10-mult");
-    if (!node || node.dataset.pkg11Mult) return;
-    node.dataset.pkg11Mult = "1";
-    var guard = false;
-    new MutationObserver(function () {
-      if (guard) return;
-      if (node.style.color === "rgb(251, 207, 232)" && srvLastMult >= 1.01) {
-        var want = "x" + srvLastMult.toFixed(2);
-        if (node.textContent !== want) {
-          guard = true;
-          node.textContent = want;
-          guard = false;
-        }
-      }
-    }).observe(node, {childList: true, characterData: true, attributes: true, attributeFilter: ["style"]});
-  }
-
-  setInterval(function () {
-    patchGiftTilt();
-    patchMultJump();
-  }, 250);
-})();
-</script>
-<!-- ===== /ПАКЕТ 11 ===== -->
 </body>
 </html>
