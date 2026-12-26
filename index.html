@@ -5797,6 +5797,7 @@ setInterval(pullLive, 5000);
     if (typeof MK.stopRunner7 === "function") {
       try { MK.stopRunner7(); } catch (e) {}
     }
+    MK.startRunner7 = function () {};
     ["runner-cv", "runner-hud", "pkg7-sprint"].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.style.setProperty("display", "none", "important");
