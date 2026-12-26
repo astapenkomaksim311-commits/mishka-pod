@@ -4937,7 +4937,12 @@ setInterval(pullLive, 5000);
         laneSwiped = false;
       }, {passive: true});
 
+      var lastTouchTs = 0;
+      cv.addEventListener("touchend", function () {
+        lastTouchTs = Date.now();
+      }, {passive: true});
       cv.addEventListener("mousedown", function (e) {
+        if (Date.now() - lastTouchTs < 500) return;
         if (R.active && !R.paused && !R.dying && e.button === 0) jump();
       });
     }
@@ -5792,12 +5797,10 @@ setInterval(pullLive, 5000);
     if (typeof MK.stopRunner7 === "function") {
       try { MK.stopRunner7(); } catch (e) {}
     }
-    var cv7 = document.getElementById("runner-cv");
-    var hud7 = document.getElementById("runner-hud");
-    var sp7 = document.getElementById("pkg7-sprint");
-    if (cv7) cv7.style.display = "none";
-    if (hud7) hud7.style.display = "none";
-    if (sp7) sp7.style.display = "none";
+    ["runner-cv", "runner-hud", "pkg7-sprint"].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) node.style.setProperty("display", "none", "important");
+    });
   }
 
   function launchPkg8() {
