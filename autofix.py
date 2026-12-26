@@ -23,8 +23,13 @@ run:
   zeroDowntime: false
 """
 
-PERF_GUARD_MARKER = "id=\"m-perf-guard-v2\""
-PERF_GUARD_BLOCK = """<style id="m-perf-guard-v2">
+OLD_GUARD_RE = re.compile(
+    r'<style id="m-perf-guard-v\d+">[\s\S]*?</script>\s*',
+    flags=re.IGNORECASE,
+)
+
+PERF_GUARD_MARKER = 'id="m-perf-guard-v3"'
+PERF_GUARD_BLOCK = """<style id="m-perf-guard-v3">
 *, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -35,14 +40,18 @@ body.m-tab-hidden *::after {
   animation-play-state: paused !important;
   transition: none !important;
 }
+.m-live-row::-webkit-scrollbar {
+  display: none;
+}
 </style>
-<script id="m-perf-guard-v2-js">
+<script id="m-perf-guard-v3-js">
 (function () {
   "use strict";
-  if (window.__mPerfGuardV2) return;
-  window.__mPerfGuardV2 = 1;
+  if (window.__mPerfGuardV3) return;
+  window.__mPerfGuardV3 = 1;
 
   function syncHiddenState() {
+    if (!document.body) return;
     document.body.classList.toggle("m-tab-hidden", !!document.hidden);
   }
   document.addEventListener("visibilitychange", syncHiddenState, { passive: true });
@@ -65,16 +74,58 @@ body.m-tab-hidden *::after {
       }
     });
   }
+
+  function normalizeLiveStrip() {
+    if (document.hidden) return;
+    var nodes = document.querySelectorAll("div, span");
+    var liveLabel = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.children.length === 0 && (el.textContent || "").trim() === "LIVE") {
+        liveLabel = el;
+        break;
+      }
+    }
+    if (!liveLabel) return;
+
+    var row = liveLabel.closest("section, div");
+    while (row && row.parentElement && row.children.length < 2) {
+      row = row.parentElement;
+    }
+    if (!row || row.__mLiveFixed) return;
+    row.__mLiveFixed = 1;
+    row.classList.add("m-live-row");
+    row.style.display = "flex";
+    row.style.alignItems = "center";
+    row.style.gap = "8px";
+    row.style.overflowX = "auto";
+    row.style.overflowY = "hidden";
+    row.style.webkitOverflowScrolling = "touch";
+    row.style.scrollbarWidth = "none";
+    row.style.paddingRight = "14px";
+    row.style.webkitMaskImage = "linear-gradient(90deg, #000 0%, #000 88%, transparent 100%)";
+    row.style.maskImage = "linear-gradient(90deg, #000 0%, #000 88%, transparent 100%)";
+
+    var kids = row.children;
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].style.flexShrink = "0";
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", normalizeLiveStrip, { once: true });
+  } else {
+    normalizeLiveStrip();
+  }
+  setTimeout(normalizeLiveStrip, 800);
 })();
 </script>
 """
-
 
 def backup_once(path: Path) -> None:
     bak = path.with_suffix(path.suffix + ".bak")
     if not bak.exists():
         shutil.copy2(path, bak)
-
 
 def find_index_file(root: Path) -> Path | None:
     for name in ("index.html", "index.html.txt"):
@@ -82,7 +133,6 @@ def find_index_file(root: Path) -> Path | None:
         if candidate.is_file():
             return candidate
     return None
-
 
 def check_js_blocks(html_text: str) -> list[str]:
     node = shutil.which("node")
@@ -108,7 +158,6 @@ def check_js_blocks(html_text: str) -> list[str]:
     if not errors:
         return [f"синтаксис всех <script>-блоков проверен ({len(scripts)} шт., OK)"]
     return errors
-
 
 def fix_index(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
@@ -150,8 +199,9 @@ def fix_index(path: Path) -> list[str]:
             notes.append(f"{label} ({count} шт.)")
 
     if PERF_GUARD_MARKER not in text and "</body>" in text:
+        text = OLD_GUARD_RE.sub("", text)
         text = text.replace("</body>", PERF_GUARD_BLOCK + "</body>", 1)
-        notes.append("добавлен блок оптимизации FPS (отключение blur, кэш #cr-chips, пауза в фоне)")
+        notes.append("установлен блок m-perf-guard-v3 (FPS + скролл и выравнивание LIVE)")
 
     opens = len(re.findall(r"<script\b", text, flags=re.IGNORECASE))
     closes = len(re.findall(r"</script>", text, flags=re.IGNORECASE))
@@ -165,7 +215,6 @@ def fix_index(path: Path) -> list[str]:
 
     notes.extend(check_js_blocks(text))
     return notes
-
 
 def fix_bot(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
