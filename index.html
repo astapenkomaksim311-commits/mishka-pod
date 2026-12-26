@@ -6369,7 +6369,11 @@ setInterval(pullLive, 5000);
         C.autoOn = true;
         C.autoX = Number(r.me.auto);
       }
-      if (r.me.cash && !C.cashed && MK.playCash) MK.playCash();
+      if (r.me.cash && !C.cashed) {
+        if (MK.playCash) MK.playCash();
+        var srvMult = Number(r.me.mult) || C.mult;
+        if (MK.toast) MK.toast("Автовывод ×" + srvMult.toFixed(2) + " → +" + Math.floor(C.bet * srvMult) + " ⭐");
+      }
       C.cashed = !!r.me.cash;
       C.frozen = Number(r.me.mult) || 0;
     } else {
