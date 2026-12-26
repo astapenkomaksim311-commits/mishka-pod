@@ -3042,7 +3042,7 @@ setInterval(pullLive, 5000);
   if (window.__pkg1Applied) return;
   window.__pkg1Applied = 1;
 
-  var PREVIEW =;
+  var PREVIEW = new Array(5, 0, 15, 25, 0, 50, 10, 100, 0, 250);
   var body = document.getElementById("sheet-body");
   if (!body || typeof MutationObserver === "undefined") return;
 
