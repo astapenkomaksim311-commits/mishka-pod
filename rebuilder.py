@@ -16,6 +16,7 @@ body.m260-on #m260-tabbar {
   -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
 }
 
+body.m260-on [id$="-sheet"],
 body.m260-on .m260-game-card,
 body.m260-on .m260-link-row,
 body.m260-on .m-qwrap,
