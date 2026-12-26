@@ -6369,7 +6369,7 @@ setInterval(pullLive, 5000);
         C.autoOn = true;
         C.autoX = Number(r.me.auto);
       }
-      if (r.me.cash && !C.cashed) {
+      if (r.me.cash && !C.cashed && !C.busyCash) {
         if (MK.playCash) MK.playCash();
         var srvMult = Number(r.me.mult) || C.mult;
         if (MK.toast) MK.toast("Автовывод ×" + srvMult.toFixed(2) + " → +" + Math.floor(C.bet * srvMult) + " ⭐");
@@ -6438,6 +6438,8 @@ setInterval(pullLive, 5000);
           C.seenIdx = cur.idx;
           C.prevLabel = "";
           C.autoSentIdx = -999;
+          C.lastRx = 0;
+          C.lastRy = 0;
           C.curSlug = SLUGS[Math.abs(cur.idx) % SLUGS.length];
           mountGift(C.curSlug);
         }
