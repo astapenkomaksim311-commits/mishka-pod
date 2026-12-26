@@ -205,7 +205,7 @@ def _m326_cmd_update(message):
     st = _m326_write_state(True, arg or _M326_DEFAULT_MSG)
     bot.reply_to(
         message,
-        f"🛠️ Экран обновления включён для игроков:\\n{st['message']}\\n\\nВыключить: /update off",
+        "🛠️ Экран обновления включён для игроков:\\n" + st["message"] + "\\n\\nВыключить: /update off",
     )
 # ===== /M326 UPDATE COMMAND =====
 '''
@@ -293,7 +293,7 @@ def patch_bot(path: Path) -> None:
     if "/api/leaderboard" in src and "def do_GET(" in src:
         src = re.sub(
             r"(def do_GET\s*\(\s*self\s*\)\s*:\s*\n)",
-            r"\1" + BOT_ROUTE_SNIPPET,
+            lambda m: m.group(1) + BOT_ROUTE_SNIPPET,
             src,
             count=1,
         )
@@ -304,7 +304,7 @@ def patch_bot(path: Path) -> None:
     if "@bot.message_handler" in src:
         src = re.sub(
             r"(@bot\.message_handler\b)",
-            BOT_HANDLER_BLOCK + "\n\\1",
+            lambda m: BOT_HANDLER_BLOCK + "\n" + m.group(1),
             src,
             count=1,
         )
