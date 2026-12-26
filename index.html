@@ -7142,7 +7142,7 @@ body.in-game #m260-tabbar {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  padding: calc(10px + env(safe-area-inset-top) + var(--tg-content-safe-area-inset-top, 0px)) 14px 10px;
   background: rgba(7, 13, 25, 0.92);
   border-bottom: 1px solid var(--pl-line);
   z-index: 6;
@@ -8308,6 +8308,10 @@ body.in-game #m260-tabbar {
     swNick.addEventListener("change", function () {
       hideNick = !!swNick.checked;
       try { localStorage.setItem("m260HideNick", hideNick ? "1" : "0"); } catch (e) {}
+      var MK = mk();
+      if (MK.S) MK.S.hideNick = hideNick;
+      if (MK.paintHUD) MK.paintHUD();
+      if (MK.syncProfile) MK.syncProfile();
       syncData();
     });
   }
@@ -8316,6 +8320,10 @@ body.in-game #m260-tabbar {
     swBal.addEventListener("change", function () {
       hideBal = !!swBal.checked;
       try { localStorage.setItem("m260HideBal", hideBal ? "1" : "0"); } catch (e) {}
+      var MK = mk();
+      if (MK.S) MK.S.hideBal = hideBal;
+      if (MK.paintHUD) MK.paintHUD();
+      if (MK.syncProfile) MK.syncProfile();
       syncData();
     });
   }
