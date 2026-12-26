@@ -5809,10 +5809,21 @@ setInterval(pullLive, 5000);
     }
   }
 
+  var downX = 0;
+  var downY = 0;
   var lastFire = 0;
+
+  function onDown(e) {
+    var p = (e.touches && e.touches[0]) || e;
+    downX = p.clientX || 0;
+    downY = p.clientY || 0;
+  }
+
   function handleTrigger(e) {
     var t = e.target;
     if (!t || !t.closest || !t.closest('[data-open="runner"]')) return;
+    var p = (e.changedTouches && e.changedTouches[0]) || e;
+    if (Math.abs((p.clientX || 0) - downX) > 10 || Math.abs((p.clientY || 0) - downY) > 10) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -5822,6 +5833,8 @@ setInterval(pullLive, 5000);
     launchPkg8();
   }
 
+  window.addEventListener("pointerdown", onDown, true);
+  window.addEventListener("touchstart", onDown, true);
   window.addEventListener("pointerup", handleTrigger, true);
   window.addEventListener("touchend", handleTrigger, true);
 })();
