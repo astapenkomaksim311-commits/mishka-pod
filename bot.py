@@ -831,11 +831,11 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-        reset = load_json(RESET_FILE, {"zeroed2": False})
-        if not reset.get("zeroed2"):
-            for p in PLAYERS.values():
-                p["best"] = 0
-                p["seasonPts"] = 0
+    reset = load_json(RESET_FILE, {"zeroed2": False})
+    if not reset.get("zeroed2"):
+        for p in PLAYERS.values():
+            p["best"] = 0
+            p["seasonPts"] = 0
         save_players()
         save_json(RESET_FILE, {"zeroed2": True})
         print("records reset to 0 for all players")
@@ -1423,7 +1423,7 @@ def validate_init_data(init_data):
         dcs = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
         secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
         calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
-        if calc != given_hash:
+        if not hmac.compare_digest(calc, given_hash):
             return None
         auth_ts = int(pairs.get("auth_date", 0) or 0)
         if auth_ts <= 0 or abs(time.time() - auth_ts) > 86400 * 7:
