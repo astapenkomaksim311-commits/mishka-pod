@@ -696,11 +696,11 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-        reset = load_json(RESET_FILE, {"zeroed2": False})
-        if not reset.get("zeroed2"):
-            for p in PLAYERS.values():
-                p["best"] = 0
-                p["seasonPts"] = 0
+    reset = load_json(RESET_FILE, {"zeroed2": False})
+    if not reset.get("zeroed2"):
+        for p in PLAYERS.values():
+            p["best"] = 0
+            p["seasonPts"] = 0
         save_players()
         save_json(RESET_FILE, {"zeroed2": True})
         print("records reset to 0 for all players")
@@ -1995,7 +1995,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     with open(cache_file, "rb") as f:
                         raw_json = f.read()
                 else:
-                    src_url = f"https://fragment.com{slug}.lottie.json"
+                    src_url = "https://fragment.com" + "/gift/" + slug + ".lottie.json"
                     try:
                         req = urllib.request.Request(src_url, headers={"User-Agent": "Mozilla/5.0"})
                         with urllib.request.urlopen(req, timeout=10) as resp:
