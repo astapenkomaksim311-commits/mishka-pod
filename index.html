@@ -8460,5 +8460,257 @@ body.in-game #m260-tabbar {
 })();
 </script>
 <!-- ===== /ПАКЕТ 12 ===== -->
+<!-- ===== ПАКЕТ 13 · СКВОЗНАЯ ПОДСТРОЧНАЯ ДИНАМИКА ИНТЕРФЕЙСА ===== -->
+<style id="pkg13-motion">
+:root {
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+@keyframes p13RowIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 11px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes p13ChipIn {
+  from {
+    opacity: 0;
+    transform: translate3d(12px, 0, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes p13SheetIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes p13FadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes p13AuroraDrift {
+  0%, 100% { transform: translate3d(-2%, -1%, 0) scale(1); }
+  50% { transform: translate3d(2%, 2%, 0) scale(1.06); }
+}
+
+@keyframes p13Sheen {
+  0%, 72% { transform: translate3d(-130%, 0, 0) skewX(-18deg); opacity: 0; }
+  80% { opacity: 0.24; }
+  100% { transform: translate3d(240%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes p13NumUp {
+  0% { transform: scale(1); color: #fef08a; }
+  40% { transform: scale(1.14); color: #6ee7b7; }
+  100% { transform: scale(1); }
+}
+
+@keyframes p13NumDown {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.94); color: #fda4af; }
+  100% { transform: scale(1); }
+}
+
+body.p12-on #menu::before {
+  display: block !important;
+  content: "" !important;
+  position: fixed !important;
+  inset: -12% !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  background:
+    radial-gradient(ellipse at 22% 10%, rgba(52, 211, 153, 0.16) 0%, transparent 46%),
+    radial-gradient(ellipse at 82% 18%, rgba(56, 189, 248, 0.16) 0%, transparent 48%),
+    radial-gradient(ellipse at 50% 80%, rgba(167, 139, 250, 0.11) 0%, transparent 50%);
+  will-change: transform;
+  animation: p13AuroraDrift 14s ease-in-out infinite;
+}
+
+#m260-shell {
+  z-index: 2;
+}
+
+.m260-pane.act > *,
+.pane.act > * {
+  animation: p13RowIn 0.34s var(--m-ease) both;
+  animation-delay: calc(var(--p13-i, 0) * 28ms);
+}
+
+.p13-line {
+  animation: p13RowIn 0.3s var(--m-ease) both;
+  animation-delay: calc(var(--p13-i, 0) * 24ms);
+}
+
+.p13-chip {
+  animation: p13ChipIn 0.28s var(--m-spring) both;
+  animation-delay: calc(var(--p13-i, 0) * 20ms);
+}
+
+.m260-game-card::after,
+.m260-banner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  animation: p13Sheen 7.5s ease-in-out infinite;
+}
+
+.m260-game-card:nth-of-type(even)::after {
+  animation-delay: 2.6s;
+}
+
+.sheet-bg.open {
+  animation: p13FadeIn 0.18s ease-out both;
+}
+
+.sheet-bg.open .sheet {
+  animation: p13SheetIn 0.3s var(--m-ease) both;
+}
+
+.screen.open {
+  animation: p13SheetIn 0.26s var(--m-ease) both;
+}
+
+.p13-num-up {
+  display: inline-block;
+  animation: p13NumUp 0.42s var(--m-spring);
+}
+
+.p13-num-down {
+  display: inline-block;
+  animation: p13NumDown 0.36s var(--m-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+
+<script>
+(function () {
+  "use strict";
+  if (window.__pkg13Motion) return;
+  window.__pkg13Motion = 1;
+
+  var LINE_SEL = ".list-row, .m260-link-row, .m260-game-card, .tile, .p12-rl, .switch-row, .m260-switch";
+  var CHIP_SEL = ".m260-live-chip, .cr-chip, .chip-btn";
+
+  function indexContainer(root) {
+    if (!root || !root.querySelectorAll) return;
+    var panes = root.matches && root.matches(".m260-pane.act, .pane.act")
+      ? [root]
+      : root.querySelectorAll(".m260-pane.act, .pane.act");
+    for (var p = 0; p < panes.length; p++) {
+      var kids = panes[p].children;
+      for (var k = 0; k < kids.length; k++) {
+        kids[k].style.setProperty("--p13-i", String(Math.min(k, 9)));
+      }
+    }
+
+    var lines = root.querySelectorAll(LINE_SEL);
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].dataset.p13Done === "1") continue;
+      lines[i].dataset.p13Done = "1";
+      lines[i].style.setProperty("--p13-i", String(Math.min(i, 10)));
+      lines[i].classList.add("p13-line");
+    }
+
+    var chips = root.querySelectorAll(CHIP_SEL);
+    for (var c = 0; c < chips.length; c++) {
+      if (chips[c].dataset.p13Done === "1") continue;
+      chips[c].dataset.p13Done = "1";
+      chips[c].style.setProperty("--p13-i", String(Math.min(c, 8)));
+      chips[c].classList.add("p13-chip");
+    }
+  }
+
+  var prevNums = {};
+  function tweenCounter(id) {
+    var node = document.getElementById(id);
+    if (!node) return;
+    var raw = String(node.textContent || "").trim();
+    if (raw.indexOf("•") >= 0) return;
+    var num = parseInt(raw.replace(/[^\d-]/g, ""), 10);
+    if (!isFinite(num)) return;
+    var old = prevNums[id];
+    if (old === undefined || old === num) {
+      prevNums[id] = num;
+      return;
+    }
+    prevNums[id] = num;
+    var suffix = raw.indexOf("⭐") >= 0 ? " ⭐" : "";
+    var cls = num > old ? "p13-num-up" : "p13-num-down";
+    node.classList.remove("p13-num-up", "p13-num-down");
+    void node.offsetWidth;
+    node.classList.add(cls);
+
+    var t0 = performance.now();
+    var dur = 360;
+    function step(now) {
+      var k = Math.min(1, (now - t0) / dur);
+      var eased = 1 - Math.pow(1 - k, 3);
+      var cur = Math.round(old + (num - old) * eased);
+      node.textContent = String(cur) + suffix;
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  var mo = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === "attributes" && m.target && m.target.classList.contains("act")) {
+        indexContainer(m.target);
+      } else if (m.addedNodes && m.addedNodes.length) {
+        indexContainer(m.target);
+      }
+    }
+  });
+  mo.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+
+  indexContainer(document.body);
+  setInterval(function () {
+    if (document.hidden) return;
+    tweenCounter("m260-bal-val");
+    tweenCounter("top-stars");
+    tweenCounter("cr-stars");
+    tweenCounter("tw-stars");
+    tweenCounter("ar-stars");
+    tweenCounter("upg-stars");
+  }, 450);
+})();
+</script>
+<!-- ===== /ПАКЕТ 13 ===== -->
 </body>
 </html>
