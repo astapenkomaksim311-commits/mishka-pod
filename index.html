@@ -8373,7 +8373,9 @@ body.in-game #m260-tabbar {
 
     var bTop = document.getElementById("m260-bal-val");
     var bProf = document.getElementById("p12-prof-bal");
-    if (bTop) bTop.textContent = hideBal ? "•••" : String(starsVal);
+    if (bTop && !bTop.dataset.p13Busy) {
+      bTop.textContent = hideBal ? "•••" : String(starsVal);
+    }
     if (bProf) bProf.textContent = hideBal ? "••• ⭐" : (starsVal + " ⭐");
 
     if (MK.avaEmoji && st.avatar) {
@@ -8670,6 +8672,7 @@ body.p12-on #menu::before {
     void node.offsetWidth;
     node.classList.add(cls);
 
+    node.dataset.p13Busy = "1";
     var t0 = performance.now();
     var dur = 360;
     function step(now) {
@@ -8677,7 +8680,11 @@ body.p12-on #menu::before {
       var eased = 1 - Math.pow(1 - k, 3);
       var cur = Math.round(old + (num - old) * eased);
       node.textContent = String(cur) + suffix;
-      if (k < 1) requestAnimationFrame(step);
+      if (k < 1) {
+        requestAnimationFrame(step);
+      } else {
+        delete node.dataset.p13Busy;
+      }
     }
     requestAnimationFrame(step);
   }
