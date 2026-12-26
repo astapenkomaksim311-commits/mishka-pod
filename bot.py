@@ -2588,6 +2588,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                         inv.remove(gid)
                         save_players(immediate=True)
                     req["id_gift"] = gid
+                    _now_ms = int(time.time() * 1000)
+                    with LOCK:
+                        if any(
+                            r.get("uid") == uid
+                            and r.get("type") == "gift"
+                            and r.get("id_gift") == gid
+                            and (_now_ms - int(r.get("time", 0) or 0)) < 4000
+                            for r in REQUESTS
+                        ):
+                            self._reply(200, b'{"ok": true, "dedup": true}')
+                            return
                 if req.get("type") == "stars":
                     try:
                         n = int(req.get("n", 0) or 0)
