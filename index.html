@@ -6363,7 +6363,7 @@ setInterval(pullLive, 5000);
     var host = el("cr-gift-layer");
     if (host) host.innerHTML = "";
     Promise.all([loadLottie(), fetchGift(id)]).then(function (res) {
-      if (C.mountedId !== id || !res[0] || !res[1]) return;
+      if (C.mountedId !== id || !res || !res[0] || !res[1]) return;
       var box = el("cr-gift-layer");
       if (!box) return;
       box.innerHTML = "";
@@ -6506,6 +6506,10 @@ setInterval(pullLive, 5000);
       savePrevCrash(C.lastSrvMult);
       if (C.boomAt > 0 && Date.now() - C.boomAt < 1400) {
         C.boomX = C.lastSrvMult;
+        var moodNode = el("pkg10-mood");
+        if (moodNode && moodNode.classList.contains("near")) {
+          setMood("💫 Совсем рядом: цель ×" + C.autoX.toFixed(2) + ", стоп ×" + C.boomX.toFixed(2), "near");
+        }
       }
     } else if (C.hist.length > 0 && C.boomAt === 0) {
       savePrevCrash(C.hist[0]);
@@ -6585,9 +6589,10 @@ setInterval(pullLive, 5000);
           if (C.wasFly && C.lastFlyIdx === cur.idx - 1) {
             var exactEnd = 0;
             for (var ri = 0; ri < C.sched.length; ri++) {
-              var rm = C.sched[ri] ? Number(C.sched[ri].mult) : 0;
-              if (C.sched[ri] && C.sched[ri].idx === cur.idx - 1 && rm >= 1.01 && rm < 25.0) {
-                exactEnd = rm;
+              var prd = C.sched[ri];
+              if (prd && prd.idx === cur.idx - 1) {
+                var rm = Number(prd.mult);
+                exactEnd = (rm >= 1.01 && rm < 25.0) ? rm : multFromMs(prd.fly);
                 break;
               }
             }
