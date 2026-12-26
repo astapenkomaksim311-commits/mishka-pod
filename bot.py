@@ -1979,6 +1979,36 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/giftanim"):
+                try:
+                    q = dict(parse_qsl(self.path.split("?", 1)[1]))
+                    slug = "".join(ch for ch in str(q.get("g", "")) if ch.isalnum() or ch in "-_")
+                except Exception:
+                    slug = ""
+                if not slug or len(slug) > 64:
+                    self._reply(404, b'{"ok": false}')
+                    return
+                os.makedirs("/data/gift_anim", exist_ok=True)
+                cache_file = os.path.join("/data/gift_anim", slug + ".json")
+                raw_json = b""
+                if os.path.isfile(cache_file):
+                    with open(cache_file, "rb") as f:
+                        raw_json = f.read()
+                else:
+                    src_url = f"https://fragment.com{slug}.lottie.json"
+                    try:
+                        req = urllib.request.Request(src_url, headers={"User-Agent": "Mozilla/5.0"})
+                        with urllib.request.urlopen(req, timeout=10) as resp:
+                            raw_json = resp.read()
+                        if raw_json:
+                            with open(cache_file, "wb") as f:
+                                f.write(raw_json)
+                    except Exception as e:
+                        print("giftanim fetch error:", slug, e)
+                if raw_json:
+                    self._reply(200, raw_json, "application/json; charset=utf-8")
+                else:
+                    self._reply(404, b'{"ok": false}')
             else:
                 if MAINTENANCE and "adm=1" not in self.path:
                     sdk = "https://" + "telegram.org" + "/js/telegram-web-app.js"
