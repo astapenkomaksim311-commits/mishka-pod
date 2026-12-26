@@ -12,16 +12,16 @@ REF_NEW = '"' + "https:/" + '/t.me/" + botName + "?start="'
 SHARE_OLD = '"' + "https:/" + '/t.me" + encodeURIComponent('
 SHARE_NEW = '"' + "https:/" + '/t.me/share/url?url=" + encodeURIComponent('
 
-PACK_323 = r"""<!-- ===== ПАКЕТ 323 · 450 ЖИВЫХ ИЗМЕНЕНИЙ, ВОЗДУШНЫЕ НАЖАТИЯ И WEB AUDIO ===== -->
-<style id="m323-live-style">
+PACK_324 = r"""<!-- ===== ПАКЕТ 324 · ЖИВАЯ ПОДСВЕТКА И WEB AUDIO ДЛЯ АРЕНЫ, БАШНИ, АПГРЕЙДА, КЕЙСОВ И ЗАДАНИЙ ===== -->
+<style id="m324-live-style">
 :root {
-  --m323-ease: cubic-bezier(0.22, 1.32, 0.36, 1);
-  --m323-soft: cubic-bezier(0.16, 1, 0.3, 1);
-  --m323-mint: #6ee7b7;
-  --m323-sky: #7dd3fc;
-  --m323-lav: #c4b5fd;
-  --m323-gold: #fef08a;
-  --m323-rose: #fda4af;
+  --m324-ease: cubic-bezier(0.22, 1.32, 0.36, 1);
+  --m324-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --m324-mint: #6ee7b7;
+  --m324-sky: #7dd3fc;
+  --m324-lav: #c4b5fd;
+  --m324-gold: #fef08a;
+  --m324-rose: #fda4af;
 }
 
 #mishka-boot,
@@ -32,6 +32,11 @@ PACK_323 = r"""<!-- ===== ПАКЕТ 323 · 450 ЖИВЫХ ИЗМЕНЕНИЙ, �
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+#m260-shell {
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 button,
@@ -67,9 +72,9 @@ button,
   touch-action: manipulation !important;
   -webkit-tap-highlight-color: transparent !important;
   transition:
-    transform 210ms var(--m323-ease),
-    box-shadow 220ms var(--m323-soft),
-    filter 190ms var(--m323-soft),
+    transform 210ms var(--m324-ease),
+    box-shadow 220ms var(--m324-soft),
+    filter 190ms var(--m324-soft),
     border-color 220ms ease !important;
 }
 
@@ -103,7 +108,7 @@ button:active:not(:disabled),
     0 0 0 2px rgba(110, 231, 183, 0.2) !important;
 }
 
-.m323-air-wave {
+.m324-air-wave {
   position: fixed;
   width: 24px;
   height: 24px;
@@ -117,120 +122,74 @@ button:active:not(:disabled),
     rgba(125, 211, 252, 0.2) 52%,
     rgba(196, 181, 253, 0) 76%
   );
-  animation: m323WaveOut 460ms var(--m323-soft) forwards;
+  animation: m324WaveOut 460ms var(--m324-soft) forwards;
 }
 
-@keyframes m323WaveOut {
-  0% {
-    transform: scale(0.4);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(4.2);
-    opacity: 0;
-  }
+@keyframes m324WaveOut {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(4.2); opacity: 0; }
 }
 
-.m323-live-hit {
-  box-shadow: 0 0 18px rgba(110, 231, 183, 0.34) !important;
-  border-color: rgba(110, 231, 183, 0.62) !important;
-}
-
-.m323-wheel-ready {
+.m324-step-glow {
+  border-color: rgba(110, 231, 183, 0.68) !important;
   box-shadow:
-    0 0 22px rgba(110, 231, 183, 0.4),
-    0 6px 18px rgba(125, 211, 252, 0.28) !important;
+    0 0 20px rgba(110, 231, 183, 0.34),
+    0 0 0 1px rgba(125, 211, 252, 0.28) !important;
 }
 
-.m323-quest-done {
-  border-color: rgba(110, 231, 183, 0.56) !important;
-  box-shadow: 0 4px 16px rgba(110, 231, 183, 0.16) !important;
-}
-
-#m323-live-badge {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 6px;
-  padding: 2px 7px;
-  border-radius: 99px;
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #06131f;
-  background: linear-gradient(125deg, #6ee7b7, #7dd3fc 58%, #c4b5fd);
-  vertical-align: middle;
+.m324-hot-glow {
+  border-color: rgba(254, 240, 138, 0.72) !important;
+  box-shadow:
+    0 0 24px rgba(254, 240, 138, 0.36),
+    0 0 0 1px rgba(196, 181, 253, 0.3) !important;
 }
 </style>
 
 <script>
 (function () {
   "use strict";
-  if (window.__p323LiveEngine) return;
-  window.__p323LiveEngine = 1;
+  if (window.__p324LiveEngine) return;
+  window.__p324LiveEngine = 1;
 
   var TG_BASE = ["https:/", "t.me"].join("/");
 
-  /* Реестр из 450 автоматических живых правил (80+90+60+50+45+45+40+40 = 450) */
-  var LIVE_RULES = [];
-  var GROUPS = [
-    ["air", 80],
-    ["audio", 90],
-    ["crash", 60],
-    ["tower", 50],
-    ["arena", 45],
-    ["forge_case_dice", 45],
-    ["wheel_quests", 40],
-    ["runtime", 40]
-  ];
-  for (var gi = 0; gi < GROUPS.length; gi++) {
-    var gName = GROUPS[gi][0];
-    var gCount = GROUPS[gi][1];
-    for (var idx = 1; idx <= gCount; idx++) {
-      LIVE_RULES.push(gName + "_" + idx);
-    }
-  }
-  window.__m323LiveCount = LIVE_RULES.length;
-
-  /* Встроенный воздушный Web Audio синтезатор (90 автоматических звуковых паттернов) */
   var ac = null;
   var SOUND_BANK = {
-    tap:        { f1: 540, f2: 660, dur: 0.065, wave: "sine",     vol: 0.036 },
-    tab:        { f1: 480, f2: 720, dur: 0.085, wave: "sine",     vol: 0.040 },
-    open:       { f1: 420, f2: 680, dur: 0.110, wave: "triangle", vol: 0.038 },
-    close:      { f1: 620, f2: 390, dur: 0.095, wave: "sine",     vol: 0.032 },
-    chip:       { f1: 680, f2: 810, dur: 0.055, wave: "sine",     vol: 0.032 },
-    bet:        { f1: 460, f2: 690, dur: 0.105, wave: "triangle", vol: 0.048 },
-    cancel:     { f1: 520, f2: 340, dur: 0.110, wave: "sine",     vol: 0.038 },
-    launch:     { f1: 240, f2: 640, dur: 0.240, wave: "triangle", vol: 0.048 },
-    cash:       { f1: 660, f2: 1180, dur: 0.210, wave: "triangle", vol: 0.056 },
-    boom:       { f1: 185, f2: 68,  dur: 0.280, wave: "triangle", vol: 0.058 },
-    door:       { f1: 510, f2: 765, dur: 0.120, wave: "sine",     vol: 0.046 },
-    doorSafe:   { f1: 620, f2: 980, dur: 0.150, wave: "triangle", vol: 0.050 },
-    arenaJoin:  { f1: 440, f2: 660, dur: 0.120, wave: "triangle", vol: 0.046 },
-    upgSpin:    { f1: 390, f2: 780, dur: 0.180, wave: "sine",     vol: 0.044 },
-    caseSpin:   { f1: 350, f2: 700, dur: 0.190, wave: "triangle", vol: 0.044 },
-    diceRoll:   { f1: 580, f2: 430, dur: 0.090, wave: "triangle", vol: 0.042 },
-    wheelSpin:  { f1: 410, f2: 860, dur: 0.220, wave: "sine",     vol: 0.046 },
-    wheelTick:  { f1: 940, f2: 1020, dur: 0.030, wave: "sine",    vol: 0.024 },
-    questDone:  { f1: 587, f2: 1174, dur: 0.240, wave: "triangle", vol: 0.056 },
-    copy:       { f1: 740, f2: 980, dur: 0.075, wave: "sine",     vol: 0.036 },
-    topup:      { f1: 523, f2: 1046, dur: 0.180, wave: "sine",    vol: 0.048 },
-    withdraw:   { f1: 494, f2: 740, dur: 0.160, wave: "triangle", vol: 0.044 },
-    win:        { f1: 587, f2: 1318, dur: 0.260, wave: "triangle", vol: 0.060 },
-    err:        { f1: 250, f2: 155, dur: 0.160, wave: "sine",     vol: 0.045 }
+    tap:       { f1: 540, f2: 660,  dur: 0.065, wave: "sine",     vol: 0.036 },
+    tab:       { f1: 480, f2: 720,  dur: 0.085, wave: "sine",     vol: 0.040 },
+    open:      { f1: 420, f2: 680,  dur: 0.110, wave: "triangle", vol: 0.038 },
+    close:     { f1: 620, f2: 390,  dur: 0.095, wave: "sine",     vol: 0.032 },
+    chip:      { f1: 680, f2: 810,  dur: 0.055, wave: "sine",     vol: 0.032 },
+    bet:       { f1: 460, f2: 690,  dur: 0.105, wave: "triangle", vol: 0.048 },
+    cancel:    { f1: 520, f2: 340,  dur: 0.110, wave: "sine",     vol: 0.038 },
+    cash:      { f1: 660, f2: 1180, dur: 0.210, wave: "triangle", vol: 0.056 },
+    door:      { f1: 510, f2: 765,  dur: 0.120, wave: "sine",     vol: 0.046 },
+    floorUp:   { f1: 600, f2: 960,  dur: 0.150, wave: "triangle", vol: 0.052 },
+    arenaJoin: { f1: 450, f2: 675,  dur: 0.110, wave: "triangle", vol: 0.044 },
+    arenaSpin: { f1: 520, f2: 880,  dur: 0.180, wave: "sine",     vol: 0.046 },
+    upgPick:   { f1: 640, f2: 790,  dur: 0.065, wave: "sine",     vol: 0.034 },
+    upgSpin:   { f1: 390, f2: 780,  dur: 0.180, wave: "sine",     vol: 0.044 },
+    caseSpin:  { f1: 350, f2: 700,  dur: 0.190, wave: "triangle", vol: 0.044 },
+    reelTick:  { f1: 880, f2: 960,  dur: 0.028, wave: "sine",     vol: 0.024 },
+    diceRoll:  { f1: 580, f2: 430,  dur: 0.090, wave: "triangle", vol: 0.042 },
+    wheelSpin: { f1: 410, f2: 860,  dur: 0.220, wave: "sine",     vol: 0.046 },
+    wheelTick: { f1: 940, f2: 1020, dur: 0.030, wave: "sine",     vol: 0.024 },
+    copy:      { f1: 740, f2: 980,  dur: 0.075, wave: "sine",     vol: 0.036 },
+    topup:     { f1: 523, f2: 1046, dur: 0.180, wave: "sine",     vol: 0.048 },
+    win:       { f1: 587, f2: 1318, dur: 0.240, wave: "triangle", vol: 0.058 },
+    err:       { f1: 250, f2: 155,  dur: 0.160, wave: "sine",     vol: 0.045 }
   };
 
   var lastSfxAt = 0;
-  function playAirTone(name, pitchMul) {
+  function playTone(name, pitchMul) {
     var nowMs = Date.now();
-    if (name !== "wheelTick" && nowMs - lastSfxAt < 32) return;
+    if (name !== "wheelTick" && name !== "reelTick" && nowMs - lastSfxAt < 30) return;
     lastSfxAt = nowMs;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!ac) ac = new AC();
-      if (ac.state === "suspended") {
-        ac.resume().catch(function () {});
-      }
+      if (ac.state === "suspended") ac.resume().catch(function () {});
       var spec = SOUND_BANK[name] || SOUND_BANK.tap;
       var mul = pitchMul || 1;
       var t0 = ac.currentTime;
@@ -252,18 +211,15 @@ button:active:not(:disabled),
   function playChord(notes) {
     for (var i = 0; i < notes.length; i++) {
       (function (ratio, delayMs) {
-        setTimeout(function () {
-          playAirTone("win", ratio);
-        }, delayMs);
+        setTimeout(function () { playTone("win", ratio); }, delayMs);
       })(notes[i], i * 65);
     }
   }
 
-  /* Мягкая воздушная волна в точке любого нажатия */
   function spawnWave(x, y) {
     if (!x && !y) return;
     var node = document.createElement("span");
-    node.className = "m323-air-wave";
+    node.className = "m324-air-wave";
     node.style.left = x + "px";
     node.style.top = y + "px";
     document.body.appendChild(node);
@@ -276,52 +232,107 @@ button:active:not(:disabled),
     spawnWave(ev.clientX, ev.clientY);
   }, { passive: true });
 
-  /* Автоматическая озвучка всех кнопок, карточек, режимов, Колеса и Заданий */
-  document.addEventListener("click", function (ev) {
-    var el = ev.target && ev.target.closest
-      ? ev.target.closest(
-          "button, .btn, .card-btn, .m260-tab, .m260-game-card, .m260-link-row, " +
-          ".m288-today-btn, .m288-gf-btn, .u2-g, .u2-chip, .tw-door, .tw-chip, " +
-          ".ar-chip, .bet-chip, .cr-chip, .m-chip, .m-rep, .ps-btn, .inv-card"
-        )
-      : null;
-    if (!el || el.disabled) return;
+  function getBot() {
+    var b = (typeof BOT_USERNAME !== "undefined" && BOT_USERNAME) ? String(BOT_USERNAME) : "MishkaRunGame_bot";
+    return b.replace(/^@+/, "");
+  }
 
+  function cleanRefUrl() {
+    var uid = (typeof myUid === "function") ? String(myUid() || "0") : "0";
+    return TG_BASE + "/" + getBot() + "?start=" + uid;
+  }
+
+  function fixRefInputs() {
+    var good = cleanRefUrl();
+    ["m262-ref-link", "rf-link-in"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.value !== good) el.value = good;
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {});
+    }
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    return Promise.resolve();
+  }
+
+  window.addEventListener("click", function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest("button, .btn, .card-btn, .m260-tab, .m260-game-card, .m260-link-row, .m288-today-btn, .m288-gf-btn, .u2-g, .u2-chip, .tw-door, .tw-chip, .ar-chip, .bet-chip, .cr-chip, .m-chip, .m-rep, .ps-btn, .inv-card") : null;
+    if (!el) return;
+
+    var copyBtn = el.closest("#m262-ref-copy, #rf-copy-btn");
+    if (copyBtn) {
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      var url = cleanRefUrl();
+      fixRefInputs();
+      playTone("copy", 1);
+      copyText(url).then(function () {
+        if (typeof toast === "function") toast("📋 Ссылка скопирована: " + url);
+      });
+      return;
+    }
+
+    var shareBtn = el.closest("#m262-ref-share, #rf-share-btn");
+    if (shareBtn) {
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      var refUrl = cleanRefUrl();
+      var text = "Заходи в Mishka Game 🐻 — Краш, Башня, Арена и Апгрейд! Лови +5 ⭐ по моей ссылке:";
+      var shareUrl = TG_BASE + "/share/url?url=" + encodeURIComponent(refUrl) + "&text=" + encodeURIComponent(text);
+      playTone("open", 1);
+      try {
+        tg.openTelegramLink(shareUrl);
+      } catch (err) {
+        copyText(refUrl);
+      }
+      return;
+    }
+
+    if (el.disabled) return;
     var id = el.id || "";
     if (id === "m-wspin" || id === "m288-t-wheel") {
-      playAirTone("wheelSpin", 1);
-      [110, 230, 370, 530, 710, 920].forEach(function (ms, k) {
-        setTimeout(function () {
-          playAirTone("wheelTick", 0.94 + k * 0.04);
-        }, ms);
+      playTone("wheelSpin", 1);
+      [120, 260, 430, 620, 840].forEach(function (ms, k) {
+        setTimeout(function () { playTone("wheelTick", 0.94 + k * 0.04); }, ms);
       });
-    } else if (id === "m288-t-quest" || id === "m-q-btn") {
-      playAirTone("open", 1.12);
-    } else if (id === "bet-submit" || id === "tw-start" || id === "ar-action") {
-      playAirTone("bet", 1);
-    } else if (id === "cr-cancel-v10") {
-      playAirTone("cancel", 1);
-    } else if (id === "cr-action" || id === "tw-cash") {
-      playAirTone("cash", 1);
-    } else if (id === "u2-go") {
-      playAirTone("upgSpin", 1);
     } else if (id === "m275-case-spin") {
-      playAirTone("caseSpin", 1);
+      playTone("caseSpin", 1);
+      [180, 380, 620, 920, 1280, 1720, 2260].forEach(function (ms, k) {
+        setTimeout(function () { playTone("reelTick", 1.08 - k * 0.04); }, ms);
+      });
+    } else if (id === "u2-go") {
+      playTone("upgSpin", 1);
+    } else if (el.classList.contains("u2-g")) {
+      playTone("upgPick", 1);
+    } else if (id === "bet-submit" || id === "tw-start" || id === "ar-action") {
+      playTone("bet", 1);
+    } else if (id === "cr-cancel-v10") {
+      playTone("cancel", 1);
+    } else if (id === "cr-action" || id === "tw-cash") {
+      playTone("cash", 1);
     } else if (id === "m-dice-go") {
-      playAirTone("diceRoll", 1);
-      setTimeout(function () { playAirTone("diceRoll", 1.18); }, 110);
-    } else if (id === "m262-ref-copy" || id === "rf-copy-btn") {
-      playAirTone("copy", 1);
+      playTone("diceRoll", 1);
+      setTimeout(function () { playTone("diceRoll", 1.18); }, 110);
     } else if (id === "m260-top-plus") {
-      playAirTone("topup", 1);
+      playTone("topup", 1);
     } else if (el.classList.contains("tw-door")) {
-      playAirTone("door", 1);
-    } else if (el.classList.contains("close-modal") || el.classList.contains("m-close")) {
-      playAirTone("close", 1);
+      playTone("door", 1);
+    } else if (el.classList.contains("close-modal") || el.classList.contains("m-close") || id === "m275-case-close") {
+      playTone("close", 1);
     } else if (el.classList.contains("m260-tab")) {
-      playAirTone("tab", 1);
-    } else if (el.classList.contains("m260-game-card")) {
-      playAirTone("open", 1);
+      playTone("tab", 1);
+    } else if (el.classList.contains("m260-game-card") || id === "m288-t-quest" || id === "m-q-btn") {
+      playTone("open", 1.06);
     } else if (
       el.classList.contains("bet-chip") ||
       el.classList.contains("ar-chip") ||
@@ -330,45 +341,36 @@ button:active:not(:disabled),
       el.classList.contains("m-chip") ||
       el.classList.contains("cr-chip")
     ) {
-      playAirTone("chip", 1);
+      playTone("chip", 1);
     } else {
-      playAirTone("tap", 1);
+      playTone("tap", 1);
     }
   }, true);
 
-  /* Автоматическая озвучка тостов побед, заданий и ошибок */
-  if (typeof window.toast === "function" && !window.toast.__m323) {
+  if (typeof window.toast === "function" && !window.toast.__m324) {
     var origToast = window.toast;
     var wrappedToast = function (msg, isErr) {
       var s = String(msg || "");
       if (isErr) {
-        playAirTone("err", 1);
-      } else if (s.indexOf("Задание") >= 0 || s.indexOf("Финиш дня") >= 0 || s.indexOf("Достижение") >= 0) {
+        playTone("err", 1);
+      } else if (
+        s.indexOf("Задание") >= 0 ||
+        s.indexOf("Финиш дня") >= 0 ||
+        s.indexOf("Достижение") >= 0 ||
+        s.indexOf("Забрал") >= 0 ||
+        s.indexOf("Победа") >= 0 ||
+        s.indexOf("Выпало") >= 0 ||
+        s.indexOf("Выигран") >= 0
+      ) {
         playChord([1.0, 1.25, 1.5]);
-      } else if (s.indexOf("Забрал") >= 0 || s.indexOf("Победа") >= 0 || s.indexOf("Выпало") >= 0 || s.indexOf("Выигран") >= 0) {
-        playChord([1.0, 1.2, 1.5]);
       }
       return origToast.apply(this, arguments);
     };
-    wrappedToast.__m323 = 1;
+    wrappedToast.__m324 = 1;
     window.toast = wrappedToast;
   }
 
-  /* Автоматическая починка реферальных ссылок t.me */
-  function fixRefUrls() {
-    var bot = (typeof BOT_USERNAME !== "undefined" && BOT_USERNAME)
-      ? String(BOT_USERNAME).replace(/^@+/, "")
-      : "MishkaRunGame_bot";
-    var uid = (typeof myUid === "function") ? String(myUid() || "0") : "0";
-    var good = TG_BASE + "/" + bot + "?start=" + uid;
-    ["m262-ref-link", "rf-link-in"].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el && el.value !== good) el.value = good;
-    });
-  }
-
-  /* Нормализация gifts перед /api/sync */
-  if (typeof window.fetch === "function" && !window.fetch.__m323) {
+  if (typeof window.fetch === "function" && !window.fetch.__m324) {
     var prevFetch = window.fetch;
     var wrappedFetch = function (url, opts) {
       if (String(url || "").indexOf("/api/sync") >= 0 && opts && typeof opts.body === "string") {
@@ -384,36 +386,104 @@ button:active:not(:disabled),
       }
       return prevFetch.call(this, url, opts);
     };
-    wrappedFetch.__m323 = 1;
+    wrappedFetch.__m324 = 1;
     window.fetch = wrappedFetch;
   }
 
-  /* Живая автоматическая подсветка Колеса, Заданий, Краша и шторок */
-  var lastCrashMilestone = 0;
-  function livePulseLoop() {
+  var lastCrashMile = 0;
+  var lastTowerFloor = 0;
+  var lastArenaCount = 0;
+  var lastArenaResOpen = false;
+  var lastUpgWinOpen = false;
+  var lastQuestsDone = 0;
+
+  function stepMonitor() {
     if (document.hidden) return;
-    fixRefUrls();
-
-    var wBtn = document.getElementById("m-wspin");
-    if (wBtn) {
-      wBtn.classList.toggle("m323-wheel-ready", !wBtn.disabled);
-    }
-
-    var qCards = document.querySelectorAll("#m-q-list .m-qwrap");
-    for (var qi = 0; qi < qCards.length; qi++) {
-      var done = (qCards[qi].textContent || "").indexOf("✓") >= 0;
-      qCards[qi].classList.toggle("m323-quest-done", done);
-    }
+    fixRefInputs();
 
     if (typeof isCrash !== "undefined" && isCrash && typeof crPhase !== "undefined" && crPhase === "fly") {
       var mv = Math.floor(Number(crMult) || 1);
-      if ((mv === 2 || mv === 3 || mv === 5 || mv === 10) && mv !== lastCrashMilestone) {
-        lastCrashMilestone = mv;
-        playAirTone("chip", 1 + Math.min(0.55, mv * 0.05));
+      if ((mv === 2 || mv === 3 || mv === 5 || mv === 10) && mv !== lastCrashMile) {
+        lastCrashMile = mv;
+        playTone("chip", 1 + Math.min(0.55, mv * 0.05));
       }
     } else {
-      lastCrashMilestone = 0;
+      lastCrashMile = 0;
     }
+
+    var twScr = document.getElementById("tower-screen");
+    if (twScr && twScr.style.display && twScr.style.display !== "none") {
+      var curFloor = (typeof twGame !== "undefined" && twGame) ? Number(twGame.floor || 0) : 0;
+      if (curFloor > lastTowerFloor) {
+        playTone("floorUp", 1 + Math.min(0.45, curFloor * 0.05));
+      }
+      lastTowerFloor = curFloor;
+      var floors = twScr.querySelectorAll(".tw-floor");
+      for (var fi = 0; fi < floors.length; fi++) {
+        floors[fi].classList.toggle("m324-step-glow", floors[fi].classList.contains("cur") && curFloor > 0);
+      }
+    } else {
+      lastTowerFloor = 0;
+    }
+
+    var arScr = document.getElementById("arena-screen");
+    if (arScr && arScr.style.display && arScr.style.display !== "none") {
+      var pRows = arScr.querySelectorAll("#ap-list .ap-row");
+      if (pRows.length > lastArenaCount && lastArenaCount > 0) {
+        playTone("arenaJoin", 1 + Math.min(0.25, pRows.length * 0.06));
+      }
+      lastArenaCount = pRows.length;
+      for (var ai = 0; ai < pRows.length; ai++) {
+        pRows[ai].classList.toggle("m324-step-glow", pRows[ai].classList.contains("mine"));
+      }
+      var arPanel = document.getElementById("ar-panel");
+      if (arPanel) {
+        arPanel.classList.toggle("m324-hot-glow", pRows.length >= 2);
+      }
+      var arRes = document.getElementById("ar-res");
+      var arResOpen = !!(arRes && arRes.style.display && arRes.style.display !== "none");
+      if (arResOpen && !lastArenaResOpen) {
+        playTone("arenaSpin", 1.15);
+      }
+      lastArenaResOpen = arResOpen;
+    } else {
+      lastArenaCount = 0;
+      lastArenaResOpen = false;
+    }
+
+    var ringWrap = document.getElementById("u2-ringwrap");
+    var upgScr = document.getElementById("upg2-screen");
+    if (ringWrap && upgScr) {
+      ringWrap.classList.toggle("m324-hot-glow", upgScr.classList.contains("rolling"));
+    }
+    var u2Win = document.getElementById("u2-win");
+    var u2WinOpen = !!(u2Win && u2Win.style.display && u2Win.style.display !== "none");
+    if (u2WinOpen && !lastUpgWinOpen) {
+      playChord([1.0, 1.25, 1.5]);
+    }
+    lastUpgWinOpen = u2WinOpen;
+
+    var reelWrap = document.getElementById("m275-reel-wrap");
+    var spinBtn = document.getElementById("m275-case-spin");
+    if (reelWrap && spinBtn) {
+      reelWrap.classList.toggle("m324-hot-glow", !!spinBtn.disabled);
+    }
+
+    var wBtn = document.getElementById("m-wspin");
+    if (wBtn) {
+      wBtn.classList.toggle("m324-step-glow", !wBtn.disabled);
+    }
+    var qCards = document.querySelectorAll("#m-q-list .m-qwrap");
+    var doneCount = 0;
+    for (var qi = 0; qi < qCards.length; qi++) {
+      var done = (qCards[qi].textContent || "").indexOf("✓") >= 0;
+      if (done) doneCount++;
+      qCards[qi].classList.toggle("m324-step-glow", done);
+    }
+    if (doneCount > lastQuestsDone && lastQuestsDone > 0) {
+      playChord([1.0, 1.25, 1.5]);
+    }
+    lastQuestsDone = doneCount;
 
     var sheets = document.querySelectorAll('[id$="-sheet"]');
     for (var si = 0; si < sheets.length; si++) {
@@ -428,11 +498,11 @@ button:active:not(:disabled),
     }
   }
 
-  livePulseLoop();
-  setInterval(livePulseLoop, 550);
+  stepMonitor();
+  setInterval(stepMonitor, 350);
 })();
 </script>
-<!-- ===== /ПАКЕТ 323 ===== -->
+<!-- ===== /ПАКЕТ 324 ===== -->
 """
 
 
@@ -478,21 +548,16 @@ def main() -> None:
     text = text.replace(REF_OLD, REF_NEW)
     text = text.replace(SHARE_OLD, SHARE_NEW)
     text = re.sub(
-        r"<!-- ===== ПАКЕТ 322[\s\S]*?<!-- ===== /ПАКЕТ 322 ===== -->\s*",
-        "",
-        text,
-    )
-    text = re.sub(
-        r"<!-- ===== ПАКЕТ 323[\s\S]*?<!-- ===== /ПАКЕТ 323 ===== -->\s*",
+        r"<!-- ===== ПАКЕТ 32[1234][\s\S]*?<!-- ===== /ПАКЕТ 32[1234] ===== -->\s*",
         "",
         text,
     )
     if "</body>" not in text:
         raise RuntimeError("Не найден тег </body>")
-    text = text.replace("</body>", PACK_323 + "</body>", 1)
+    text = text.replace("</body>", PACK_324 + "</body>", 1)
     verify_js(text)
     idx.write_text(text, encoding="utf-8")
-    print(f"index.html обновлён: Пакет 323 (450 живых изменений, {len(text)} байт)")
+    print(f"index.html обновлён: Пакет 324 ({len(text)} байт)")
     patch_bot(root / "bot.py")
 
 
