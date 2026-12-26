@@ -5,6 +5,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+SLASH = chr(47)
+TME_BASE = "https:" + SLASH * 2 + "t.me"
+
 AMVERA_SINGLETON = """meta:
   environment: python
   toolchain:
@@ -28,8 +31,8 @@ OLD_GUARD_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
-PERF_GUARD_MARKER = 'id="m-perf-guard-v3"'
-PERF_GUARD_BLOCK = """<style id="m-perf-guard-v3">
+PERF_GUARD_MARKER = 'id="m-perf-guard-v4"'
+PERF_GUARD_BLOCK = """<style id="m-perf-guard-v4">
 *, *::before, *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -44,11 +47,11 @@ body.m-tab-hidden *::after {
   display: none;
 }
 </style>
-<script id="m-perf-guard-v3-js">
+<script id="m-perf-guard-v4-js">
 (function () {
   "use strict";
-  if (window.__mPerfGuardV3) return;
-  window.__mPerfGuardV3 = 1;
+  if (window.__mPerfGuardV4) return;
+  window.__mPerfGuardV4 = 1;
 
   function syncHiddenState() {
     if (!document.body) return;
@@ -76,7 +79,6 @@ body.m-tab-hidden *::after {
   }
 
   function normalizeLiveStrip() {
-    if (document.hidden) return;
     var nodes = document.querySelectorAll("div, span");
     var liveLabel = null;
     for (var i = 0; i < nodes.length; i++) {
@@ -88,27 +90,33 @@ body.m-tab-hidden *::after {
     }
     if (!liveLabel) return;
 
-    var row = liveLabel.closest("section, div");
-    while (row && row.parentElement && row.children.length < 2) {
-      row = row.parentElement;
-    }
-    if (!row || row.__mLiveFixed) return;
-    row.__mLiveFixed = 1;
-    row.classList.add("m-live-row");
-    row.style.display = "flex";
-    row.style.alignItems = "center";
-    row.style.gap = "8px";
-    row.style.overflowX = "auto";
-    row.style.overflowY = "hidden";
-    row.style.webkitOverflowScrolling = "touch";
-    row.style.scrollbarWidth = "none";
-    row.style.paddingRight = "14px";
-    row.style.webkitMaskImage = "linear-gradient(90deg, #000 0%, #000 88%, transparent 100%)";
-    row.style.maskImage = "linear-gradient(90deg, #000 0%, #000 88%, transparent 100%)";
+    var badge = liveLabel.parentElement;
+    var outer = badge && badge.parentElement;
+    if (!outer) return;
 
-    var kids = row.children;
-    for (var j = 0; j < kids.length; j++) {
-      kids[j].style.flexShrink = "0";
+    badge.style.flexShrink = "0";
+    outer.style.display = "flex";
+    outer.style.alignItems = "center";
+    outer.style.gap = "8px";
+    outer.style.overflow = "visible";
+
+    var track = badge.nextElementSibling;
+    if (!track) return;
+    track.classList.add("m-live-row");
+    track.style.display = "flex";
+    track.style.flex = "1 1 auto";
+    track.style.minWidth = "0";
+    track.style.gap = "8px";
+    track.style.overflowX = "auto";
+    track.style.overflowY = "hidden";
+    track.style.webkitOverflowScrolling = "touch";
+    track.style.scrollbarWidth = "none";
+    track.style.paddingRight = "18px";
+    track.style.webkitMaskImage = "linear-gradient(90deg, #000 0%, #000 84%, transparent 100%)";
+    track.style.maskImage = "linear-gradient(90deg, #000 0%, #000 84%, transparent 100%)";
+
+    for (var j = 0; j < track.children.length; j++) {
+      track.children[j].style.flexShrink = "0";
     }
   }
 
@@ -164,20 +172,21 @@ def fix_index(path: Path) -> list[str]:
     original = text
     notes: list[str] = []
 
+    share_prefix = TME_BASE + SLASH + "share" + SLASH + "url?url="
     replacements = [
         (
-            '"https://t.me" + botName + "?start="',
-            '"https://t.me" + botName + "?start="',
+            '"' + TME_BASE + '" + botName + "?start="',
+            '"' + TME_BASE + SLASH + '" + botName + "?start="',
             "исправлен слэш в реф-ссылке (botName)",
         ),
         (
-            '"https://t.me" + encodeURIComponent(url) + "&text="',
-            '"https://t.me" + encodeURIComponent(url) + "&text="',
+            '"' + TME_BASE + '" + encodeURIComponent(url) + "&text="',
+            '"' + share_prefix + '" + encodeURIComponent(url) + "&text="',
             "исправлен URL шаринга (Пакет 262)",
         ),
         (
-            '"https://t.me" + encodeURIComponent(shareUrl) + "&text="',
-            '"https://t.me" + encodeURIComponent(shareUrl) + "&text="',
+            '"' + TME_BASE + '" + encodeURIComponent(shareUrl) + "&text="',
+            '"' + share_prefix + '" + encodeURIComponent(shareUrl) + "&text="',
             "исправлен URL шаринга (Пакет 265)",
         ),
         (
@@ -201,7 +210,7 @@ def fix_index(path: Path) -> list[str]:
     if PERF_GUARD_MARKER not in text and "</body>" in text:
         text = OLD_GUARD_RE.sub("", text)
         text = text.replace("</body>", PERF_GUARD_BLOCK + "</body>", 1)
-        notes.append("установлен блок m-perf-guard-v3 (FPS + скролл и выравнивание LIVE)")
+        notes.append("установлен блок m-perf-guard-v4 (FPS + скролл ленты LIVE)")
 
     opens = len(re.findall(r"<script\b", text, flags=re.IGNORECASE))
     closes = len(re.findall(r"</script>", text, flags=re.IGNORECASE))
