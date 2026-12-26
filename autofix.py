@@ -1,6 +1,8 @@
 import py_compile
 import re
 import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 AMVERA_SINGLETON = """meta:
@@ -21,10 +23,58 @@ run:
   zeroDowntime: false
 """
 
+PERF_GUARD_MARKER = "id=\"m-perf-guard-v2\""
+PERF_GUARD_BLOCK = """<style id="m-perf-guard-v2">
+*, *::before, *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.m-tab-hidden *,
+body.m-tab-hidden *::before,
+body.m-tab-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+</style>
+<script id="m-perf-guard-v2-js">
+(function () {
+  "use strict";
+  if (window.__mPerfGuardV2) return;
+  window.__mPerfGuardV2 = 1;
+
+  function syncHiddenState() {
+    document.body.classList.toggle("m-tab-hidden", !!document.hidden);
+  }
+  document.addEventListener("visibilitychange", syncHiddenState, { passive: true });
+  syncHiddenState();
+
+  var chipDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  if (chipDesc && chipDesc.set && chipDesc.get) {
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      configurable: true,
+      get: function () {
+        return chipDesc.get.call(this);
+      },
+      set: function (val) {
+        if (this && this.id === "cr-chips") {
+          var next = String(val || "");
+          if (this.__lastChipsHtml === next) return;
+          this.__lastChipsHtml = next;
+        }
+        return chipDesc.set.call(this, val);
+      }
+    });
+  }
+})();
+</script>
+"""
+
+
 def backup_once(path: Path) -> None:
     bak = path.with_suffix(path.suffix + ".bak")
     if not bak.exists():
         shutil.copy2(path, bak)
+
 
 def find_index_file(root: Path) -> Path | None:
     for name in ("index.html", "index.html.txt"):
@@ -32,6 +82,33 @@ def find_index_file(root: Path) -> Path | None:
         if candidate.is_file():
             return candidate
     return None
+
+
+def check_js_blocks(html_text: str) -> list[str]:
+    node = shutil.which("node")
+    if not node:
+        return ["node не найден — проверка JS пропущена"]
+    scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script>", html_text, flags=re.IGNORECASE)
+    errors: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, code in enumerate(scripts, start=1):
+            if not code.strip():
+                continue
+            js_file = Path(tmp) / f"block_{i}.js"
+            js_file.write_text(code, encoding="utf-8")
+            proc = subprocess.run(
+                [node, "--check", str(js_file)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                first_line = (proc.stderr or "").strip().splitlines()[:1]
+                errors.append(f"JS-ошибка в <script> #{i}: {' '.join(first_line)}")
+    if not errors:
+        return [f"синтаксис всех <script>-блоков проверен ({len(scripts)} шт., OK)"]
+    return errors
+
 
 def fix_index(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
@@ -54,6 +131,16 @@ def fix_index(path: Path) -> list[str]:
             '"https://t.me" + encodeURIComponent(shareUrl) + "&text="',
             "исправлен URL шаринга (Пакет 265)",
         ),
+        (
+            "lastChipPaint >= 90",
+            "lastChipPaint >= 350",
+            "снижена частота перерисовки фишек Краша (90 -> 350 мс)",
+        ),
+        (
+            "lastChipPaint314 >= 90",
+            "lastChipPaint314 >= 350",
+            "снижена частота перерисовки фишек Краша 314 (90 -> 350 мс)",
+        ),
     ]
 
     for old, new, label in replacements:
@@ -62,15 +149,23 @@ def fix_index(path: Path) -> list[str]:
             text = text.replace(old, new)
             notes.append(f"{label} ({count} шт.)")
 
+    if PERF_GUARD_MARKER not in text and "</body>" in text:
+        text = text.replace("</body>", PERF_GUARD_BLOCK + "</body>", 1)
+        notes.append("добавлен блок оптимизации FPS (отключение blur, кэш #cr-chips, пауза в фоне)")
+
     opens = len(re.findall(r"<script\b", text, flags=re.IGNORECASE))
     closes = len(re.findall(r"</script>", text, flags=re.IGNORECASE))
     if opens != closes:
         notes.append(f"ВНИМАНИЕ: не совпадает число <script> ({opens}) и </script> ({closes})")
+        return notes
 
     if text != original:
         backup_once(path)
         path.write_text(text, encoding="utf-8")
+
+    notes.extend(check_js_blocks(text))
     return notes
+
 
 def fix_bot(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
@@ -111,6 +206,34 @@ def fix_bot(path: Path) -> list[str]:
         text = text.replace(old_reset, new_reset, 1)
         notes.append("исправлен отступ одноразового сброса RESET_FILE в load_all()")
 
+    dup_post_giftanim = (
+        '            elif self.path.startswith("/api/giftanim"):\n'
+        "                try:\n"
+        '                    q_str = self.path.split("?", 1)[1] if "?" in self.path else ""\n'
+        '                    gid = dict(parse_qsl(q_str)).get("g", "")\n'
+        "                except Exception:\n"
+        '                    gid = ""\n'
+        "                anim_bytes = get_gift_anim_bytes(gid)\n"
+        "                if not anim_bytes:\n"
+        '                    self._reply(404, b\'{"ok": false, "error": "not_found"}\')\n'
+        "                    return\n"
+        "                self.send_response(200)\n"
+        '                self.send_header("Content-Type", "application/json; charset=utf-8")\n'
+        '                self.send_header("Cache-Control", "public, max-age=86400")\n'
+        '                self.send_header("Access-Control-Allow-Origin", "*")\n'
+        '                self.send_header("Content-Length", str(len(anim_bytes)))\n'
+        '                self.send_header("Connection", "close")\n'
+        "                self.end_headers()\n"
+        "                try:\n"
+        "                    self.wfile.write(anim_bytes)\n"
+        "                except Exception:\n"
+        "                    pass\n"
+        "                return\n\n"
+    )
+    if dup_post_giftanim in text:
+        text = text.replace(dup_post_giftanim, "", 1)
+        notes.append("удалён дублирующийся обработчик /api/giftanim из do_POST")
+
     if text != original:
         backup_once(path)
         path.write_text(text, encoding="utf-8")
@@ -123,6 +246,7 @@ def fix_bot(path: Path) -> list[str]:
 
     return notes
 
+
 def fix_amvera(path: Path) -> list[str]:
     if not path.is_file():
         path.write_text(AMVERA_SINGLETON, encoding="utf-8")
@@ -133,6 +257,7 @@ def fix_amvera(path: Path) -> list[str]:
         path.write_text(AMVERA_SINGLETON, encoding="utf-8")
         return ["обновлён amvera.yml до конфигурации singleton: true"]
     return ["amvera.yml уже использует singleton: true"]
+
 
 def main() -> None:
     root = Path(__file__).resolve().parent
@@ -156,6 +281,7 @@ def main() -> None:
     print("[amvera.yml]")
     for note in fix_amvera(root / "amvera.yml"):
         print(" -", note)
+
 
 if __name__ == "__main__":
     main()
