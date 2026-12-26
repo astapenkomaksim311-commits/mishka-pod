@@ -6512,8 +6512,16 @@ setInterval(pullLive, 5000);
 
     var introK = flying ? Math.min(1, C.flyT / 0.65) : 1;
     var easeK = 1 - Math.pow(1 - introK, 3);
-    var rx = w * (0.24 + 0.28 * easeK) + (flying ? Math.sin(tSec * 2.2) * 3.2 : 0);
-    var ry = h * (0.82 - 0.25 * easeK) + (flying ? Math.cos(tSec * 2.5) * 2.8 : 0);
+    var rx = boomed && C.lastRx
+      ? C.lastRx
+      : (w * (0.24 + 0.28 * easeK) + (flying ? Math.sin(tSec * 2.2) * 3.2 : 0));
+    var ry = boomed && C.lastRy
+      ? C.lastRy
+      : (h * (0.82 - 0.25 * easeK) + (flying ? Math.cos(tSec * 2.5) * 2.8 : 0));
+    if (flying) {
+      C.lastRx = rx;
+      C.lastRy = ry;
+    }
     var angle = flying ? (-0.06 + Math.sin(tSec * 3.0) * 0.02) : -0.06;
     var pal = tierColor(mVal, boomed);
     var pxSize = Math.round(BASE_SIZE * Math.max(0.86, Math.min(1.16, w / 350)));
