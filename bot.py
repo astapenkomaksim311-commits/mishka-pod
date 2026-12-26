@@ -1,3 +1,39 @@
+# ===== M326 MAINTENANCE MODE =====
+import json as _m326_json
+from pathlib import Path as _M326Path
+
+_M326_FILE = _M326Path("/data/maintenance.json") if _M326Path("/data").is_dir() else _M326Path(__file__).resolve().parent / "maintenance.json"
+_M326_ADMIN = "8834515141"
+_M326_DEFAULT_MSG = "Идёт обновление бота — скоро вернёмся ✨"
+
+
+def _m326_read_state() -> dict:
+    try:
+        if _M326_FILE.is_file():
+            data = _m326_json.loads(_M326_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return {
+                    "active": bool(data.get("active", False)),
+                    "message": str(data.get("message") or _M326_DEFAULT_MSG),
+                }
+    except Exception:
+        pass
+    return {"active": False, "message": _M326_DEFAULT_MSG}
+
+
+def _m326_write_state(active: bool, message: str = "") -> dict:
+    payload = {
+        "active": bool(active),
+        "message": (message or "").strip() or _M326_DEFAULT_MSG,
+    }
+    try:
+        _M326_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _M326_FILE.write_text(_m326_json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    return payload
+# ===== /M326 MAINTENANCE MODE =====
+
 import telebot
 import gzip
 import json
@@ -1022,6 +1058,26 @@ def _backup_loop():
         time.sleep(5.0)
         tg_push_backup(force=False)
 
+
+# ===== M326 UPDATE COMMAND =====
+@bot.message_handler(commands=["update"])
+def _m326_cmd_update(message):
+    uid = str(getattr(getattr(message, "from_user", None), "id", ""))
+    if uid != _M326_ADMIN:
+        return
+    raw = (getattr(message, "text", None) or "").strip()
+    parts = raw.split(None, 1)
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    if arg.lower() in ("off", "stop", "0", "выкл", "стоп"):
+        _m326_write_state(False, _M326_DEFAULT_MSG)
+        bot.reply_to(message, "✅ Режим обновления выключен — бот снова открыт для всех.")
+        return
+    st = _m326_write_state(True, arg or _M326_DEFAULT_MSG)
+    bot.reply_to(
+        message,
+        "🛠️ Экран обновления включён для игроков:\n" + st["message"] + "\n\nВыключить: /update off",
+    )
+# ===== /M326 UPDATE COMMAND =====
 
 @bot.message_handler(commands=["clearlive"])
 def cmd_clearlive(message):
@@ -2119,6 +2175,16 @@ class ApiHandler(BaseHTTPRequestHandler):
         self._reply(204, b"")
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/maintenance":
+            st = _m326_read_state()
+            raw = _m326_json.dumps({"ok": True, "active": st["active"], "message": st["message"]}, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         try:
             if self.path.startswith("/api/leaderboard"):
                 ensure_season()
