@@ -5902,9 +5902,9 @@ setInterval(pullLive, 5000);
 
   var SLUGS = new Array("stellarrocket-10726", "stellarrocket-117000", "stellarrocket-68951");
   var NOZZLE = {
-    "stellarrocket-10726":  {back: 0.24, drop: 0.16, tilt: 0.02},
-    "stellarrocket-117000": {back: 0.24, drop: 0.17, tilt: 0.02},
-    "stellarrocket-68951":  {back: 0.24, drop: 0.17, tilt: 0.02}
+    "stellarrocket-10726":  {back: 0.31, drop: 0.20, tilt: 0.02},
+    "stellarrocket-117000": {back: 0.31, drop: 0.21, tilt: 0.02},
+    "stellarrocket-68951":  {back: 0.31, drop: 0.21, tilt: 0.02}
   };
   var BET_MS = 10000;
   var SPEED_K = 0.085;
@@ -6474,7 +6474,8 @@ setInterval(pullLive, 5000);
       doCashout(true);
     }
 
-    var mVal = Math.max(1.01, boomed ? C.boomX : (flying ? C.mult : 1.01));
+    var syncedBoom = (C.lastSrvIdx === C.seenIdx - 1 && C.lastSrvMult >= 1.01) ? C.lastSrvMult : C.boomX;
+    var mVal = Math.max(1.01, boomed ? syncedBoom : (flying ? C.mult : 1.01));
     var tSec = ts / 1000;
     var lift = flying ? Math.min(130, C.flyT * 62) : (boomed ? 130 : 0);
 
@@ -6605,8 +6606,8 @@ setInterval(pullLive, 5000);
       c.restore();
     } else if (boomed) {
       var elBoom = Math.max(0, now - C.boomAt);
-      if (elBoom < 420) {
-        drawStarBurst(c, rx, ry, elBoom / 420);
+      if (elBoom < 650) {
+        drawStarBurst(c, rx, ry, elBoom / 650);
       } else {
         c.save();
         c.font = "900 42px Segoe UI, sans-serif";
