@@ -1,16 +1,19 @@
 from pathlib import Path
+import re
 
 p = Path("index.html")
 html = p.read_text(encoding="utf-8")
 
-bad_bot = '"https:' + '//t.me" + BOT_USERNAME'
-good_bot = '"https:' + 'https://t.me" + BOT_USERNAME'
+sl = chr(47)
+bot_prefix = f'"https:{sl}{sl}t.me{sl}" + BOT_USERNAME'
+share_prefix = f'"https:{sl}{sl}t.me{sl}share{sl}url?url=" + encodeURIComponent(link)'
 
-bad_share = '"https:' + '//t.me" + encodeURIComponent(link)'
-good_share = '"https:' + 'https://t.me" + encodeURIComponent(link)'
+html = re.sub(r'"https:[^"]*"\s*\+\s*BOT_USERNAME', bot_prefix, html)
+html = re.sub(r'"https:[^"]*"\s*\+\s*encodeURIComponent\(link\)', share_prefix, html)
 
-html = html.replace(bad_bot, good_bot).replace(bad_share, good_share)
 p.write_text(html, encoding="utf-8")
 
-assert bad_bot not in html and bad_share not in html
-print("Готово: реферальные ссылки исправлены")
+assert "https:https:" not in html
+assert bot_prefix in html and share_prefix in html
+print("OK:", bot_prefix)
+print("OK:", share_prefix)
