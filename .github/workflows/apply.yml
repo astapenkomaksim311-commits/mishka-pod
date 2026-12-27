@@ -26,8 +26,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run patch_v601_fix.py
-        run: python patch_v601_fix.py
+      - name: Run patch_v700.py
+        run: python patch_v700.py
 
       - name: Commit updated files
         run: |
