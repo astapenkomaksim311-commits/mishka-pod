@@ -7438,5 +7438,454 @@ maskAllBalancesNow();
 /* @V802:CRASH:JS:END */
 </script>
 
+<style id="v816-runner-css">#v816-pause-btn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:26;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(7,13,31,.72);color:#fff;font-size:15px;font-weight:900;display:none;pointer-events:auto}#v816-cd{position:fixed;inset:0;z-index:27;display:none;align-items:center;justify-content:center;font-size:64px;font-weight:900;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.75);pointer-events:none}#v816-bar-wrap{width:156px;height:6px;border-radius:99px;background:rgba(10,16,32,.72);border:1px solid rgba(255,255,255,.26);overflow:hidden;display:none}#v816-bar-fill{width:100%;height:100%;background:linear-gradient(90deg,#38bdf8,#2ff5b2,#ffd45e)}#v816-meta{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.85)}#v816-nm{display:none;padding:3px 9px;border-radius:99px;background:rgba(255,212,94,.22);border:1px solid #ffd45e;color:#ffe694}#v816-rec{display:none;padding:3px 9px;border-radius:99px;background:rgba(56,189,248,.22);border:1px solid #38bdf8;color:#e0f2fe}#v816-go-stats{margin:8px 0 12px;font-size:12px;line-height:1.45;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px}</style>
+<button id="v816-pause-btn" type="button">⏸</button><div id="v816-cd"></div>
+<script>
+/* @V816:RUNNER32:START */
+(() => {
+  "use strict";
+  if (window.__v816Loaded) return;
+  window.__v816Loaded = 1;
+
+  const NAMES = {
+    tree: "ёлка", snowman: "снеговик", ice: "ледяной шип",
+    log: "бревно", arch: "ледяная арка", snowball: "снежок"
+  };
+  const R = {
+    laneBuf: 0, laneBufUntil: 0, coyoteUntil: 0, slideUntil: 0,
+    deadAt: 0, cdTimer: 0, lastHit: "препятствие",
+    nearCount: 0, nearCombo: 0, nearUntil: 0, recPassed: false,
+    buff: "", buffUntil: 0, buffMax: 1,
+    extras: [], scarf: [], rails: [], bulbs: [], printIdx: 0,
+    shieldMesh: null, ringMesh: null, ringScale: 0,
+    windFlt: null, windSrc: null, emaDt: 16.6, lowDpr: false,
+    shared: null, waveN: 0, tx0: 0, ty0: 0, moved: false
+  };
+
+  function beep(f1, f2, dur, vol, type) {
+    try {
+      if (typeof sound !== "undefined" && !sound.on) return;
+      const ac = typeof getAudio === "function" ? getAudio() : null;
+      if (!ac || ac.state !== "running") return;
+      const t = ac.currentTime;
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type || "triangle";
+      o.frequency.setValueAtTime(f1, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.11, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t); o.stop(t + dur + 0.03);
+    } catch (_) {}
+  }
+
+  function ensureHudNodes() {
+    const hud = document.getElementById("runner-hud");
+    if (hud && !document.getElementById("v816-bar-wrap")) {
+      const bw = document.createElement("div");
+      bw.id = "v816-bar-wrap";
+      bw.innerHTML = '<div id="v816-bar-fill"></div>';
+      const meta = document.createElement("div");
+      meta.id = "v816-meta";
+      meta.innerHTML = '<span id="v816-nm"></span><span id="v816-rec"></span>';
+      hud.appendChild(bw);
+      hud.appendChild(meta);
+    }
+    const go = document.getElementById("game-over");
+    if (go && !document.getElementById("v816-go-stats")) {
+      const box = document.createElement("div");
+      box.id = "v816-go-stats";
+      const fs = document.getElementById("final-score");
+      if (fs && fs.nextSibling) go.insertBefore(box, fs.nextSibling);
+      else go.appendChild(box);
+    }
+  }
+
+  function ensureShared() {
+    if (R.shared || !window.THREE) return R.shared;
+    const T = window.THREE;
+    R.shared = {
+      logGeo: new T.CylinderGeometry(0.18, 0.2, 1.55, 8),
+      logMat: new T.MeshStandardMaterial({ color: 0x6d4226, roughness: 0.92 }),
+      archPillar: new T.BoxGeometry(0.22, 1.85, 0.22),
+      archTop: new T.BoxGeometry(1.75, 0.42, 0.34),
+      archMat: new T.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.18, transparent: true, opacity: 0.86 }),
+      rampGeo: new T.BoxGeometry(1.35, 0.24, 1.65),
+      rampMat: new T.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x0284c7, emissiveIntensity: 0.25 }),
+      ballGeo: new T.SphereGeometry(0.36, 12, 10),
+      ballMat: new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }),
+      gemGeo: new T.OctahedronGeometry(0.2, 0),
+      gemMat: new T.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 0.65 }),
+      orbGeo: new T.IcosahedronGeometry(0.28, 1),
+      shieldMat: new T.MeshBasicMaterial({ color: 0x38bdf8 }),
+      x2Mat: new T.MeshBasicMaterial({ color: 0xfacc15 }),
+      jetMat: new T.MeshBasicMaterial({ color: 0xfb7185 }),
+      slowMat: new T.MeshBasicMaterial({ color: 0xa78bfa })
+    };
+    return R.shared;
+  }
+
+  function decorateScene() {
+    if (!window.THREE || typeof r3d === "undefined" || !r3d.ready || !r3d.scene) return;
+    const T = window.THREE;
+    if (!R.rails.length && typeof LANE_X !== "undefined") {
+      const railMat = new T.MeshBasicMaterial({ color: 0xbfd8f5, transparent: true, opacity: 0.55 });
+      LANE_X.forEach((lx) => {
+        [-0.22, 0.22].forEach((dx) => {
+          const m = new T.Mesh(new T.PlaneGeometry(0.08, 220), railMat);
+          m.rotation.x = -Math.PI / 2;
+          m.position.set(lx + dx, 0.013, -98);
+          r3d.scene.add(m);
+          R.rails.push(m);
+        });
+      });
+    }
+    if (r3d.bear && !R.scarf.length) {
+      const sm = new T.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 });
+      for (let i = 0; i < 3; i++) {
+        const seg = new T.Mesh(new T.BoxGeometry(0.18 - i * 0.03, 0.08, 0.24), sm);
+        seg.position.set(0, 1.08 - i * 0.04, -0.34 - i * 0.2);
+        r3d.bear.add(seg);
+        R.scarf.push(seg);
+      }
+      R.shieldMesh = new T.Mesh(
+        new T.SphereGeometry(0.95, 18, 14),
+        new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, wireframe: true })
+      );
+      R.shieldMesh.position.y = 0.85;
+      R.shieldMesh.visible = false;
+      r3d.bear.add(R.shieldMesh);
+    }
+    if (!R.ringMesh) {
+      R.ringMesh = new T.Mesh(
+        new T.RingGeometry(0.35, 0.52, 24),
+        new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: T.DoubleSide })
+      );
+      R.ringMesh.rotation.x = -Math.PI / 2;
+      R.ringMesh.position.y = 0.04;
+      r3d.scene.add(R.ringMesh);
+    }
+    if (!R.bulbs.length && Array.isArray(r3d.trees)) {
+      const cols = [0xfde047, 0xfb7185, 0x38bdf8, 0x4ade80];
+      r3d.trees.slice(0, 12).forEach((t, idx) => {
+        const b = new T.Mesh(
+          new T.SphereGeometry(0.08, 8, 8),
+          new T.MeshBasicMaterial({ color: cols[idx % cols.length] })
+        );
+        b.position.set(0.26, 1.05, 0.22);
+        b.visible = false;
+        t.m.add(b);
+        R.bulbs.push(b);
+      });
+    }
+  }
+
+  function clearExtras() {
+    if (typeof r3d === "undefined" || !r3d.scene) { R.extras = []; return; }
+    R.extras.forEach((it) => { try { r3d.scene.remove(it.m); } catch (_) {} });
+    R.extras = [];
+  }
+
+  function setBuff(kind, sec) {
+    R.buff = kind;
+    R.buffMax = sec * 1000;
+    R.buffUntil = performance.now() + R.buffMax;
+    beep(660, 1320, 0.22, 0.13, "sine");
+  }
+
+  function spawnExtraWave() {
+    const S = ensureShared();
+    if (!S || typeof r3d === "undefined" || !r3d.ready || !r3d.scene) return;
+    const T = window.THREE;
+    R.waveN++;
+    const lane = Math.floor(Math.random() * 3);
+    const lx = LANE_X[lane];
+    const roll = Math.random();
+    if (roll < 0.22) {
+      const m = new T.Mesh(S.logGeo, S.logMat);
+      m.rotation.z = Math.PI / 2;
+      m.position.set(lx, 0.2, -96);
+      r3d.scene.add(m);
+      R.extras.push({ kind: "log", m, lane, h: 0.55 });
+    } else if (roll < 0.40) {
+      const g = new T.Group();
+      const p1 = new T.Mesh(S.archPillar, S.archMat); p1.position.set(-0.76, 0.92, 0);
+      const p2 = new T.Mesh(S.archPillar, S.archMat); p2.position.set(0.76, 0.92, 0);
+      const top = new T.Mesh(S.archTop, S.archMat); top.position.set(0, 1.38, 0);
+      g.add(p1, p2, top);
+      g.position.set(lx, 0, -96);
+      r3d.scene.add(g);
+      R.extras.push({ kind: "arch", m: g, lane, h: 1.5 });
+    } else if (roll < 0.56) {
+      const m = new T.Mesh(S.rampGeo, S.rampMat);
+      m.rotation.x = 0.22;
+      m.position.set(lx, 0.14, -92);
+      r3d.scene.add(m);
+      R.extras.push({ kind: "ramp", m, lane });
+    } else if (roll < 0.72) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const m = new T.Mesh(S.ballGeo, S.ballMat);
+      m.position.set(side * 4.2, 0.36, -88);
+      r3d.scene.add(m);
+      R.extras.push({ kind: "snowball", m, vx: -side * 0.055 });
+    }
+    if (R.waveN % 2 === 0) {
+      const gl = (lane + 1) % 3;
+      for (let i = 0; i < 5; i++) {
+        const gem = new T.Mesh(S.gemGeo, S.gemMat);
+        gem.position.set(LANE_X[gl], 0.55, -80 - i * 3.1);
+        r3d.scene.add(gem);
+        R.extras.push({ kind: "gem", m: gem, lane: gl });
+      }
+    }
+    if (R.waveN % 4 === 0) {
+      const kinds = ["shield", "x2", "jet", "slow"];
+      const bk = kinds[Math.floor(Math.random() * kinds.length)];
+      const mat = bk === "shield" ? S.shieldMat : bk === "x2" ? S.x2Mat : bk === "jet" ? S.jetMat : S.slowMat;
+      const orb = new T.Mesh(S.orbGeo, mat);
+      orb.position.set(LANE_X[(lane + 2) % 3], 0.72, -94);
+      r3d.scene.add(orb);
+      R.extras.push({ kind: bk, m: orb });
+    }
+  }
+
+  const origStart = window.startRunner;
+  window.startRunner = function () {
+    ensureHudNodes();
+    clearInterval(R.cdTimer);
+    clearExtras();
+    R.buff = ""; R.buffUntil = 0;
+    R.nearCount = 0; R.nearCombo = 0; R.nearUntil = 0; R.recPassed = false;
+    R.waveN = 0; R.laneBuf = 0; R.lastHit = "препятствие";
+    const cd = document.getElementById("v816-cd"); if (cd) cd.style.display = "none";
+    const pb = document.getElementById("v816-pause-btn"); if (pb) { pb.style.display = "block"; pb.textContent = "⏸"; }
+    const out = origStart.apply(this, arguments);
+    setTimeout(decorateScene, 60);
+    return out;
+  };
+
+  const origExit = window.exitRunner;
+  window.exitRunner = function () {
+    clearInterval(R.cdTimer);
+    clearExtras();
+    const pb = document.getElementById("v816-pause-btn"); if (pb) pb.style.display = "none";
+    const cd = document.getElementById("v816-cd"); if (cd) cd.style.display = "none";
+    return origExit.apply(this, arguments);
+  };
+
+  const origDie = window.dieRunner;
+  window.dieRunner = function () {
+    R.deadAt = performance.now();
+    const out = origDie.apply(this, arguments);
+    const box = document.getElementById("v816-go-stats");
+    if (box) {
+      const meters = Math.floor((typeof dist !== "undefined" ? dist : 0) * 0.25);
+      box.textContent = "Дистанция: " + meters + " м · Близких проходов: " + R.nearCount + " · Причина: " + R.lastHit;
+    }
+    setTimeout(() => {
+      if (typeof rOver !== "undefined" && rOver) {
+        const go = document.getElementById("game-over");
+        if (go) go.style.display = "block";
+      }
+    }, 450);
+    return out;
+  };
+
+  const origShift = window.laneShift;
+  window.laneShift = function (d) {
+    if (typeof bearLane !== "undefined") {
+      const nl = bearLane + d;
+      if (nl < 0 || nl > 2) {
+        if (typeof leanZ !== "undefined") leanZ = d * 0.45;
+        if (typeof haptic === "function") haptic("light");
+        R.laneBuf = d; R.laneBufUntil = performance.now() + 120;
+        return;
+      }
+    }
+    if (typeof burst3d === "function" && typeof bearX !== "undefined") {
+      burst3d(bearX - d * 0.25, 0.12, 0.2, "#e0f2fe", 4);
+    }
+    return origShift.apply(this, arguments);
+  };
+
+  const origJump = window.doJump;
+  window.doJump = function () {
+    const now = performance.now();
+    if (typeof onG !== "undefined" && !onG && now < R.coyoteUntil && typeof bearVy !== "undefined") {
+      bearVy = 0.23; onG = false; R.coyoteUntil = 0;
+      if (typeof sfx === "function") sfx("jump");
+      return;
+    }
+    return origJump.apply(this, arguments);
+  };
+
+  document.addEventListener("touchstart", (e) => {
+    if (typeof isRunner === "undefined" || !isRunner) return;
+    if (typeof rOver !== "undefined" && rOver && performance.now() - R.deadAt > 450 && !(e.target && e.target.closest("button"))) {
+      if (typeof restartRunner === "function") restartRunner();
+      return;
+    }
+    if (e.touches && e.touches.length) { R.tx0 = e.touches[0].clientX; R.ty0 = e.touches[0].clientY; R.moved = false; }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", (e) => {
+    if (typeof isRunner === "undefined" || !isRunner || R.moved || !e.touches || !e.touches.length) return;
+    const thr = Math.max(20, Math.min(window.innerWidth, window.innerHeight) * 0.06);
+    const dx = e.touches[0].clientX - R.tx0;
+    const dy = e.touches[0].clientY - R.ty0;
+    if (Math.abs(dx) >= thr && Math.abs(dx) >= Math.abs(dy)) {
+      R.moved = true; window.laneShift(dx > 0 ? 1 : -1);
+    } else if (dy >= thr) {
+      R.moved = true; R.slideUntil = performance.now() + 520;
+      if (typeof onG !== "undefined" && !onG && typeof bearVy !== "undefined") {
+        bearVy = Math.min(bearVy, -0.32);
+        R.ringScale = 0.2;
+        if (R.ringMesh && typeof bearX !== "undefined") { R.ringMesh.position.x = bearX; R.ringMesh.material.opacity = 0.75; }
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && typeof isRunner !== "undefined" && isRunner && typeof rOver !== "undefined" && rOver && performance.now() - R.deadAt > 450) {
+      if (typeof restartRunner === "function") restartRunner();
+    } else if (e.code === "ArrowDown" && typeof isRunner !== "undefined" && isRunner && !rOver) {
+      R.slideUntil = performance.now() + 520;
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target || e.target.id !== "v816-pause-btn") return;
+    if (typeof isRunner === "undefined" || !isRunner || (typeof rOver !== "undefined" && rOver)) return;
+    const pb = e.target;
+    const cd = document.getElementById("v816-cd");
+    if (!paused) {
+      clearInterval(R.cdTimer);
+      paused = true; pb.textContent = "▶";
+    } else {
+      let n = 3;
+      if (cd) { cd.style.display = "flex"; cd.textContent = String(n); }
+      clearInterval(R.cdTimer);
+      R.cdTimer = setInterval(() => {
+        n--;
+        if (n > 0) { if (cd) cd.textContent = String(n); }
+        else { clearInterval(R.cdTimer); if (cd) cd.style.display = "none"; paused = false; pb.textContent = "⏸"; }
+      }, 650);
+    }
+  });
+
+  let prevTickAt = performance.now();
+  function stepUpgrades() {
+    const now = performance.now();
+    const dt = Math.min(80, Math.max(4, now - prevTickAt));
+    prevTickAt = now;
+    if (typeof isRunner === "undefined" || !isRunner) return;
+    ensureHudNodes();
+    decorateScene();
+    R.emaDt = R.emaDt * 0.92 + dt * 0.08;
+    if (R.emaDt > 26 && !R.lowDpr && r3d.ren) {
+      R.lowDpr = true; r3d.ren.setPixelRatio(1.1); if (typeof resize3d === "function") resize3d();
+    }
+    if (paused || rOver) return;
+    if (onG) R.coyoteUntil = now + 90;
+    if (R.laneBuf && now < R.laneBufUntil) {
+      const nl = bearLane + R.laneBuf;
+      if (nl >= 0 && nl <= 2) { R.laneBuf = 0; window.laneShift(nl - bearLane); }
+    }
+    const activeBuff = now < R.buffUntil ? R.buff : "";
+    if (!activeBuff) R.buff = "";
+    if (R.shieldMesh) R.shieldMesh.visible = activeBuff === "shield";
+    if (activeBuff === "x2") score += speed * 0.036;
+    else if (activeBuff === "slow") speed = Math.max(2.6, speed * 0.96);
+    else if (activeBuff === "jet") { bearY = Math.max(bearY, 1.55); bearVy = 0; if (r3d.cam) { r3d.cam.fov += (74 - r3d.cam.fov) * 0.14; r3d.cam.updateProjectionMatrix(); } }
+
+    const bw = document.getElementById("v816-bar-wrap");
+    const bf = document.getElementById("v816-bar-fill");
+    if (bw && bf) {
+      bw.style.display = activeBuff ? "block" : "none";
+      if (activeBuff) bf.style.width = Math.max(0, Math.min(100, ((R.buffUntil - now) / R.buffMax) * 100)).toFixed(1) + "%";
+    }
+    const nmEl = document.getElementById("v816-nm");
+    if (nmEl) {
+      if (now < R.nearUntil && R.nearCombo > 0) { nmEl.style.display = "inline-block"; nmEl.textContent = "Near Miss ×" + R.nearCombo; }
+      else { nmEl.style.display = "none"; R.nearCombo = 0; }
+    }
+    const recEl = document.getElementById("v816-rec");
+    if (recEl && typeof state !== "undefined") {
+      const left = Math.ceil((state.best || 0) - score);
+      if (left > 0 && left <= 150) { recEl.style.display = "inline-block"; recEl.textContent = "До рекорда: " + left; }
+      else { recEl.style.display = "none"; if (left <= 0 && !R.recPassed && (state.best || 0) > 0) { R.recPassed = true; beep(880, 1760, 0.25, 0.12, "triangle"); } }
+    }
+
+    R.scarf.forEach((seg, i) => {
+      seg.position.x = Math.sin(runPhase * 1.4 - i * 0.9) * (0.06 + i * 0.04);
+      seg.position.y = 1.06 - i * 0.03 + Math.cos(runPhase * 1.6 - i) * 0.03;
+    });
+    if (R.ringMesh && R.ringMesh.material.opacity > 0.01) {
+      R.ringScale += 0.14; R.ringMesh.scale.setScalar(R.ringScale);
+      R.ringMesh.material.opacity = Math.max(0, R.ringMesh.material.opacity - 0.055);
+    }
+
+    const night = score >= 2500;
+    const sunset = score >= 1000 && !night;
+    if (r3d.scene && r3d.scene.fog) {
+      const targetHex = night ? 0x0f172a : (sunset ? 0xfdba74 : 0xcfe6f8);
+      r3d.scene.fog.color.lerp(new window.THREE.Color(targetHex), 0.025);
+    }
+    R.bulbs.forEach((b) => { b.visible = night; });
+
+    if (tick % 95 === 0) spawnExtraWave();
+    const v = speed * 0.14;
+    for (let i = R.extras.length - 1; i >= 0; i--) {
+      const it = R.extras[i];
+      it.m.position.z += v;
+      if (it.kind === "snowball") it.m.position.x += it.vx;
+      else if (it.kind === "gem" || it.kind === "shield" || it.kind === "x2" || it.kind === "jet" || it.kind === "slow") it.m.rotation.y += 0.08;
+      if (it.m.position.z > 11) { r3d.scene.remove(it.m); R.extras.splice(i, 1); continue; }
+      const dz = Math.abs(it.m.position.z);
+      const dx = Math.abs(it.m.position.x - bearX);
+      if (dz < 0.65 && dx < 0.75) {
+        if (it.kind === "gem") { score += 5 * (R.nearCombo + 1); r3d.scene.remove(it.m); R.extras.splice(i, 1); beep(980, 1480, 0.08, 0.07, "sine"); }
+        else if (it.kind === "ramp") { bearVy = 0.31; bearY = Math.max(bearY, 0.2); onG = false; score += 25; beep(420, 920, 0.18, 0.1, "triangle"); }
+        else if (it.kind === "shield") { setBuff("shield", 6); r3d.scene.remove(it.m); R.extras.splice(i, 1); }
+        else if (it.kind === "x2") { setBuff("x2", 8); r3d.scene.remove(it.m); R.extras.splice(i, 1); }
+        else if (it.kind === "jet") { setBuff("jet", 3.5); r3d.scene.remove(it.m); R.extras.splice(i, 1); }
+        else if (it.kind === "slow") { setBuff("slow", 4); r3d.scene.remove(it.m); R.extras.splice(i, 1); }
+        else if (it.kind === "log" && bearY < 0.45) {
+          if (activeBuff === "shield") { R.buff = ""; R.buffUntil = 0; r3d.scene.remove(it.m); R.extras.splice(i, 1); beep(320, 110, 0.22, 0.15, "sawtooth"); }
+          else if (activeBuff !== "jet") { R.lastHit = NAMES.log; window.dieRunner(); }
+        } else if (it.kind === "arch" && now > R.slideUntil && bearY < 1.2) {
+          if (activeBuff === "shield") { R.buff = ""; R.buffUntil = 0; r3d.scene.remove(it.m); R.extras.splice(i, 1); beep(320, 110, 0.22, 0.15, "sawtooth"); }
+          else if (activeBuff !== "jet") { R.lastHit = NAMES.arch; window.dieRunner(); }
+        } else if (it.kind === "snowball" && bearY < 0.6) {
+          if (activeBuff === "shield") { R.buff = ""; R.buffUntil = 0; r3d.scene.remove(it.m); R.extras.splice(i, 1); beep(320, 110, 0.22, 0.15, "sawtooth"); }
+          else if (activeBuff !== "jet") { R.lastHit = NAMES.snowball; window.dieRunner(); }
+        }
+      }
+    }
+
+    if (Array.isArray(r3d.obs)) {
+      for (let i = r3d.obs.length - 1; i >= 0; i--) {
+        const o = r3d.obs[i];
+        if (!o.nmMarked && o.lane !== bearLane && Math.abs(o.m.position.z) < 0.85) {
+          o.nmMarked = true;
+          R.nearCount++; R.nearCombo++; R.nearUntil = now + 2500;
+          score += 15 * R.nearCombo;
+          beep(740, 1120, 0.1, 0.08, "triangle");
+        }
+        if (activeBuff === "shield" && o.lane === bearLane && Math.abs(o.m.position.z) < 0.65 && bearY < o.h) {
+          R.buff = ""; R.buffUntil = 0;
+          r3d.scene.remove(o.m); r3d.obs.splice(i, 1);
+          beep(320, 110, 0.22, 0.15, "sawtooth");
+        }
+      }
+    }
+  }
+
+  setInterval(stepUpgrades, 16);
+})();
+/* @V816:RUNNER32:END */
+</script>
 </body>
 </html>
