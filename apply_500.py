@@ -743,10 +743,27 @@ def patch_index(html: str) -> str:
 
 
 def patch_bot(py_text: str) -> str:
-    py_text, replaced = replace_block(py_text, "# @APPLY500:PY:START", "# @APPLY500:PY:END", BOT_HOOK)
-    if not replaced:
-        py_text = py_text.rstrip() + "\n\n" + BOT_HOOK + "\n"
-    return py_text
+    py_text = re.sub(
+        r"\n*# @APPLY500:PY:START.*?# @APPLY500:PY:END\n*",
+        "\n",
+        py_text,
+        flags=re.DOTALL,
+    )
+    lines = py_text.splitlines(keepends=True)
+    insert_at = 0
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if i == 0 and stripped.startswith("#!"):
+            insert_at = i + 1
+        elif stripped.startswith("# -*-") or stripped.startswith("# coding"):
+            insert_at = i + 1
+        elif stripped.startswith("from __future__ import"):
+            insert_at = i + 1
+        elif stripped and not stripped.startswith("#"):
+            break
+    prefix = "".join(lines[:insert_at])
+    suffix = "".join(lines[insert_at:])
+    return f"{prefix}{BOT_HOOK}\n\n{suffix.lstrip()}"
 
 
 def build_registry() -> list[dict]:
