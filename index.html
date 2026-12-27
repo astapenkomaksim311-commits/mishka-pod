@@ -6252,7 +6252,7 @@ window.drawCrash = function() {
     );
     body.innerHTML = '<div class="v6-box" style="text-align:center">Загружаю статистику приглашений…</div>';
     const r = await apiPost("/api/ref/info", { initData: getInitData() });
-    const link = (r && r.link) || ("https://t.me" + BOT_USERNAME + "?start=" + myUid());
+    const link = (r && r.link) || ("https:https://t.me" + BOT_USERNAME + "?start=" + myUid());
     const count = (r && r.count) || 0;
     const earned = (r && r.earned) || 0;
     const joinB = (r && r.joinBonus) || 10;
@@ -6304,10 +6304,10 @@ window.drawCrash = function() {
 
   window.shareRefV7 = function () {
     const inp = document.getElementById("v7-ref-in");
-    const link = inp ? inp.value : ("https://t.me" + BOT_USERNAME + "?start=" + myUid());
+    const link = inp ? inp.value : ("https:https://t.me" + BOT_USERNAME + "?start=" + myUid());
     const txt = "Заходи в Mishka Club — бонус +5 ⭐ на старт!";
     try {
-      tg.openTelegramLink("https://t.me" + encodeURIComponent(link) + "&text=" + encodeURIComponent(txt));
+      tg.openTelegramLink("https:https://t.me" + encodeURIComponent(link) + "&text=" + encodeURIComponent(txt));
     } catch (_) {}
   };
 
