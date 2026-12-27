@@ -292,7 +292,7 @@ jobs:
               '    if (fsm !== "FLYING" || !liveRows.length) return;\n'
               '    const cells = document.querySelectorAll(".cb-mult");\n'
               '    if (!cells.length) return;\n'
-              '    const txt = "x" + liveMult.toFixed(2);\n'
+              '    const txt = "x" + liveMult.toFixed(2);'
               '    const n = Math.min(cells.length, liveRows.length);\n'
               '    for (let i = 0; i < n; i++) {\n'
               '      if (liveRows[i].cash) continue;\n'
@@ -331,28 +331,36 @@ jobs:
           )
           idx_txt = apply(
               idx_txt,
+              '        crashDisplayMult = liveMult;\n'
+              '        if (isPlaced && !isCashed) {\n'
+              '          saveMyBet({ idx: roundIdx, status: "loss", mult: crashDisplayMult, win: 0 });\n'
+              '        }\n'
+              '        stopHum();\n'
+              '        playChord(false);\n'
+              '        tgHaptic("error");\n'
+              '        shakeUntil = performance.now() + 140;\n'
               '        spawnCrashShards(window.__c8Rx || 180, window.__c8Ry || 120);\n'
               '        pollServer();\n'
               '      }\n',
+              '        crashDisplayMult = liveMult;\n'
+              '        if (isPlaced && !isCashed) {\n'
+              '          saveMyBet({ idx: roundIdx, status: "loss", mult: crashDisplayMult, win: 0 });\n'
+              '        }\n'
+              '        stopHum();\n'
+              '        playChord(false);\n'
+              '        tgHaptic("error");\n'
+              '        shakeUntil = performance.now() + 140;\n'
               '        spawnCrashShards(window.__c8Rx || 180, window.__c8Ry || 120);\n'
               '        pollServer();\n'
               '        }\n'
               '      } else {\n'
+              '        // v806: полёт активен, взрыв ещё не наступил\n'
               '        fsm = "FLYING";\n'
               '        camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);\n'
               '        ensureHum();\n'
               '        paintFeedMults();\n'
-              '        [2, 5, 10].forEach((mMark) => {\n'
-              '          if (liveMult >= mMark && lastMilestone < mMark) {\n'
-              '            lastMilestone = mMark;\n'
-              '            tgHaptic("light");\n'
-              '          }\n'
-              '        });\n'
               '      }\n',
-              'fsm = "FLYING";\n'
-              '        camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);\n'
-              '        ensureHum();\n'
-              '        paintFeedMults();',
+              'v806: полёт активен',
               "idx: v806-no-ghost-fly",
           )
 
