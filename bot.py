@@ -1098,6 +1098,45 @@ def _get_crash_secret():
         return BOT_TOKEN
 
 CRASH_SECRET = _get_crash_secret()
+CRASH_EPOCHS_FILE = "/data/crash_epochs.json"
+
+def _load_crash_epochs():
+    data = load_json(CRASH_EPOCHS_FILE, [])
+    if isinstance(data, list) and data:
+        return data
+    init_ep = [{"start_idx": 0, "end_idx": None, "secret": CRASH_SECRET, "revealed": False}]
+    save_json(CRASH_EPOCHS_FILE, init_ep)
+    return init_ep
+
+CRASH_EPOCHS = _load_crash_epochs()
+
+def _crash_epoch_for(idx):
+    idx = int(idx)
+    chosen = CRASH_EPOCHS[0]
+    for ep in CRASH_EPOCHS:
+        if idx >= int(ep.get("start_idx", 0)):
+            chosen = ep
+        else:
+            break
+    return chosen
+
+def _rotate_crash_epoch(cur_idx):
+    cur_idx = int(cur_idx)
+    with LOCK:
+        prev = CRASH_EPOCHS[-1]
+        prev["end_idx"] = cur_idx - 1
+        prev["revealed"] = True
+        new_ep = {
+            "start_idx": cur_idx,
+            "end_idx": None,
+            "secret": os.urandom(32).hex(),
+            "revealed": False,
+        }
+        CRASH_EPOCHS.append(new_ep)
+        _CR_MULT_CACHE.clear()
+        save_json(CRASH_EPOCHS_FILE, CRASH_EPOCHS)
+        return {"epoch": len(CRASH_EPOCHS) - 1, "start_idx": cur_idx}
+
 def cr_hash(n):
     h = n & 0xFFFFFFFF
     h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
@@ -1122,7 +1161,8 @@ _CR_MULT_CACHE = {}
 def cr_mult_of(idx):
     if idx in _CR_MULT_CACHE:
         return _CR_MULT_CACHE[idx]
-    digest = hmac.new(CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256).hexdigest()
+    ep_secret = str(_crash_epoch_for(idx).get("secret") or CRASH_SECRET)
+    digest = hmac.new(ep_secret.encode(), f"round_v2:{idx}".encode(), hashlib.sha256).hexdigest()
     r = int(digest[:12], 16) / float(0x1000000000000)
     prev = 0.0
     res = 1.01
@@ -1203,8 +1243,13 @@ def cr_auto_cross_ms(idx, auto):
 
 def cr_proof_of(idx):
     tag = f"round_v2:{idx}"
-    digest = hmac.new(CRASH_SECRET.encode(), tag.encode(), hashlib.sha256).hexdigest()
-    return {"idx": idx, "mult": cr_mult_of(idx), "tag": tag, "digest": digest}
+    ep = _crash_epoch_for(idx)
+    ep_secret = str(ep.get("secret") or CRASH_SECRET)
+    digest = hmac.new(ep_secret.encode(), tag.encode(), hashlib.sha256).hexdigest()
+    out = {"idx": idx, "mult": cr_mult_of(idx), "tag": tag, "digest": digest}
+    if ep.get("revealed"):
+        out["key"] = ep_secret
+    return out
 
 def cr_iter_bets(rd):
     for key, b in (rd or {}).items():
@@ -2158,7 +2203,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not hasattr(ApiHandler, "_cached_html"):
                     base = os.path.dirname(os.path.abspath(__file__))
                     roots = []
-                    for r in (base, os.getcwd(), "/app", os.path.dirname(base), "/data"):
+                    for r in (base, os.getcwd(), "/app", os.path.dirname(base)):
                         if r and os.path.isdir(r) and r not in roots:
                             roots.append(r)
                     found = None
@@ -2487,16 +2532,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                             self._reply(200, b'{"ok": false, "error": "nogift"}')
                             return
                         _now_ms = int(time.time() * 1000)
-                        with LOCK:
-                            if any(
-                                r.get("uid") == uid
-                                and r.get("type") == "gift"
-                                and r.get("id_gift") == gid
-                                and (_now_ms - int(r.get("time", 0) or 0)) < 4000
-                                for r in REQUESTS
-                            ):
-                                self._reply(200, b'{"ok": true, "dedup": true}')
-                                return
+                        if any(
+                            r.get("uid") == uid
+                            and r.get("type") == "gift"
+                            and r.get("id_gift") == gid
+                            and (_now_ms - int(r.get("time", 0) or 0)) < 4000
+                            for r in REQUESTS
+                        ):
+                            self._reply(200, b'{"ok": true, "dedup": true}')
+                            return
                         inv.remove(gid)
                         save_players(immediate=True)
                     req["id_gift"] = gid
@@ -3323,6 +3367,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception as e:
                     print("topup error:", e)
                     self._reply(200, b'{"ok": false}')
+
+            elif self.path.startswith("/api/crash/rotate"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user or int(user.get("id", 0)) != ADMIN_ID:
+                    self._reply(403, b'{"ok": false, "error": "forbidden"}')
+                    return
+                ms = int(time.time() * 1000)
+                cur_idx, _ph, _t, _left, _prev = cr_phase(ms)
+                meta = _rotate_crash_epoch(cur_idx + 1)
+                self._reply(200, json.dumps({"ok": True, "rotated": meta}).encode("utf-8"))
 
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
