@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "patch_v601_fix.py"
+      - "patch_crash_v800.py"
 
 permissions:
   contents: write
@@ -33,6 +33,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add index.html
+          git add index.html bot.py
           git diff --cached --quiet || git commit -m "Fix window.state in @V600:JS"
           git push
