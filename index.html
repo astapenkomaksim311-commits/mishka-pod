@@ -4107,7 +4107,8 @@ maskAllBalancesNow();
       try {
         const res = await A.net.request(API + ep, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          /* v810: X-Init-Data */
+          headers: Object.assign({ "Content-Type": "application/json" }, payload.initData ? { "X-Init-Data": payload.initData } : {}),
           body: JSON.stringify(payload)
         }, 8000);
         if (res && res.error === "auth" && typeof window.toast === "function") {
@@ -4270,7 +4271,7 @@ maskAllBalancesNow();
     const resBox = document.getElementById("p5-case-res");
     const r = await apiPost("/api/case/open", { initData: getInitData(), tier });
     if (!r || !r.ok) {
-      toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+      /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
       return;
     }
     setBal(r.stars);
@@ -4337,7 +4338,7 @@ maskAllBalancesNow();
     const r = await apiPost("/api/upgrade/roll", { initData: getInitData(), stake, gift_id: selGiftId });
     const out = document.getElementById("p5-upg-res");
     if (!r || !r.ok) {
-      toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+      /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
       return;
     }
     setBal(r.stars);
@@ -4670,7 +4671,7 @@ maskAllBalancesNow();
     if (!r || !r.ok) {
       caseSpinning = false;
       if (btn) btn.disabled = false;
-      toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+      /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
       return;
     }
     const strip = Array.isArray(r.strip) && r.strip.length ? r.strip : [r.win];
@@ -4823,7 +4824,7 @@ maskAllBalancesNow();
     if (!r || !r.ok) {
       upgBusy = false;
       if (go) go.disabled = false;
-      toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+      /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
       return;
     }
     const ch = Number(r.chance || 10);
@@ -5038,7 +5039,7 @@ maskAllBalancesNow();
       diceBusy = false;
       if (go) go.disabled = false;
       if (!r || !r.ok) {
-        toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+        /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
         return;
       }
       const md = r.myDice || [Math.max(1, Math.floor(r.you / 2)), Math.max(1, r.you - Math.floor(r.you / 2))];
@@ -5436,7 +5437,7 @@ maskAllBalancesNow();
       setStarsImmediate(prevStars);
       caseBusy = false;
       if (btn) btn.disabled = false;
-      toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+      /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
       return;
     }
 
@@ -5625,7 +5626,7 @@ maskAllBalancesNow();
       setStarsImmediate(prevStars);
       upgBusy = false;
       if (go) go.disabled = false;
-      toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
+      /* v810: duplicate toast */ if (r && r.error === "duplicate") { if (typeof syncToServer === "function") syncToServer(); toast("Запрос уже обработан", false); } else toast(r && r.error === "stars" ? "Не хватает звёзд" : "Сервер недоступен", true);
       return;
     }
 
@@ -7301,6 +7302,8 @@ maskAllBalancesNow();
       const sh = Number(ly.sh || 0);
       if (sw >= compW * 0.85 && sh >= compH * 0.85) return true;
     }
+    /* v810: hide ty4 bg */
+    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("rect"))) return true;
     return false;
   }
 

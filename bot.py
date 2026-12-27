@@ -2065,6 +2065,57 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     items = list(LIVE_WINS[-20:])
                 self._reply(200, json.dumps({"ok": True, "items": items}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/nft_lottie"):  # v810: GET media endpoints
+                try:
+                    gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "").strip().lower()
+                except Exception:
+                    gid = ""
+                allowed = {
+                    "stellarrocket-10726",
+                    "stellarrocket-117000",
+                    "stellarrocket-68951",
+                }
+                if gid not in allowed:
+                    self._reply(404, b'{"ok": false}')
+                    return
+                os.makedirs(GIFT_IMG_DIR, exist_ok=True)
+                cache_path = os.path.join(GIFT_IMG_DIR, gid + ".lottie.json")
+                raw_json = b""
+                if os.path.exists(cache_path) and os.path.getsize(cache_path) > 500:
+                    with open(cache_path, "rb") as f:
+                        raw_json = f.read()
+                else:
+                    try:
+                        req = urllib.request.Request(
+                            "https://nft.fragment.com/gift/" + gid + ".lottie.json",
+                            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+                        )
+                        with urllib.request.urlopen(req, timeout=20) as resp:
+                            raw_json = resp.read()
+                        if raw_json and b'"layers"' in raw_json:
+                            with open(cache_path, "wb") as f:
+                                f.write(raw_json)
+                    except Exception as le:
+                        print("nft_lottie GET error:", gid, le)
+                if raw_json and b'"layers"' in raw_json:
+                    self._reply(200, raw_json, "application/json; charset=utf-8")
+                else:
+                    self._reply(502, b'{"ok": false}')
+            elif self.path.startswith("/api/giftimg"):
+                try:
+                    u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")
+                except Exception:
+                    u = ""
+                if not u or len(u) > 80 or not u.endswith(".webp") or not u[:-5].isalnum():
+                    self._reply(404, b'{"ok": false}')
+                    return
+                gp = os.path.join(GIFT_IMG_DIR, u)
+                if not os.path.exists(gp):
+                    self._reply(404, b'{"ok": false}')
+                    return
+                with open(gp, "rb") as f:
+                    gdata = f.read()
+                self._reply(200, gdata, "image/webp")
             elif self.path.startswith("/api/requests"):
                 q_init = dict(parse_qsl(self.path.split("?", 1)[1])).get("initData", "") if "?" in self.path else ""
                 u_adm = validate_init_data(self.headers.get("X-Init-Data", "") or q_init)
@@ -2085,7 +2136,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not hasattr(ApiHandler, "_cached_html"):
                     base = os.path.dirname(os.path.abspath(__file__))
                     roots = []
-                    for r in (base, os.getcwd(), "/app", os.path.dirname(base), "/data"):
+                    cands = [p for p in (os.path.join(base, 'index.html'), '/data/index.html') if os.path.isfile(p)]  # v810: newest index.html
+                    found = max(cands, key=os.path.getmtime) if cands else None
+                    for r in (() if found else (base, os.getcwd(), '/app', os.path.dirname(base), '/data')):
                         if r and os.path.isdir(r) and r not in roots:
                             roots.append(r)
                     found = None
@@ -2230,10 +2283,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     _pass_add_xp(uid, 1.0)
                 lvl = player_level(rec)
                 now = time.time()
-                with LOCK:
+                with LOCK:  # v810: lock TOWER_GAMES read
                     online = sum(1 for p in PLAYERS.values()
                                  if now - float(p.get("ts", 0) or 0) < ONLINE_SEC)
-                tg = TOWER_GAMES.get(uid)
+                    tg = dict(TOWER_GAMES[uid]) if uid in TOWER_GAMES else None
                 tower_active = None
                 if tg:
                     tower_active = {"id": uid, "bet": tg["bet"], "floor": tg["floor"],
