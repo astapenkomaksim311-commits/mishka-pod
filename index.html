@@ -1242,7 +1242,7 @@ state.stats.crashWins=(state.stats.crashWins||0)+1;
 if(r.me.mult>(state.stats.maxMult||0))state.stats.maxMult=r.me.mult;saveState()}
 const sv=(r.stars!=null)?r.stars:r.wallet;if(sv!=null){state.stars=sv;saveState()}
 const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
-renderChips(r.hist||[]);
+renderChips(r.hist||[]);if(r.lastMult!=null){if(crLastFly&&crLastFly.idx===r.lastIdx)crLastFly.mult=Number(r.lastMult);if(crBoomAnim>0&&crBoomedIdx===r.lastIdx)crBoomX=Number(r.lastMult);}
 crRows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,avatar:b.avatar||'snow',mine:b.uid===myUid()}));
 }}catch(e){}
 crPollBusy=false}
