@@ -6931,7 +6931,18 @@ window.drawCrash = function() {
     const s = Math.max(0, tMs) / 1000;
     const raw = Math.exp(SPEED_K * s);
     if (raw >= 25) return 25;
-    return Math.max(1.0, Math.floor(100 * raw) / 100);
+    return Math.max(1.0, Math.round(100 * raw) / 100);
+  }
+
+  function paintFeedMults() {
+    if (fsm !== "FLYING" || !liveRows.length) return;
+    const cells = document.querySelectorAll(".cb-mult");
+    if (!cells.length) return;
+    const txt = "x" + liveMult.toFixed(2);    const n = Math.min(cells.length, liveRows.length);
+    for (let i = 0; i < n; i++) {
+      if (liveRows[i].cash) continue;
+      if (cells[i].textContent !== txt) cells[i].textContent = txt;
+    }
   }
 
   function curMult() {
@@ -7589,15 +7600,15 @@ window.drawCrash = function() {
         flyElapsed0 = Math.min(roundFlyMs, Math.max(0, off - BET_WINDOW_MS));
       }
       const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));
-      fsm = "FLYING";
-      liveMult = Math.min(roundCrashMult, multFromMs(flyElapsed));
+      liveMult = multFromMs(flyElapsed);
       smoothMultDisplay = liveMult;
-      if (flyElapsed >= roundFlyMs && boomLocalIdx !== roundIdx) {
+      if (flyElapsed >= roundFlyMs) {
+        if (boomLocalIdx !== roundIdx) {
         boomLocalIdx = roundIdx;
         fsm = "CRASHED";
         crashedAtLocal = performance.now();
         crashedRoundIdx = roundIdx;
-        crashDisplayMult = roundCrashMult;
+        crashDisplayMult = liveMult;
         if (isPlaced && !isCashed) {
           saveMyBet({ idx: roundIdx, status: "loss", mult: crashDisplayMult, win: 0 });
         }
@@ -7607,6 +7618,13 @@ window.drawCrash = function() {
         shakeUntil = performance.now() + 140;
         spawnCrashShards(window.__c8Rx || 180, window.__c8Ry || 120);
         pollServer();
+        }
+      } else {
+        // v806: полёт активен, взрыв ещё не наступил
+        fsm = "FLYING";
+        camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);
+        ensureHum();
+        paintFeedMults();
       }
       camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);
       ensureHum();
@@ -8092,7 +8110,6 @@ window.drawCrash = function() {
       }
       el.innerHTML = "";
       if (animData && window.lottie) {
-        window.__nftLottieOk = true;
         activeAnim = window.lottie.loadAnimation({
           container: el,
           renderer: "svg",
@@ -8108,8 +8125,6 @@ window.drawCrash = function() {
     });
   }
 
-  const __svgRocketPlace = typeof window.__placeNftRocket === "function" ? window.__placeNftRocket : null;
-  window.__nftLottieOk = false;
   window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
     const stage = document.querySelector(".c8-stage");
     if (!stage) return;
@@ -8124,10 +8139,6 @@ window.drawCrash = function() {
       return;
     }
     const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];
-    if (!window.__nftLottieOk && __svgRocketPlace) {
-      __svgRocketPlace(visible, x, y, tangentAng + 0.68, idxSeed);
-      return;
-    }
     mountRealNft(el, gift);
     el.style.opacity = "1";
     const rot = tangentAng - gift.baseTilt;
