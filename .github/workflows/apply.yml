@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "patch_ui_500.py"
+      - "patch_v601_fix.py"
 
 permissions:
   contents: write
@@ -26,13 +26,13 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run patch_v600_full.py
-        run: python patch_v600_full.py
+      - name: Run patch_v601_fix.py
+        run: python patch_v601_fix.py
 
       - name: Commit updated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html backups
-          git diff --cached --quiet || git commit -m "Apply patch_ui_500"
+          git add index.html
+          git diff --cached --quiet || git commit -m "Fix window.state in @V600:JS"
           git push
