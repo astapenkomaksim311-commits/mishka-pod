@@ -6,7 +6,6 @@ _M326_FILE = _M326Path("/data/maintenance.json") if _M326Path("/data").is_dir() 
 _M326_ADMIN = "8834515141"
 _M326_DEFAULT_MSG = "Идёт обновление бота — скоро вернёмся ✨"
 
-
 def _m326_read_state() -> dict:
     try:
         if _M326_FILE.is_file():
@@ -19,7 +18,6 @@ def _m326_read_state() -> dict:
     except Exception:
         pass
     return {"active": False, "message": _M326_DEFAULT_MSG}
-
 
 def _m326_write_state(active: bool, message: str = "") -> dict:
     payload = {
@@ -111,7 +109,6 @@ TOWER_MULTS = [2.55, 7.65, 22.95, 68.85, 206.55, 619.65, 1858.95, 5576.85, 16730
 TOWER_STATE_FILE = "/data/tower_state.json"
 TOWER_LOG_FILE = "/data/tower_log.jsonl"
 TOWER_GAMES = {}
-# ===== АПГРЕЙД v2 =====
 UPG_MIN = 1
 UPG_MAX = 100
 UPG_EDGE = 0.92
@@ -144,7 +141,6 @@ GIFT_MARKET = {"list": [], "ts": 0}
 GIFT_MARKET_LOCK = threading.Lock()
 GIFT_NAMES = {"m": {}, "ts": 0}
 
-
 GIFT_NAME_MAP = {
     "5170145012310081615": "Сердечко 💝",
     "5170233102089322756": "Мишка 🧸",
@@ -161,14 +157,12 @@ GIFT_NAME_MAP = {
     "5992502615223568003": "Мишка 🧸",
 }
 
-
 def _gift_display_name(gid):
     gid = str(gid)
     info = _gift_names().get(gid)
     if info and info.get("name"):
         return info["name"]
     return GIFT_NAME_MAP.get(gid, "TG-подарок " + gid)
-
 
 def _gift_names():
     now = time.time()
@@ -202,7 +196,6 @@ def _gift_names():
     GIFT_NAMES["ts"] = now
     return m
 
-
 def _tg_api(method, payload=None):
     url = "https://api.telegram.org/bot" + BOT_TOKEN + "/" + method
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -224,14 +217,12 @@ try:
 except Exception:
     pass
 
-
 def _sync_sticker_map(items):
     for x in items or []:
         gid = "".join(ch for ch in str(x.get("id") or "") if ch.isdigit())
         sfid = str(x.get("sfid") or "").strip()
         if gid and sfid:
             GIFT_STICKER_MAP[gid] = sfid
-
 
 def _fetch_fragment_lottie(slug):
     from urllib.parse import urlunsplit
@@ -247,7 +238,6 @@ def _fetch_fragment_lottie(slug):
     if isinstance(parsed, dict) and "layers" in parsed:
         return json.dumps(parsed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return None
-
 
 def get_gift_anim_bytes(gid):
     raw_gid = str(gid or "").strip().lower()
@@ -349,7 +339,6 @@ def get_gift_anim_bytes(gid):
             print("giftanim fetch error:", clean_id, e)
             return None
 
-
 def _gift_img_url(fuid, fid):
     if not fuid or not fid:
         return ""
@@ -416,7 +405,6 @@ def refresh_gift_market(force=False):
         print("gift market error:", e)
         return GIFT_MARKET["list"]
 
-
 def send_real_gift(uid, gid):
     try:
         r = _tg_api("sendGift", {"gift_id": gid, "user_chat_id": int(uid),
@@ -426,9 +414,7 @@ def send_real_gift(uid, gid):
         print("send_gift error:", e)
         return False
 
-
 ARENA = {"round": None, "last": None, "n": 0}
-
 
 def load_json(path, default):
     try:
@@ -436,7 +422,6 @@ def load_json(path, default):
             return json.load(f)
     except Exception:
         return default
-
 
 def save_json(path, obj):
     try:
@@ -447,9 +432,7 @@ def save_json(path, obj):
         os.replace(tmp, path)
     except Exception as e:
         print("save error:", path, e)
-        
 
-# ===== ПРЯМОЙ ЭФИР · ГЕНЕРАТОР КАРТОЧЕК ВЫИГРЫШЕЙ (MISHKA LIVE ULTRA HD) =====
 import io
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -554,7 +537,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
     S = 2
     W, H = 800 * S, 620 * S
 
-    # Насыщенный глубокий градиент фона
     img = Image.new("RGB", (W, H), "#070b14")
     draw = ImageDraw.Draw(img)
     for row in range(H):
@@ -564,12 +546,10 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
         b = int(34 + t * 24)
         draw.line([(0, row), (W, row)], fill=(r, g, b))
 
-    # 1. Внешняя карточка в зимней золотой рамке со снежинками
     draw.rounded_rectangle([14 * S, 14 * S, W - 14 * S, H - 14 * S], radius=34 * S, fill="#091a19", outline="#fde047", width=3 * S)
     for sx, sy in ((180, 48), (340, 32), (510, 56), (690, 44), (740, 128), (62, 134)):
         _draw_star(draw, sx * S, sy * S, 7 * S, 3 * S, "#e0f2fe")
 
-    # 2. Шапка с праздничной ёлкой
     _draw_bear_badge(draw, 38 * S, 30 * S, 52 * S)
     draw.polygon([(112 * S, 34 * S), (100 * S, 72 * S), (124 * S, 72 * S)], fill="#10b981")
     _draw_star(draw, 112 * S, 32 * S, 7 * S, 3 * S, "#fde047")
@@ -586,11 +566,9 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
     draw.rounded_rectangle([W - 38 * S - bw, 34 * S, W - 38 * S, 80 * S], radius=23 * S, fill=b_col)
     draw.text((W - 38 * S - bw + 26 * S, 43 * S), mode_title, fill="#ffffff", font=f_badge)
 
-    # 3. Центральное окно графика
     gx1, gy1, gx2, gy2 = 38 * S, 104 * S, W - 38 * S, 372 * S
     draw.rounded_rectangle([gx1, gy1, gx2, gy2], radius=26 * S, fill="#080f20", outline="#1e293b", width=2 * S)
 
-    # Сетка
     for gy in range(gy1 + 45 * S, gy2, 45 * S):
         draw.line([(gx1 + 18 * S, gy), (gx2 - 18 * S, gy)], fill="#131f3a", width=2)
     for gx in range(gx1 + 65 * S, gx2, 65 * S):
@@ -650,7 +628,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
         ex = gx1 + 92 * S + (gx2 - gx1 - 180 * S) * prog_x
         ey = gy2 - 28 * S - (gy2 - gy1 - 76 * S) * ratio_y
 
-
         pts = []
         steps = 70
         cx_ctrl = sx + (ex - sx) * 0.58
@@ -661,11 +638,9 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
             py = (1 - t) ** 2 * sy + 2 * (1 - t) * t * cy_ctrl + t ** 2 * ey
             pts.append((px, py))
 
-        # Мягкое свечение дуги
         draw.line(pts, fill=glow_col, width=18 * S, joint="curve")
         draw.line(pts, fill=line_col, width=7 * S, joint="curve")
 
-        # Ракета строго на конце кривой
         ang = math.atan2(ey - cy_ctrl, ex - cx_ctrl)
         ca, sa = math.cos(ang), math.sin(ang)
 
@@ -681,7 +656,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
         ix, iy = _r_pt(2, 0)
         draw.ellipse([ix - 4.5 * S, iy - 4.5 * S, ix + 4.5 * S, iy + 4.5 * S], fill="#0f172a", outline="#ffffff", width=2 * S)
 
-        # Плашка с иксом привязана прямо над/левее ракеты без отрыва
         mult_str = f"×{m_val:.2f}".replace(".", ",")
         pw = draw.textlength(mult_str, font=f_pill) + 38 * S
         px1 = max(gx1 + 88 * S, min(ex - pw - 16 * S, gx2 - pw - 24 * S))
@@ -724,7 +698,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
         tw = draw.textlength(lbl, font=f_pill)
         draw.text((cx - tw // 2, by1 - 50 * S), lbl, fill="#f8fafc", font=f_pill)
 
-    # 4. Строка игрока и выигрыша
     av_x, av_y, av_s = 38 * S, 396 * S, 66 * S
     draw.ellipse([av_x, av_y, av_x + av_s, av_y + av_s], fill="#2563eb", outline="#60a5fa", width=3 * S)
     clean_name = str(player_name or "Игрок").lstrip("@")
@@ -738,7 +711,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
     draw.text((120 * S, 398 * S), clean_name[:20], fill="#ffffff", font=f_name)
     draw.text((120 * S, 434 * S), sub_status, fill="#94a3b8", font=f_sub)
 
-    # Выигрыш справа
     f_wlbl = _get_font(18 * S, bold=False)
     wl_w = draw.textlength("Выигрыш", font=f_wlbl)
     draw.text((W - 38 * S - wl_w, 396 * S), "Выигрыш", fill="#94a3b8", font=f_wlbl)
@@ -750,7 +722,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
     draw.text((star_x - wv_w - 24 * S, 422 * S), w_str, fill="#4ade80", font=f_wval)
     _draw_star(draw, star_x, 443 * S, 17 * S, 7.5 * S, "#fbbf24")
 
-    # 5. Три нижние плашки статистики
     boxes = [
         ("Ставка", f"{feed_money(bet)}", True),
         ("Коэффициент", f"×{float(mult):.2f}".replace(".", ","), False),
@@ -772,7 +743,6 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
             vw = draw.textlength(val, font=f_bval)
             _draw_star(draw, bx + 20 * S + vw + 22 * S, by + 64 * S, 13 * S, 5.5 * S, "#fbbf24")
 
-    # Сглаживаем в 1200x930 и добавляем лёгкую чёткость контурам
     img_hd = img.resize((1200, 930), Image.Resampling.LANCZOS)
     img_hd = img_hd.filter(ImageFilter.UnsharpMask(radius=1.0, percent=115, threshold=2))
     buf = io.BytesIO()
@@ -780,10 +750,8 @@ def _render_live_card(mode_key, mode_title, player_name, sub_status, bet, mult, 
     buf.seek(0)
     return buf
 
-
 def feed_money(n):
     return f"{int(n):,}".replace(",", " ")
-
 
 def _feed_send_card(photo_buf, caption):
     cid = WIN_FEED.get("id")
@@ -806,7 +774,6 @@ def _feed_send_card(photo_buf, caption):
                 print("feed fallback error:", e2)
 
     threading.Thread(target=_go, daemon=True).start()
-
 
 def feed_win(mode, uid, name, bet, mult, win, extra="", img="", meta=None):
     if int(win) < FEED_MIN_WIN:
@@ -845,12 +812,10 @@ def feed_win(mode, uid, name, bet, mult, win, extra="", img="", meta=None):
             print("render card error:", e)
 
     threading.Thread(target=_worker, daemon=True).start()
-        
 
 def feed_load():
     global WIN_FEED
     WIN_FEED = load_json(WIN_FEED_FILE, {"id": 0, "title": ""})
-
 
 def load_all():
     global PLAYERS, REQUESTS, SEASON, PROMOS, WD_HISTORY
@@ -876,13 +841,11 @@ def load_all():
         save_json(RESET_FILE, {"zeroed2": True})
         print("records reset to 0 for all players")
 
-
 _PLAYERS_DIRTY = False
 BACKUP_FILE = "/data/mishka_backup.json"
 _BACKUP_DIRTY = False
 _LAST_BACKUP_TS = 0.0
 _PENDING_RESTORE = False
-
 
 def save_players(immediate=False):
     global _PLAYERS_DIRTY, _BACKUP_DIRTY
@@ -893,7 +856,6 @@ def save_players(immediate=False):
     else:
         _PLAYERS_DIRTY = True
 
-
 def _players_flush_loop():
     global _PLAYERS_DIRTY
     while True:
@@ -903,7 +865,6 @@ def _players_flush_loop():
                 _PLAYERS_DIRTY = False
                 snap = dict(PLAYERS)
             save_json(PLAYERS_FILE, snap)
-
 
 def _build_backup_bytes():
     with LOCK:
@@ -918,7 +879,6 @@ def _build_backup_bytes():
             "live_wins": LIVE_WINS[-20:],
         }
     return json.dumps(snap, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-
 
 def _apply_backup_dict(snap, overwrite=False):
     global PLAYERS, REQUESTS, SEASON, PROMOS, WD_HISTORY, LIVE_WINS
@@ -969,7 +929,6 @@ def _apply_backup_dict(snap, overwrite=False):
             LIVE_WINS = list(snap["live_wins"][-20:])
             save_json(LIVE_WINS_FILE, LIVE_WINS)
     return True
-
 
 _BACKUP_MSG_ID = 0
 
@@ -1033,7 +992,6 @@ def tg_push_backup(force=False):
         print("tg_push_backup error:", e)
         return False
 
-
 def tg_restore_backup():
     try:
         chat = bot.get_chat(ADMIN_ID)
@@ -1052,12 +1010,10 @@ def tg_restore_backup():
         print("tg_restore_backup error:", e)
         return False
 
-
 def _backup_loop():
     while True:
         time.sleep(5.0)
         tg_push_backup(force=False)
-
 
 # ===== M326 UPDATE COMMAND =====
 @bot.message_handler(commands=["update"])
@@ -1098,7 +1054,6 @@ def cmd_backup(message):
         f"✅ Снимок сохранён и закреплён ({len(PLAYERS)} игроков)." if ok else "⚠️ Нет данных или ошибка сохранения.",
     )
 
-
 @bot.message_handler(commands=["restore"])
 def cmd_restore(message):
     global _PENDING_RESTORE
@@ -1123,10 +1078,8 @@ def cmd_restore(message):
         "📎 Отправь файл mishka_backup.json следующим сообщением (или ответь /restore на любой старый бэкап в чате).",
     )
 
-
 def week_num():
     return time.strftime("%G-%V", time.gmtime(time.time() + 3 * 3600))
-
 
 CRASH_SECRET_FILE = "/data/crash_secret.txt"
 def _get_crash_secret():
@@ -1151,7 +1104,6 @@ def cr_hash(n):
     h = ((h ^ (h >> 13)) * 3266489917) & 0xFFFFFFFF
     h = (h ^ (h >> 16)) & 0xFFFFFFFF
     return h / 4294967296.0
-
 
 CRASH_BANDS = [
     (120.0 / 1000.0, 1.01, 1.05),   # 12.0% — быстрый краш на старте
@@ -1203,17 +1155,13 @@ def cr_fly_ms(m):
         return int(math.log(25.0) / CRASH_SPEED_K * 1000)
     return int(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000)
 
-
 def cr_rate_of(idx):
     return 0.0
-
 
 def cr_round_dur(idx):
     return CRASH_BET_MS + cr_fly_ms(cr_mult_of(idx))
 
-
 CRASH_ANCHOR = {"idx": None, "start": 0}
-
 
 def cr_anchor(ms):
     if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:
@@ -1232,7 +1180,6 @@ def cr_anchor(ms):
     CRASH_ANCHOR["start"] = start
     return idx, start
 
-
 def cr_phase(ms):
     idx, start = cr_anchor(ms)
     off = ms - start
@@ -1241,7 +1188,6 @@ def cr_phase(ms):
         return idx, "bet", off, CRASH_BET_MS - off, idx
     return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off, idx
 
-
 def cr_mult_at(ms):
     idx, ph, t, left, _prev = cr_phase(ms)
     if ph == "bet":
@@ -1249,20 +1195,16 @@ def cr_mult_at(ms):
     m = min(cr_mult_of(idx), cr_mult_from_t(t))
     return min(cr_mult_of(idx), math.floor(m * 100) / 100.0)
 
-
 def cr_auto_cross_ms(idx, auto):
     cap = cr_mult_of(idx)
     if auto is None or auto <= 1.01 or auto > cap:
         return None
     return cr_fly_ms(auto)
 
-
-# ===== CRASH_V10_SLOTS_AND_PROOF =====
 def cr_proof_of(idx):
     tag = f"round_v2:{idx}"
     digest = hmac.new(CRASH_SECRET.encode(), tag.encode(), hashlib.sha256).hexdigest()
     return {"idx": idx, "mult": cr_mult_of(idx), "tag": tag, "digest": digest}
-
 
 def cr_iter_bets(rd):
     for key, b in (rd or {}).items():
@@ -1276,7 +1218,6 @@ def cr_iter_bets(rd):
                     except Exception:
                         slot_num = 0
                     yield str(key), slot_num, item
-# ===== /CRASH_V10_SLOTS_AND_PROOF =====
 
 def cr_settle_auto(idx, ms):
     fed = []
@@ -1321,7 +1262,6 @@ def cr_settle_auto(idx, ms):
                  meta={"auto": True, "crash_at": cap_x})
         push_live_win("stars", f"+{wn} ⭐", "⭐", u)
 
-
 def crash_auto_loop():
     settled_lose = set()
     while True:
@@ -1345,7 +1285,6 @@ def crash_auto_loop():
             pass
         time.sleep(0.1)
 
-
 def cr_state_response(user, ms):
     idx, ph, t, left, prev_idx = cr_phase(ms)
     _, start = cr_anchor(ms)
@@ -1363,7 +1302,6 @@ def cr_state_response(user, ms):
     for _ in range(8):
         m2 = cr_mult_of(s_idx)
         fly2 = cr_fly_ms(m2)
-        # Отдаём точный множитель ТОЛЬКО если раунд уже завершился!
         is_past = ms >= (s_start + CRASH_BET_MS + fly2)
         sched.append({
             "idx": s_idx,
@@ -1427,11 +1365,9 @@ def cr_state_response(user, ms):
             "hist": hist, "proofs": proofs, "online": online,
             "start": start, "schedule": sched}
 
-
 def tw_safe(seed, floor):
     h = int(hashlib.sha256(f"{seed}:{floor}".encode()).hexdigest()[:12], 16)
     return h % 3
-
 
 def tw_log(ev, uid, **kw):
     try:
@@ -1442,7 +1378,6 @@ def tw_log(ev, uid, **kw):
     except Exception as e:
         print("tower log error:", e)
 
-
 def tw_save_state():
     try:
         with LOCK:
@@ -1450,7 +1385,6 @@ def tw_save_state():
         save_json(TOWER_STATE_FILE, snap)
     except Exception as e:
         print("tw save error:", e)
-
 
 def tw_load_state():
     snap = load_json(TOWER_STATE_FILE, {})
@@ -1471,10 +1405,8 @@ def tw_load_state():
     except Exception:
         pass
 
-
 def player_level(p):
     return min(50, 1 + int(p.get("best", 0) or 0) // 300)
-
 
 def ensure_season():
     global SEASON
@@ -1508,7 +1440,6 @@ def ensure_season():
             p["seasonPts"] = 0
         save_json(SEASON_FILE, SEASON)
 
-
 def validate_init_data(init_data):
     try:
         pairs = dict(parse_qsl(init_data, keep_blank_values=True))
@@ -1527,7 +1458,6 @@ def validate_init_data(init_data):
     except Exception:
         return None
 
-
 def display_name(p):
     if p is None:
         return "Игрок"
@@ -1541,10 +1471,8 @@ def display_name(p):
         return "@" + uname
     return fname or "Игрок"
 
-
 def esc(s):
     return html.escape(str(s or ""), quote=False)
-
 
 def add_request(req):
     if not isinstance(req, dict):
@@ -1558,12 +1486,10 @@ def add_request(req):
         save_json(REQUESTS_FILE, REQUESTS)
     return req["id"]
 
-
 def remove_request(rid):
     with LOCK:
         REQUESTS[:] = [r for r in REQUESTS if r.get("id") != rid]
         save_json(REQUESTS_FILE, REQUESTS)
-
 
 def log_withdraw(uid, name, n):
     try:
@@ -1577,7 +1503,6 @@ def log_withdraw(uid, name, n):
             save_json(WD_HISTORY_FILE, WD_HISTORY)
     except Exception as e:
         print("wd history error:", e)
-
 
 def merge_user(user, data):
     uid = str(user.get("id", ""))
@@ -1633,7 +1558,6 @@ def merge_user(user, data):
         out = dict(rec)
         return out
 
-
 def grant_or_create(uid, kind, n):
     with LOCK:
         p = PLAYERS.get(uid)
@@ -1658,7 +1582,6 @@ def grant_or_create(uid, kind, n):
         save_players()
         return True
 
-
 def grant_to(uid, kind, n):
     with LOCK:
         p = PLAYERS.get(uid)
@@ -1675,13 +1598,11 @@ def grant_to(uid, kind, n):
         save_players()
         return True
 
-
 def notify_admin(text):
     try:
         bot.send_message(ADMIN_ID, text, parse_mode="HTML")
     except Exception:
         pass
-
 
 def notify_admin_request(req):
     try:
@@ -1723,7 +1644,6 @@ def notify_admin_request(req):
     except Exception as e:
         print("notify_admin_request error:", e)
 
-
 @bot.message_handler(commands=['setfeed'])
 @bot.channel_post_handler(commands=['setfeed'])
 def cmd_setfeed(message):
@@ -1758,7 +1678,6 @@ def cmd_setfeed(message):
     except Exception as e:
         print("setfeed error:", e)
 
-
 @bot.message_handler(commands=['data'])
 def cmd_data(message):
     if message.from_user.id != ADMIN_ID:
@@ -1775,7 +1694,6 @@ def cmd_data(message):
            f"Раунд Арены: <b>{'идёт #' + str(ARENA['round']['id']) if ARENA.get('round') else 'нет'}</b>\n"
            f"Сезон: <b>{SEASON.get('num', '—')}</b>")
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
-
 
 @bot.message_handler(commands=['promocode'])
 def cmd_promocode(message):
@@ -1813,7 +1731,6 @@ def cmd_promocode(message):
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
     bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} ⭐")
-
 
 REF_JOIN_BONUS = 10
 REF_NEWBIE_BONUS = 5
@@ -1887,14 +1804,12 @@ def got_payment(message):
                      "Открой игру — звёзды будут на месте (перезайди, если она уже открыта):",
                      reply_markup=markup)
 
-
 @bot.pre_checkout_query_handler(func=lambda q: True)
 def pre_checkout(q):
     try:
         bot.answer_pre_checkout_query(q.id, ok=True)
     except Exception:
         pass
-
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "gft_auto_", "buy_ok_")))
 def cb_requests(c):
@@ -2019,9 +1934,6 @@ def cb_requests(c):
         except Exception:
             pass
 
-
-# ================= АРЕНА =================
-
 def arena_round_new():
     ARENA["n"] += 1
     seed = f"arena:{int(time.time()*1000)}:{os.urandom(8).hex()}"
@@ -2031,7 +1943,6 @@ def arena_round_new():
             "started": None,
             "players": [], "finished": 0,
             "result": None}
-
 
 def arena_draw(r):
     total = sum(pl["stake"] for pl in r["players"])
@@ -2080,7 +1991,6 @@ def arena_draw(r):
              meta={"chance": round(100.0 * winner["stake"] / total, 1), "bank": total})
     push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])
 
-
 def arena_loop():
     while True:
         try:
@@ -2098,7 +2008,6 @@ def arena_loop():
         except Exception:
             pass
         time.sleep(0.1)
-
 
 def arena_state(user):
     now = time.time()
@@ -2139,9 +2048,6 @@ def arena_state(user):
         p = PLAYERS.get(uid)
         return {"ok": True, "round": rnd, "last": last,
                 "stars": int(p.get("stars", 0) or 0) if p else None}
-
-
-# ================= API =================
 
 class ApiHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -2283,8 +2189,6 @@ class ApiHandler(BaseHTTPRequestHandler):
             print("GET error:", e)
             self._reply(500, b'{"ok": false}')
 
-
-
     def do_POST(self):
         try:
             length = min(int(self.headers.get("Content-Length", 0) or 0), 1024 * 1024)
@@ -2293,7 +2197,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 data = json.loads(raw)
             except Exception:
                 data = {}
-
 
             if _m326_read_state().get("active") and any(
                 self.path.startswith(p)
@@ -2537,11 +2440,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
-            
             elif self.path.startswith("/api/gifts"):
                 lst = refresh_gift_market()
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
-
 
             elif self.path.startswith("/api/giftimg"):
                 try:
@@ -2585,20 +2486,20 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if not me or not gid or gid not in inv:
                             self._reply(200, b'{"ok": false, "error": "nogift"}')
                             return
+                        _now_ms = int(time.time() * 1000)
+                        with LOCK:
+                            if any(
+                                r.get("uid") == uid
+                                and r.get("type") == "gift"
+                                and r.get("id_gift") == gid
+                                and (_now_ms - int(r.get("time", 0) or 0)) < 4000
+                                for r in REQUESTS
+                            ):
+                                self._reply(200, b'{"ok": true, "dedup": true}')
+                                return
                         inv.remove(gid)
                         save_players(immediate=True)
                     req["id_gift"] = gid
-                    _now_ms = int(time.time() * 1000)
-                    with LOCK:
-                        if any(
-                            r.get("uid") == uid
-                            and r.get("type") == "gift"
-                            and r.get("id_gift") == gid
-                            and (_now_ms - int(r.get("time", 0) or 0)) < 4000
-                            for r in REQUESTS
-                        ):
-                            self._reply(200, b'{"ok": true, "dedup": true}')
-                            return
                 if req.get("type") == "stars":
                     try:
                         n = int(req.get("n", 0) or 0)
@@ -3640,7 +3541,6 @@ class ApiHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-
 def run_api():
     ports = []
     try:
@@ -3656,14 +3556,12 @@ def run_api():
         except Exception as e:
             print("API port", port, "failed:", e)
 
-
 @bot.message_handler(commands=['start'])
 def cmd_start(message):
     ensure_season()
     uid = str(message.from_user.id)
     uname = (message.from_user.username or "").lstrip("@")
 
-    # Обновляем имя пользователя в базе
     with LOCK:
         p = PLAYERS.get(uid)
         if p is not None and uname and p.get("username") != uname:
@@ -3678,7 +3576,6 @@ def cmd_start(message):
         if changed:
             save_json(REQUESTS_FILE, REQUESTS)
 
-    # Обработка реферальной ссылки (строго 1 раз для нового игрока)
     ref = ""
     try:
         parts = message.text.split(maxsplit=1)
@@ -3742,7 +3639,6 @@ def cmd_start(message):
         except Exception:
             pass
 
-    # Кнопка
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(
         "🎮 Открыть игру",
@@ -3755,16 +3651,12 @@ def cmd_start(message):
         reply_markup=markup
     )
 
-
-
-# ===== MISHKA UPGRADES · КЕЙСЫ =====
 CASE_PRICES = {"basic": 25, "rare": 100, "legend": 500}
 CASE_PRIZE_TABLE = {
     "basic": [(0.48, 0), (0.28, 5), (0.12, 10), (0.06, 20), (0.03, 40), (0.02, 100), (0.007, 300), (0.003, 1000)],
     "rare": [(0.52, 0), (0.25, 25), (0.10, 50), (0.06, 100), (0.04, 200), (0.02, 400), (0.008, 1000), (0.002, 2500)],
     "legend": [(0.55, 0), (0.22, 100), (0.10, 250), (0.06, 500), (0.04, 1000), (0.02, 2000), (0.008, 5000), (0.002, 15000)],
 }
-
 
 def _case_roll(tier):
     r = random.random()
@@ -3774,8 +3666,6 @@ def _case_roll(tier):
         if r <= acc:
             return v
     return 0
-# ===== /MISHKA UPGRADES · КЕЙСЫ =====
-# ===== MISHKA UPGRADES · ВОЛНА 2 (ЕЖЕДНЕВНЫЕ ЗАДАНИЯ) =====
 QUESTS_FILE = "/data/quests.json"
 QUEST_POOL = [
     ("run3",    "Сделай 3 забега в раннере",       "run",     3,   3),
@@ -3789,7 +3679,6 @@ QUEST_POOL = [
 ]
 QUEST_BONUS = 3
 QUESTS_MEM = {}
-
 
 _QUESTS_LOADED = False
 
@@ -3814,7 +3703,6 @@ def _quests_today(uid):
     QUESTS_MEM[uid] = st
     return st
 
-
 def _quests_save(uid, st):
     try:
         with LOCK:
@@ -3823,7 +3711,6 @@ def _quests_save(uid, st):
         save_json(QUESTS_FILE, snap)
     except Exception:
         pass
-
 
 def qprog(uid, kind, val=1, mode="inc"):
     try:
@@ -3854,12 +3741,10 @@ def qprog(uid, kind, val=1, mode="inc"):
             save_players()
     except Exception as e:
         print("quest error:", e)
-# ===== /MISHKA UPGRADES · ВОЛНА 2 =====
 DICE_MIN = 1
 DICE_MAX = 100
 DICE_PAYOUT = 2.0
 DICE_WIN_CHANCE = 0.48
-# ===== MISHKA PASS (ПАСС РОЯЛЬ) =====
 PASS_PRICE = 150
 PASS_STEP_XP = 100
 PASS_LEVELS = [
@@ -3895,8 +3780,6 @@ def _pass_calc_lvl(xp):
         else:
             break
     return cur
-
-
 
 def _pass_ensure(p):
     wk = week_num()
