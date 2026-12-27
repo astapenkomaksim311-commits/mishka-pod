@@ -2370,7 +2370,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 else:
                     try:
                         req = urllib.request.Request(
-                            "https://fragment.com" + gid + ".lottie.json",
+                            "https://nft.fragment.com/gift/" + gid + ".lottie.json",
                             headers={"User-Agent": "Mozilla/5.0"},
                         )
                         with urllib.request.urlopen(req, timeout=15) as resp:
