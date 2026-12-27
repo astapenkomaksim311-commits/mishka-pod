@@ -2044,6 +2044,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     items = list(LIVE_WINS[-20:])
                 self._reply(200, json.dumps({"ok": True, "items": items}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/requests"):
+                u_adm = validate_init_data(self.headers.get("X-Init-Data", ""))
+                if not u_adm or int(u_adm.get("id", 0)) != ADMIN_ID:
+                    self._reply(403, b'{"ok": false, "error": "forbidden"}')
+                    return
                 with LOCK:
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
