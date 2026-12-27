@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v817 fix double swipe, scarf side, contrast, and hit reason
+      - name: Apply v818 clean reference Runner UI and sprint bar
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -37,71 +37,189 @@ jobs:
           idx_path = Path("index.html")
           txt = idx_path.read_text(encoding="utf-8")
 
-          marker = "/* v817: runner feel fix */"
+          marker = "/* @V818:CLEAN_RUNNER:START */"
           if marker not in txt:
-              # 1. Убираем двойной вызов laneShift из второго touchmove в @V816
-              old_dbl = "      R.moved = true; window.laneShift(dx > 0 ? 1 : -1);\n"
-              new_dbl = f"      R.moved = true; {marker}\n"
-              assert txt.count(old_dbl) == 1, "double laneShift line not found once"
-              txt = txt.replace(old_dbl, new_dbl, 1)
-
-              # 2. Шарф позади медведя (+Z с учётом rotation.y = Math.PI) и слитная волна без лесенки
-              old_scarf_pos = "        seg.position.set(0, 1.08 - i * 0.04, -0.34 - i * 0.2);\n"
-              new_scarf_pos = "        seg.position.set(0, 1.08 - i * 0.03, 0.30 + i * 0.16);\n"
-              assert txt.count(old_scarf_pos) == 1, "scarf pos line not found once"
-              txt = txt.replace(old_scarf_pos, new_scarf_pos, 1)
-
-              old_scarf_anim = (
-                  "      seg.position.x = Math.sin(runPhase * 1.4 - i * 0.9) * (0.06 + i * 0.04);\n"
-                  "      seg.position.y = 1.06 - i * 0.03 + Math.cos(runPhase * 1.6 - i) * 0.03;\n"
-              )
-              new_scarf_anim = (
-                  "      seg.position.x = Math.sin(runPhase * 1.1 - i * 0.55) * (0.025 * (i + 1));\n"
-                  "      seg.position.y = 1.07 - i * 0.025 + Math.cos(runPhase * 1.2 - i * 0.5) * 0.015;\n"
-              )
-              assert txt.count(old_scarf_anim) == 1, "scarf anim block not found once"
-              txt = txt.replace(old_scarf_anim, new_scarf_anim, 1)
-
-              # 3. Более чёткие направляющие полос и заметное бревно
+              # Отключаем старый перегруженный слой @V816, если он был добавлен ранее
               txt = txt.replace(
-                  "const railMat = new T.MeshBasicMaterial({ color: 0xbfd8f5, transparent: true, opacity: 0.55 });",
-                  "const railMat = new T.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.48 });",
-                  1,
-              )
-              txt = txt.replace(
-                  "logGeo: new T.CylinderGeometry(0.18, 0.2, 1.55, 8),",
-                  "logGeo: new T.CylinderGeometry(0.24, 0.26, 1.68, 10),",
-                  1,
+                  "if (window.__v816Loaded) return;",
+                  "return; /* disabled by v818 */",
               )
 
-              # 4. Точное название базового препятствия (ёлка / снеговик / ледяной шип)
-              old_add_obs = (
-                  "function addObs(lane){const kinds=['tree','snowman','ice'];\n"
-                  "const k=kinds[Math.floor(Math.random()*kinds.length)];\n"
-                  "const m=k==='tree'?mkTree():k==='snowman'?mkSnowman():mkIce();\n"
-                  "m.position.set(LANE_X[lane],0,-95);r3d.scene.add(m);\n"
-                  "r3d.obs.push({m:m,lane:lane,h:m.userData.h,done:false})}\n"
+              body_close = "<" + "/body>"
+              style_close = "<" + "/style>"
+              script_close = "<" + "/script>"
+              assert body_close in txt, "body close tag not found"
+
+              clean_block = (
+                  '<style id="v818-clean-css">'
+                  '#runner-hud,#v816-pause-btn,#v816-cd,#v816-bar-wrap,#v816-meta,#v816-go-stats{display:none!important}'
+                  '#v818-hud{position:fixed;inset:0;z-index:28;pointer-events:none;display:none}'
+                  '#v818-score{position:fixed;top:calc(52px + env(safe-area-inset-top));left:16px;'
+                  'display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;'
+                  'background:rgba(15,23,42,.82);color:#fff;font-size:15px;font-weight:900;'
+                  'box-shadow:0 4px 16px rgba(15,23,42,.22)}'
+                  '#v818-actions{position:fixed;top:calc(52px + env(safe-area-inset-top));right:16px;'
+                  'display:flex;align-items:center;gap:8px;pointer-events:auto}'
+                  '.v818-round{width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.18);'
+                  'background:rgba(15,23,42,.82);color:#fff;font-size:14px;font-weight:900;'
+                  'display:flex;align-items:center;justify-content:center;padding:0}'
+                  '#v818-sprint{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));'
+                  'transform:translateX(-50%);width:min(76vw,270px);padding:10px 16px 12px;border-radius:999px;'
+                  'background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.12);color:#fff;'
+                  'text-align:center;font-size:13px;font-weight:800;pointer-events:auto;overflow:hidden;'
+                  'box-shadow:0 8px 24px rgba(15,23,42,.28)}'
+                  '#v818-sprint-track{position:absolute;left:14px;right:14px;bottom:4px;height:3px;'
+                  'border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}'
+                  '#v818-sprint-fill{width:100%;height:100%;border-radius:99px;'
+                  'background:linear-gradient(90deg,#2dd4bf,#facc15)}'
+                  '#v818-pause-ov{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;'
+                  'background:rgba(15,23,42,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}'
+                  '#v818-pause-card{width:min(82vw,300px);padding:22px 18px 18px;border-radius:22px;'
+                  'background:rgba(20,27,45,.94);border:1px solid rgba(255,255,255,.1);color:#fff;text-align:center;'
+                  'box-shadow:0 20px 50px rgba(0,0,0,.45)}'
+                  '#v818-pause-title{font-size:21px;font-weight:900;margin-bottom:4px}'
+                  '#v818-pause-sub{font-size:13px;color:#94a3b8;font-weight:700;margin-bottom:16px}'
+                  '.v818-btn{width:100%;height:44px;border-radius:999px;font-size:14px;font-weight:800;'
+                  'border:1px solid rgba(255,255,255,.12);color:#fff;background:rgba(30,41,59,.88);margin-top:8px}'
+                  '.v818-btn-main{margin-top:0;border:0;color:#0b1220;'
+                  'background:linear-gradient(90deg,#2ee59d 0%,#38bdf8 52%,#8b5cf6 100%)}'
+                  f'{style_close}\n'
+                  '<div id="v818-hud">'
+                  '<div id="v818-score"><span>🏆</span><span id="v818-score-val">0</span></div>'
+                  '<div id="v818-actions">'
+                  '<button id="v818-btn-pause" class="v818-round" type="button">⏸</button>'
+                  '<button id="v818-btn-exit" class="v818-round" type="button">✕</button>'
+                  '</div>'
+                  '<button id="v818-sprint" type="button">'
+                  '<span id="v818-sprint-txt">⚡ Спринт: 100%</span>'
+                  '<span id="v818-sprint-track"><span id="v818-sprint-fill"></span></span>'
+                  '</button>'
+                  '</div>'
+                  '<div id="v818-pause-ov">'
+                  '<div id="v818-pause-card">'
+                  '<div id="v818-pause-title">Пауза</div>'
+                  '<div id="v818-pause-sub">Счёт: 0</div>'
+                  '<button id="v818-resume" class="v818-btn v818-btn-main" type="button">Продолжить</button>'
+                  '<button id="v818-restart" class="v818-btn" type="button">Играть заново</button>'
+                  '<button id="v818-menu" class="v818-btn" type="button">Выйти в меню</button>'
+                  '</div>'
+                  '</div>\n'
+                  '<script>\n'
+                  '/* @V818:CLEAN_RUNNER:START */\n'
+                  '(() => {\n'
+                  '  "use strict";\n'
+                  '  if (window.__v818Loaded) return;\n'
+                  '  window.__v818Loaded = 1;\n'
+                  '\n'
+                  '  let charge = 100;\n'
+                  '  let sprinting = false;\n'
+                  '  let recovering = false;\n'
+                  '  let lastAt = performance.now();\n'
+                  '\n'
+                  '  function hudEl() { return document.getElementById("v818-hud"); }\n'
+                  '  function pauseOv() { return document.getElementById("v818-pause-ov"); }\n'
+                  '\n'
+                  '  function setPauseOpen(open) {\n'
+                  '    if (typeof paused !== "undefined") paused = !!open;\n'
+                  '    const ov = pauseOv();\n'
+                  '    const sub = document.getElementById("v818-pause-sub");\n'
+                  '    if (sub && typeof score !== "undefined") sub.textContent = "Счёт: " + Math.floor(score || 0);\n'
+                  '    if (ov) ov.style.display = open ? "flex" : "none";\n'
+                  '    if (open) { sprinting = false; window.MISHKA_SPRINT = false; }\n'
+                  '  }\n'
+                  '\n'
+                  '  function resetSprint() {\n'
+                  '    charge = 100;\n'
+                  '    sprinting = false;\n'
+                  '    recovering = false;\n'
+                  '    window.MISHKA_SPRINT = false;\n'
+                  '  }\n'
+                  '\n'
+                  '  function triggerSprint() {\n'
+                  '    if (typeof isRunner === "undefined" || !isRunner) return;\n'
+                  '    if ((typeof paused !== "undefined" && paused) || (typeof rOver !== "undefined" && rOver)) return;\n'
+                  '    if (sprinting) { sprinting = false; window.MISHKA_SPRINT = false; return; }\n'
+                  '    if (!recovering && charge >= 15) { sprinting = true; window.MISHKA_SPRINT = true; }\n'
+                  '  }\n'
+                  '\n'
+                  '  const origStart = window.startRunner;\n'
+                  '  if (typeof origStart === "function") {\n'
+                  '    window.startRunner = function () {\n'
+                  '      resetSprint();\n'
+                  '      setPauseOpen(false);\n'
+                  '      const h = hudEl(); if (h) h.style.display = "block";\n'
+                  '      return origStart.apply(this, arguments);\n'
+                  '    };\n'
+                  '  }\n'
+                  '\n'
+                  '  const origExit = window.exitRunner;\n'
+                  '  if (typeof origExit === "function") {\n'
+                  '    window.exitRunner = function () {\n'
+                  '      resetSprint();\n'
+                  '      setPauseOpen(false);\n'
+                  '      const h = hudEl(); if (h) h.style.display = "none";\n'
+                  '      return origExit.apply(this, arguments);\n'
+                  '    };\n'
+                  '  }\n'
+                  '\n'
+                  '  document.addEventListener("click", (e) => {\n'
+                  '    const t = e.target && e.target.closest ? e.target.closest("button") : null;\n'
+                  '    if (!t) return;\n'
+                  '    if (t.id === "v818-btn-pause") setPauseOpen(true);\n'
+                  '    else if (t.id === "v818-resume") setPauseOpen(false);\n'
+                  '    else if (t.id === "v818-restart") {\n'
+                  '      resetSprint();\n'
+                  '      setPauseOpen(false);\n'
+                  '      if (typeof restartRunner === "function") restartRunner();\n'
+                  '      else if (typeof window.startRunner === "function") window.startRunner();\n'
+                  '    } else if (t.id === "v818-menu" || t.id === "v818-btn-exit") {\n'
+                  '      if (typeof window.exitRunner === "function") window.exitRunner();\n'
+                  '    } else if (t.id === "v818-sprint") {\n'
+                  '      triggerSprint();\n'
+                  '    }\n'
+                  '  });\n'
+                  '\n'
+                  '  setInterval(() => {\n'
+                  '    const now = performance.now();\n'
+                  '    const dt = Math.min(0.1, Math.max(0.004, (now - lastAt) / 1000));\n'
+                  '    lastAt = now;\n'
+                  '    const active = typeof isRunner !== "undefined" && isRunner;\n'
+                  '    const h = hudEl();\n'
+                  '    if (h) h.style.display = active ? "block" : "none";\n'
+                  '    if (!active) return;\n'
+                  '\n'
+                  '    const sv = document.getElementById("v818-score-val");\n'
+                  '    if (sv && typeof score !== "undefined") sv.textContent = String(Math.floor(score || 0));\n'
+                  '\n'
+                  '    const isPaused = typeof paused !== "undefined" && paused;\n'
+                  '    const isOver = typeof rOver !== "undefined" && rOver;\n'
+                  '    if (isOver) { sprinting = false; window.MISHKA_SPRINT = false; }\n'
+                  '\n'
+                  '    if (!isPaused && !isOver) {\n'
+                  '      if (sprinting) {\n'
+                  '        charge = Math.max(0, charge - dt * 36);\n'
+                  '        if (charge <= 0) { sprinting = false; recovering = true; window.MISHKA_SPRINT = false; }\n'
+                  '      } else if (charge < 100) {\n'
+                  '        charge = Math.min(100, charge + dt * 14);\n'
+                  '        if (recovering && charge >= 20) recovering = false;\n'
+                  '      }\n'
+                  '    }\n'
+                  '\n'
+                  '    const pct = Math.round(charge);\n'
+                  '    const txtEl = document.getElementById("v818-sprint-txt");\n'
+                  '    const fillEl = document.getElementById("v818-sprint-fill");\n'
+                  '    if (txtEl) {\n'
+                  '      if (sprinting) txtEl.textContent = "⚡ Спринт активен: " + pct + "%";\n'
+                  '      else if (recovering) txtEl.textContent = "⚡ Восстановление: " + pct + "%";\n'
+                  '      else txtEl.textContent = "⚡ Спринт: " + pct + "%";\n'
+                  '    }\n'
+                  '    if (fillEl) fillEl.style.width = pct + "%";\n'
+                  '  }, 50);\n'
+                  '})();\n'
+                  '/* @V818:CLEAN_RUNNER:END */\n'
+                  f'{script_close}\n'
               )
-              new_add_obs = (
-                  "function addObs(lane){const kinds=['tree','snowman','ice'];\n"
-                  "const k=kinds[Math.floor(Math.random()*kinds.length)];\n"
-                  "const m=k==='tree'?mkTree():k==='snowman'?mkSnowman():mkIce();\n"
-                  "m.position.set(LANE_X[lane],0,-95);r3d.scene.add(m);\n"
-                  "r3d.obs.push({m:m,kind:k,lane:lane,h:m.userData.h,done:false})}\n"
-              )
-              assert txt.count(old_add_obs) == 1, "addObs block not found once"
-              txt = txt.replace(old_add_obs, new_add_obs, 1)
-
-              old_rhit = "function runnerHit(o){dieRunner()}"
-              new_rhit = "function runnerHit(o){const mp={tree:'ёлка',snowman:'снеговик',ice:'ледяной шип'};window.__v817Hit=(o&&mp[o.kind])||'препятствие';dieRunner()}"
-              assert txt.count(old_rhit) == 1, "runnerHit not found once"
-              txt = txt.replace(old_rhit, new_rhit, 1)
-
-              old_reason = '" · Причина: " + R.lastHit;'
-              new_reason = '" · Причина: " + (window.__v817Hit || R.lastHit);'
-              assert txt.count(old_reason) == 1, "reason line not found once"
-              txt = txt.replace(old_reason, new_reason, 1)
-
+              txt = txt.replace(body_close, clean_block + body_close, 1)
               idx_path.write_text(txt, encoding="utf-8")
 
           script_close = "<" + "/script>"
@@ -130,7 +248,7 @@ jobs:
               finally:
                   tpath.unlink(missing_ok=True)
 
-          print(f"OK v817 | single-lane swipe + scarf + hit reason | js checked: {checked}")
+          print(f"OK v818 | clean reference runner UI applied | js checked: {checked}")
           PY
 
       - name: Commit updated files
@@ -138,5 +256,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "Fix v817 Runner 3D single-lane swipe, scarf, contrast, hit reason"
+          git diff --cached --quiet || git commit -m "Apply v818 clean reference Runner UI and sprint capsule"
           git push
