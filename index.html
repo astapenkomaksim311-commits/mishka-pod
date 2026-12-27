@@ -1287,6 +1287,24 @@
   50% { transform: translateY(1.2px); }
 }
 /* @V801:CRASH:CSS:END */
+/* @V802:CRASH:CSS:START */
+#c8-nft-rocket {
+  width: 122px !important;
+  height: 122px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+}
+#c8-nft-rocket svg {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+/* @V802:CRASH:CSS:END */
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -6819,8 +6837,8 @@ window.drawCrash = function() {
 
   const SPEED_K = 0.085;
   const BET_WINDOW_MS = 10000;
-  const CRASHED_MS = 1650;
-  const RESET_MS = 250;
+  const CRASHED_MS = 1250;
+  const RESET_MS = 150;
   const MIN_BET = 1;
   const MAX_BET = 500;
   const MY_HIST_KEY = "mishkaCrashMyBetsV8";
@@ -6875,6 +6893,7 @@ window.drawCrash = function() {
 
   let lastMilestone = 1;
   let crashedAtLocal = 0;
+  let crashedRoundIdx = -1;
   let crashDisplayMult = 1.01;
   let shakeUntil = 0;
   let camScale = 1.0;
@@ -7433,7 +7452,7 @@ window.drawCrash = function() {
         lastProof = r.lastProof || lastProof;
         lastIdx = r.lastIdx != null ? Number(r.lastIdx) : lastIdx;
         if (r.lastMult != null) rLastServerMult = Number(r.lastMult);
-        if (fsm === 'CRASHED' && r.lastMult != null) crashDisplayMult = Number(r.lastMult);
+        if (fsm === 'CRASHED' && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) crashDisplayMult = Number(r.lastMult);
         if (Array.isArray(r.historyItems)) histItems = r.historyItems;
         else if (Array.isArray(r.hist)) {
           histItems = r.hist.map((m, k) => ({
@@ -7460,7 +7479,7 @@ window.drawCrash = function() {
             tgHaptic("success");
           }
         }
-        if (fsm === "CRASHED" && r.lastMult != null && Number(r.lastIdx) === roundIdx) {
+        if (fsm === "CRASHED" && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {
           crashDisplayMult = Number(r.lastMult);
         }
         paintTopBalance();
@@ -7488,8 +7507,9 @@ window.drawCrash = function() {
       if (roundIdx >= 0 && fsm === "FLYING") {
         fsm = "CRASHED";
         crashedAtLocal = performance.now();
+        crashedRoundIdx = roundIdx;
         const found = histItems.find((x) => Number(x.idx) === roundIdx);
-        crashDisplayMult = found ? Number(found.mult) : Number(rLastServerMult || liveMult);
+        crashDisplayMult = found ? Number(found.mult) : liveMult;
         if (isPlaced && !isCashed) {
           saveMyBet({ idx: roundIdx, status: "loss", mult: crashDisplayMult, win: 0 });
         }
@@ -7934,6 +7954,135 @@ window.drawCrash = function() {
   };
 })();
 /* @V801:CRASH:JS:END */
+/* @V802:CRASH:JS:START */
+(() => {
+  "use strict";
+  if (window.__c802Loaded) return;
+  window.__c802Loaded = 1;
+
+  const NFT_GIFTS = [
+    { id: "stellarrocket-10726", baseTilt: -0.68 },
+    { id: "stellarrocket-117000", baseTilt: -0.68 },
+    { id: "stellarrocket-68951", baseTilt: -0.68 }
+  ];
+  const jsonCache = new Map();
+  let lottieReady = Boolean(window.lottie);
+  let lottieLoading = false;
+  let activeGiftId = "";
+  let activeAnim = null;
+
+  function ensureLottieLib() {
+    if (window.lottie) {
+      lottieReady = true;
+      return;
+    }
+    if (lottieLoading) return;
+    lottieLoading = true;
+    const s = document.createElement("script");
+    s.src = "https://cloudflare.com";
+    s.onload = () => { lottieReady = Boolean(window.lottie); };
+    s.onerror = () => { lottieLoading = false; };
+    document.head.appendChild(s);
+  }
+
+  function stripNftBackdrop(data) {
+    if (!data || typeof data !== "object") return data;
+    const copy = JSON.parse(JSON.stringify(data));
+    if (Array.isArray(copy.layers)) {
+      copy.layers = copy.layers.filter((ly) => {
+        const nm = String((ly && ly.nm) || "").toLowerCase();
+        if (nm.includes("backdrop") || nm.includes("background") || nm.includes("pattern") || nm.includes("bg")) {
+          return false;
+        }
+        return true;
+      });
+    }
+    if (Array.isArray(copy.assets)) {
+      copy.assets.forEach((as) => {
+        if (as && Array.isArray(as.layers)) {
+          as.layers = as.layers.filter((ly) => {
+            const nm = String((ly && ly.nm) || "").toLowerCase();
+            return !(nm.includes("backdrop") || nm.includes("background") || nm.includes("pattern"));
+          });
+        }
+      });
+    }
+    return copy;
+  }
+
+  async function loadNftJson(giftId) {
+    if (jsonCache.has(giftId)) return jsonCache.get(giftId);
+    const urls = [
+      (typeof API !== "undefined" ? API : "") + "/api/nft_lottie?id=" + encodeURIComponent(giftId),
+      "https://fragment.com" + encodeURIComponent(giftId) + ".lottie.json"
+    ];
+    for (const u of urls) {
+      try {
+        const res = await fetch(u);
+        if (!res.ok) continue;
+        const raw = await res.json();
+        const cleaned = stripNftBackdrop(raw);
+        jsonCache.set(giftId, cleaned);
+        return cleaned;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  ensureLottieLib();
+  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });
+
+  function mountRealNft(el, gift) {
+    if (activeGiftId === gift.id && activeAnim) return;
+    activeGiftId = gift.id;
+    ensureLottieLib();
+    loadNftJson(gift.id).then((animData) => {
+      if (activeGiftId !== gift.id) return;
+      if (activeAnim) {
+        try { activeAnim.destroy(); } catch (_) {}
+        activeAnim = null;
+      }
+      el.innerHTML = "";
+      if (animData && window.lottie) {
+        activeAnim = window.lottie.loadAnimation({
+          container: el,
+          renderer: "svg",
+          loop: true,
+          autoplay: true,
+          animationData: JSON.parse(JSON.stringify(animData)),
+          rendererSettings: {
+            preserveAspectRatio: "xMidYMid meet",
+            clearCanvas: true
+          }
+        });
+      }
+    });
+  }
+
+  window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
+    const stage = document.querySelector(".c8-stage");
+    if (!stage) return;
+    let el = document.getElementById("c8-nft-rocket");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "c8-nft-rocket";
+      stage.appendChild(el);
+    }
+    if (!visible) {
+      el.style.opacity = "0";
+      return;
+    }
+    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];
+    mountRealNft(el, gift);
+    el.style.opacity = "1";
+    const rot = tangentAng - gift.baseTilt;
+    el.style.transform =
+      "translate3d(" + (x - 61).toFixed(1) + "px," +
+      (y - 61).toFixed(1) + "px,0) rotate(" +
+      rot.toFixed(4) + "rad)";
+  };
+})();
+/* @V802:CRASH:JS:END */
 </script>
 <div class="a5-net-dot" role="status" aria-live="polite">Слабая связь…</div>
 </body>
