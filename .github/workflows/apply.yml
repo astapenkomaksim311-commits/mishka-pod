@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/apply.yml"
       - "patch_v807.py"
+      - "patch_v808.py"
 
 permissions:
   contents: write
@@ -27,9 +28,10 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run patch_v807.py and syntax checks
+      - name: Run patches and syntax checks
         run: |
-          python patch_v807.py
+          if [ -f patch_v807.py ]; then python patch_v807.py; fi
+          python patch_v808.py
           python -m py_compile bot.py bot_runtime_500.py
 
       - name: Commit updated files
@@ -37,5 +39,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html bot.py
-          git diff --cached --quiet || git commit -m "Apply v807 crash sync, SVG xmlns fix, and index cleanup"
+          git diff --cached --quiet || git commit -m "Apply v808 NFT rockets and UI fixes"
           git push
