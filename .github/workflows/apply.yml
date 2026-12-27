@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "fix_final_500.py"
+      - "patch_ui_500.py"
 
 permissions:
   contents: write
@@ -26,13 +26,13 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run fix_final_500.py
-        run: python fix_final_500.py
+      - name: Run patch_ui_500.py
+        run: python patch_ui_500.py
 
       - name: Commit updated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html backups
-          git diff --cached --quiet || git commit -m "Apply fix_final_500"
+          git diff --cached --quiet || git commit -m "Apply patch_ui_500"
           git push
