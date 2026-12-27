@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install v821 Subway Bear 3D Runner
+      - name: Install v822 pure Subway Runner (320 pts/min, top bar above canvas)
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -37,15 +37,16 @@ jobs:
           idx_path = Path("index.html")
           txt = idx_path.read_text(encoding="utf-8")
 
-          marker = "/* @V821:SUBWAY_BEAR:START */"
+          marker = "/* @V822:PURE_SUBWAY:START */"
           if marker not in txt:
               for g in (
                   "if (window.__v816Loaded) return;",
                   "if (window.__v818Loaded) return;",
                   "if (window.__v819Loaded) return;",
                   "if (window.__v820Loaded) return;",
+                  "if (window.__v821Loaded) return;",
               ):
-                  txt = txt.replace(g, "return; /* replaced by v821 */")
+                  txt = txt.replace(g, "return; /* replaced by v822 */")
 
               body_close = "<" + "/body>"
               style_close = "<" + "/style>"
@@ -53,111 +54,88 @@ jobs:
               assert body_close in txt, "body close tag not found"
 
               css = (
-                  '<style id="v821-css">'
-                  '#v821-root{position:fixed;inset:0;z-index:70;display:none;overflow:hidden;'
-                  'touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;'
-                  'background:#7dd3fc;font-family:system-ui,-apple-system,sans-serif}'
-                  '#v821-cv{position:absolute;inset:0;width:100%;height:100%;display:block}'
-                  '#v821-hud{position:fixed;top:calc(48px + env(safe-area-inset-top));left:12px;right:12px;'
-                  'z-index:72;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}'
-                  '#v821-left{display:flex;flex-direction:column;gap:6px}'
-                  '.v821-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;'
-                  'background:rgba(15,23,42,.82);color:#fff;font-size:15px;font-weight:900;'
-                  'border:1px solid rgba(255,255,255,.16);box-shadow:0 6px 18px rgba(15,23,42,.26)}'
-                  '.v821-subpill{font-size:13px;color:#fde047;padding:4px 11px}'
-                  '#v821-right{display:flex;gap:8px;pointer-events:auto}'
-                  '.v821-ico{width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.2);'
-                  'background:rgba(15,23,42,.82);color:#fff;font-size:15px;font-weight:900;'
-                  'display:flex;align-items:center;justify-content:center;padding:0}'
-                  '#v821-buffs{position:fixed;top:calc(112px + env(safe-area-inset-top));left:50%;'
-                  'transform:translateX(-50%);z-index:72;display:flex;flex-direction:column;gap:5px;'
-                  'align-items:center;pointer-events:none;width:190px}'
-                  '.v821-bbar{width:100%;background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.2);'
-                  'border-radius:999px;padding:3px 9px 5px;color:#fff;font-size:11px;font-weight:800;text-align:center}'
-                  '.v821-btrack{height:4px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:2px}'
-                  '.v821-bfill{height:100%;background:linear-gradient(90deg,#2ee59d,#38bdf8,#facc15)}'
-                  '#v821-board{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));'
-                  'transform:translateX(-50%);z-index:72;padding:9px 18px;border-radius:999px;'
-                  'background:rgba(15,23,42,.86);border:1px solid rgba(255,255,255,.2);color:#fff;'
-                  'font-size:13px;font-weight:800;box-shadow:0 8px 22px rgba(15,23,42,.3)}'
-                  '#v821-cd{position:fixed;inset:0;z-index:75;display:none;align-items:center;justify-content:center;'
-                  'font-size:68px;font-weight:900;color:#fff;text-shadow:0 8px 28px rgba(15,23,42,.7);pointer-events:none}'
-                  '.v821-ov{position:fixed;inset:0;z-index:76;display:none;align-items:center;justify-content:center;'
-                  'background:rgba(15,23,42,.46);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}'
-                  '.v821-card{width:min(84vw,312px);padding:22px 18px 18px;border-radius:22px;'
-                  'background:rgba(20,27,45,.95);border:1px solid rgba(255,255,255,.14);color:#fff;text-align:center;'
-                  'box-shadow:0 22px 54px rgba(0,0,0,.48)}'
-                  '.v821-title{font-size:21px;font-weight:900;margin-bottom:6px}'
-                  '.v821-sub{font-size:13px;color:#cbd5e1;font-weight:700;line-height:1.55;margin-bottom:16px}'
-                  '.v821-btn{width:100%;height:44px;border-radius:999px;font-size:14px;font-weight:800;'
-                  'border:1px solid rgba(255,255,255,.15);background:rgba(30,41,59,.9);color:#fff;margin-top:8px}'
-                  '.v821-main{margin-top:0;border:0;color:#0b1220;'
-                  'background:linear-gradient(90deg,#2ee59d 0%,#38bdf8 52%,#facc15 100%)}'
+                  '<style id="v822-css">'
+                  '#v822-shell{position:fixed;inset:0;z-index:80;display:none;flex-direction:column;'
+                  'background:#0f172a;touch-action:none;overscroll-behavior:none;'
+                  'user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,sans-serif}'
+                  '#v822-bar{flex:0 0 auto;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;'
+                  'background:#0b1120;border-bottom:1px solid rgba(255,255,255,.12);'
+                  'display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f8fafc}'
+                  '#v822-stats{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:800}'
+                  '#v822-stats b{color:#fbbf24;font-variant-numeric:tabular-nums}'
+                  '#v822-btns{display:flex;align-items:center;gap:6px}'
+                  '.v822-topbtn{width:32px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,.18);'
+                  'background:#1e293b;color:#fff;font-size:14px;font-weight:900;padding:0;'
+                  'display:flex;align-items:center;justify-content:center}'
+                  '#v822-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#6fa8dc}'
+                  '#v822-cv{position:absolute;inset:0;width:100%;height:100%;display:block}'
+                  '#v822-cd{position:absolute;inset:0;display:none;align-items:center;justify-content:center;'
+                  'font-size:64px;font-weight:900;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.65);pointer-events:none}'
+                  '.v822-modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;'
+                  'background:rgba(11,17,32,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}'
+                  '.v822-card{width:min(82vw,296px);padding:20px 16px 16px;border-radius:18px;'
+                  'background:#131c31;border:1px solid rgba(255,255,255,.14);color:#f8fafc;text-align:center}'
+                  '.v822-h{font-size:19px;font-weight:900;margin-bottom:6px}'
+                  '.v822-p{font-size:13px;color:#cbd5e1;line-height:1.5;margin-bottom:14px;font-weight:700}'
+                  '.v822-act{width:100%;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.15);'
+                  'background:#1e293b;color:#fff;font-size:14px;font-weight:800;margin-top:8px}'
+                  '.v822-go{margin-top:0;border:0;background:#f59e0b;color:#0b1120}'
                   f'{style_close}\n'
               )
 
               dom = (
-                  '<div id="v821-root">'
-                  '<canvas id="v821-cv"></canvas>'
-                  '<div id="v821-hud">'
-                  '<div id="v821-left">'
-                  '<div class="v821-pill"><span>🏆</span><span id="v821-score">0</span></div>'
-                  '<div class="v821-pill v821-subpill"><span>🪙</span><span id="v821-coins">0</span></div>'
+                  '<div id="v822-shell">'
+                  '<div id="v822-bar">'
+                  '<div id="v822-stats">'
+                  '<span>Счёт: <b id="v822-score">0</b></span>'
+                  '<span>Рекорд: <b id="v822-best">0</b></span>'
                   '</div>'
-                  '<div id="v821-right">'
-                  '<button id="v821-pause" class="v821-ico" type="button" aria-label="Пауза">⏸</button>'
-                  '<button id="v821-exit" class="v821-ico" type="button" aria-label="Выйти">✕</button>'
+                  '<div id="v822-btns">'
+                  '<button id="v822-pause" class="v822-topbtn" type="button" aria-label="Пауза">⏸</button>'
+                  '<button id="v822-exit" class="v822-topbtn" type="button" aria-label="Выход">✕</button>'
                   '</div></div>'
-                  '<div id="v821-buffs"></div>'
-                  '<button id="v821-board" type="button">🛹 Ховерборд: 2</button>'
-                  '<div id="v821-cd"></div>'
-                  '<div id="v821-pause-ov" class="v821-ov"><div class="v821-card">'
-                  '<div class="v821-title">Пауза</div>'
-                  '<div id="v821-pause-sub" class="v821-sub"></div>'
-                  '<button id="v821-resume" class="v821-btn v821-main" type="button">Продолжить</button>'
-                  '<button id="v821-p-restart" class="v821-btn" type="button">Играть заново</button>'
-                  '<button id="v821-p-menu" class="v821-btn" type="button">Выйти в меню</button>'
+                  '<div id="v822-stage">'
+                  '<canvas id="v822-cv"></canvas>'
+                  '<div id="v822-cd"></div>'
+                  '<div id="v822-pause-ov" class="v822-modal"><div class="v822-card">'
+                  '<div class="v822-h">Пауза</div>'
+                  '<div id="v822-pause-info" class="v822-p"></div>'
+                  '<button id="v822-resume" class="v822-act v822-go" type="button">Продолжить</button>'
+                  '<button id="v822-p-restart" class="v822-act" type="button">Заново</button>'
+                  '<button id="v822-p-menu" class="v822-act" type="button">В меню</button>'
                   '</div></div>'
-                  '<div id="v821-over-ov" class="v821-ov"><div class="v821-card">'
-                  '<div class="v821-title">Заезд окончен</div>'
-                  '<div id="v821-over-sub" class="v821-sub"></div>'
-                  '<button id="v821-o-restart" class="v821-btn v821-main" type="button">Играть заново</button>'
-                  '<button id="v821-o-menu" class="v821-btn" type="button">Выйти в меню</button>'
+                  '<div id="v822-over-ov" class="v822-modal"><div class="v822-card">'
+                  '<div class="v822-h">Конец заезда</div>'
+                  '<div id="v822-over-info" class="v822-p"></div>'
+                  '<button id="v822-o-restart" class="v822-act v822-go" type="button">Заново</button>'
+                  '<button id="v822-o-menu" class="v822-act" type="button">В меню</button>'
                   '</div></div>'
-                  '</div>\n'
+                  '</div></div>\n'
               )
 
               js = r'''(() => {
             "use strict";
-            if (window.__v821Loaded) return;
-            window.__v821Loaded = 1;
+            if (window.__v822Loaded) return;
+            window.__v822Loaded = 1;
 
-            const LANES = [-2.4, 0, 2.4];
-            const TRAIN_H = 2.6;
-            const BUFF_RU = {
-              magnet: "Магнит монет",
-              jetpack: "Реактивный ранец",
-              sneakers: "Супер-кроссовки",
-              x2: "Множитель ×2",
-              board: "Ховерборд"
+            const LANES = [-2.5, 0, 2.5];
+            const TRAIN_H = 2.65;
+            const PTS_PER_SEC = 320 / 60;
+
+            const G = {
+              on: false, paused: false, over: false, raf: 0, cd: 0,
+              lane: 1, prevLane: 1, safeLane: 1,
+              x: 0, y: 0, vy: 0, grounded: true, lean: 0,
+              rollUntil: 0, coyoteAt: 0, jumpBufAt: 0, laneBuf: 0, laneBufAt: 0,
+              stumbleUntil: 0, shake: 0,
+              score: 0, elapsed: 0, speed: 22, phase: 0, stepN: 0, waveDist: 16,
+              lastT: 0, warnAt: 0, tx: 0, ty: 0, swiped: false,
+              scene: null, cam: null, ren: null,
+              bear: null, guard: null, shadow: null,
+              limbs: [], guardLimbs: [], obs: [], decor: [], mats: null
             };
 
-            const S = {
-              active: false, paused: false, over: false, raf: 0, cdTimer: 0,
-              lane: 1, prevLane: 1, x: 0, y: 0, vy: 0, onGround: true,
-              rollUntil: 0, laneBuf: 0, laneBufAt: 0, coyoteAt: 0, jumpBufAt: 0,
-              stumbleUntil: 0, invulnUntil: 0, shake: 0, lean: 0,
-              score: 0, coins: 0, meters: 0, speed: 24, phase: 0, stepTick: 0,
-              waveDist: 16, boards: 2, lastTapAt: 0,
-              coinPitch: 0, lastCoinAt: 0, warnPlayedAt: 0,
-              buffs: {},
-              tx: 0, ty: 0, swiped: false, lastFrame: 0,
-              scene: null, cam: null, ren: null, grad: null,
-              bear: null, chaser: null, boardMesh: null, shadow: null,
-              limbs: [], chaserLimbs: [], objs: [], decor: [], snow: null
-            };
-
-            function ctxAudio() {
+            function audioCtx() {
               try {
                 if (typeof sound !== "undefined" && !sound.on) return null;
                 const ac = typeof getAudio === "function" ? getAudio() : null;
@@ -167,607 +145,507 @@ jobs:
               } catch (_) { return null; }
             }
 
-            function playTone(f1, f2, dur, vol, type, delay) {
-              const ac = ctxAudio();
+            function tone(f1, f2, dur, vol, type, delay) {
+              const ac = audioCtx();
               if (!ac) return;
-              const t0 = ac.currentTime + (delay || 0);
+              const t = ac.currentTime + (delay || 0);
               const o = ac.createOscillator();
               const g = ac.createGain();
               o.type = type || "triangle";
-              o.frequency.setValueAtTime(Math.max(40, f1), t0);
-              o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t0 + dur);
-              g.gain.setValueAtTime(0.0001, t0);
-              g.gain.exponentialRampToValueAtTime(vol || 0.08, t0 + 0.01);
-              g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+              o.frequency.setValueAtTime(Math.max(40, f1), t);
+              o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.exponentialRampToValueAtTime(vol || 0.07, t + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
               o.connect(g); g.connect(ac.destination);
-              o.start(t0); o.stop(t0 + dur + 0.03);
+              o.start(t); o.stop(t + dur + 0.03);
             }
 
-            function playNoise(freq, dur, vol) {
-              const ac = ctxAudio();
+            function noise(freq, dur, vol) {
+              const ac = audioCtx();
               if (!ac) return;
-              const len = Math.max(1, Math.floor(ac.sampleRate * dur));
-              const buf = ac.createBuffer(1, len, ac.sampleRate);
-              const ch = buf.getChannelData(0);
-              for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-              const src = ac.createBufferSource();
-              src.buffer = buf;
-              const flt = ac.createBiquadFilter();
-              flt.type = "bandpass";
-              flt.frequency.value = freq;
-              flt.Q.value = 1.4;
+              const n = Math.max(1, Math.floor(ac.sampleRate * dur));
+              const b = ac.createBuffer(1, n, ac.sampleRate);
+              const d = b.getChannelData(0);
+              for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+              const s = ac.createBufferSource(); s.buffer = b;
+              const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.6;
               const g = ac.createGain();
-              const t0 = ac.currentTime;
-              g.gain.setValueAtTime(vol || 0.06, t0);
-              g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-              src.connect(flt); flt.connect(g); g.connect(ac.destination);
-              src.start(t0); src.stop(t0 + dur + 0.02);
+              const t = ac.currentTime;
+              g.gain.setValueAtTime(vol || 0.04, t);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+              s.connect(f); f.connect(g); g.connect(ac.destination);
+              s.start(t); s.stop(t + dur + 0.02);
             }
 
-            function sfxWhistle() {
-              playTone(2350, 2680, 0.12, 0.06, "sine", 0);
-              playTone(2550, 2150, 0.16, 0.05, "sine", 0.13);
+            function whistle() {
+              tone(2400, 2720, 0.11, 0.05, "sine", 0);
+              tone(2580, 2120, 0.14, 0.045, "sine", 0.12);
             }
-            function sfxHorn() {
-              playTone(175, 168, 0.36, 0.07, "sawtooth", 0);
-              playTone(220, 212, 0.36, 0.05, "sawtooth", 0);
+            function horn() {
+              tone(162, 156, 0.34, 0.06, "sawtooth", 0);
+              tone(204, 196, 0.34, 0.045, "sawtooth", 0);
             }
-            function sfxCoin() {
-              const now = performance.now();
-              if (now - S.lastCoinAt < 450) S.coinPitch = Math.min(12, S.coinPitch + 1);
-              else S.coinPitch = 0;
-              S.lastCoinAt = now;
-              const mul = Math.pow(1.055, S.coinPitch);
-              playTone(880 * mul, 1320 * mul, 0.09, 0.06, "sine", 0);
-            }
-            function sfxBuff() {
-              playTone(523, 659, 0.08, 0.08, "triangle", 0);
-              playTone(659, 784, 0.08, 0.08, "triangle", 0.07);
-              playTone(784, 1046, 0.14, 0.09, "triangle", 0.14);
-            }
-            function buzz(k) {
+            function vib(k) {
               try { if (typeof haptic === "function") haptic(k || "light"); } catch (_) {}
             }
 
-            function makeToonGrad(T) {
-              const data = new Uint8Array([
-                110, 110, 110, 255,
-                185, 185, 185, 255,
-                255, 255, 255, 255
-              ]);
-              const tex = new T.DataTexture(data, 3, 1, T.RGBAFormat);
-              tex.needsUpdate = true;
-              return tex;
+            function mkTex(w, h, draw, rx, ry) {
+              const c = document.createElement("canvas");
+              c.width = w; c.height = h;
+              draw(c.getContext("2d"), w, h);
+              const t = new window.THREE.CanvasTexture(c);
+              t.wrapS = window.THREE.RepeatWrapping;
+              t.wrapT = window.THREE.RepeatWrapping;
+              if (rx || ry) t.repeat.set(rx || 1, ry || 1);
+              return t;
             }
 
-            function toon(color) {
-              return new window.THREE.MeshToonMaterial({ color, gradientMap: S.grad });
+            function bestScore() {
+              try { return typeof state !== "undefined" ? Math.floor(state.best || 0) : 0; }
+              catch (_) { return 0; }
             }
 
-            function addOutline(mesh, scale) {
-              const om = new window.THREE.Mesh(
-                mesh.geometry,
-                new window.THREE.MeshBasicMaterial({ color: 0x0f172a, side: window.THREE.BackSide })
-              );
-              om.scale.setScalar(scale || 1.07);
-              mesh.add(om);
+            function saveBest(val) {
+              try {
+                if (typeof state !== "undefined" && val > (state.best || 0)) {
+                  state.best = val;
+                  if (typeof saveState === "function") saveState();
+                }
+              } catch (_) {}
             }
 
-            function buildBear(T) {
-              const g = new T.Group();
-              const fur = toon(0x8b4a1e);
-              const muzzle = toon(0xe6b88a);
-              const hoodie = toon(0x2563eb);
-              const shorts = toon(0x1e293b);
-              const capRed = toon(0xef4444);
-              const white = toon(0xffffff);
-              const gold = toon(0xfacc15);
-
-              const torso = new T.Mesh(new T.CapsuleGeometry(0.32, 0.36, 8, 12), hoodie);
-              torso.position.y = 0.88; addOutline(torso, 1.06);
-              const pack = new T.Mesh(new T.BoxGeometry(0.38, 0.42, 0.2), gold);
-              pack.position.set(0, 0.92, 0.3); addOutline(pack, 1.06);
-              const hip = new T.Mesh(new T.CylinderGeometry(0.31, 0.29, 0.24, 10), shorts);
-              hip.position.y = 0.54;
-              const head = new T.Mesh(new T.SphereGeometry(0.33, 14, 12), fur);
-              head.position.set(0, 1.48, -0.02); addOutline(head, 1.06);
-              const snout = new T.Mesh(new T.SphereGeometry(0.14, 10, 8), muzzle);
-              snout.position.set(0, 1.42, -0.28);
-              const earL = new T.Mesh(new T.SphereGeometry(0.11, 10, 8), fur);
-              earL.position.set(-0.24, 1.74, -0.02); addOutline(earL, 1.08);
-              const earR = earL.clone(); earR.position.x = 0.24;
-              const cap = new T.Mesh(new T.SphereGeometry(0.31, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), capRed);
-              cap.position.set(0, 1.56, -0.01); addOutline(cap, 1.06);
-              const visor = new T.Mesh(new T.BoxGeometry(0.36, 0.05, 0.24), capRed);
-              visor.position.set(0, 1.57, 0.28); visor.rotation.x = 0.2;
-              g.add(torso, pack, hip, head, snout, earL, earR, cap, visor);
-
-              const armL = new T.Mesh(new T.CapsuleGeometry(0.1, 0.32, 6, 8), hoodie);
-              armL.position.set(-0.43, 0.92, 0); addOutline(armL, 1.07);
-              const armR = armL.clone(); armR.position.x = 0.43;
-              const legL = new T.Mesh(new T.CapsuleGeometry(0.11, 0.24, 6, 8), fur);
-              legL.position.set(-0.17, 0.3, 0);
-              const legR = legL.clone(); legR.position.x = 0.17;
-              const shoeL = new T.Mesh(new T.BoxGeometry(0.22, 0.13, 0.38), white);
-              shoeL.position.set(0, -0.18, -0.06); addOutline(shoeL, 1.07);
-              const shoeR = shoeL.clone();
-              legL.add(shoeL); legR.add(shoeR);
-              g.add(armL, armR, legL, legR);
-
-              S.boardMesh = new T.Mesh(new T.BoxGeometry(0.68, 0.08, 1.48), toon(0x22d3ee));
-              S.boardMesh.position.set(0, 0.06, 0);
-              S.boardMesh.visible = false;
-              addOutline(S.boardMesh, 1.06);
-              g.add(S.boardMesh);
-
-              S.limbs = [armL, armR, legL, legR];
-              S.bear = g;
-              S.scene.add(g);
+            function sizeView() {
+              if (!G.ren || !G.cam) return;
+              const st = document.getElementById("v822-stage");
+              const w = Math.max(1, st.clientWidth);
+              const h = Math.max(1, st.clientHeight);
+              G.cam.aspect = w / h;
+              G.cam.updateProjectionMatrix();
+              G.ren.setSize(w, h, false);
             }
 
-            function buildChaser(T) {
-              const g = new T.Group();
-              const white = toon(0xffffff);
-              const navy = toon(0x1d4ed8);
-              const b1 = new T.Mesh(new T.SphereGeometry(0.36, 12, 10), white); b1.position.y = 0.56; addOutline(b1, 1.06);
-              const b2 = new T.Mesh(new T.SphereGeometry(0.26, 12, 10), white); b2.position.y = 1.12; addOutline(b2, 1.06);
-              const hat = new T.Mesh(new T.CylinderGeometry(0.22, 0.25, 0.2, 10), navy); hat.position.y = 1.42;
-              const lL = new T.Mesh(new T.CapsuleGeometry(0.08, 0.22, 6, 8), navy); lL.position.set(-0.15, 0.22, 0);
-              const lR = lL.clone(); lR.position.x = 0.15;
-              g.add(b1, b2, hat, lL, lR);
-              g.position.set(0, 0, 5.8);
-              S.chaserLimbs = [lL, lR];
-              S.chaser = g;
-              S.scene.add(g);
-            }
-
-            function initScene() {
-              if (S.scene || !window.THREE) return !!S.scene;
+            function init3D() {
+              if (G.scene || !window.THREE) return !!G.scene;
               const T = window.THREE;
-              S.grad = makeToonGrad(T);
-              S.scene = new T.Scene();
-              S.scene.background = new T.Color(0x9bd7ff);
-              S.scene.fog = new T.FogExp2(0x9bd7ff, 0.0088);
+              G.scene = new T.Scene();
+              G.scene.background = new T.Color(0x6fa8dc);
+              G.scene.fog = new T.Fog(0x8bb8e3, 42, 132);
 
-              S.cam = new T.PerspectiveCamera(62, window.innerWidth / Math.max(1, window.innerHeight), 0.2, 190);
-              S.cam.position.set(0, 4.1, 7.2);
-              S.cam.lookAt(0, 1.5, -14);
+              G.cam = new T.PerspectiveCamera(58, 1, 0.2, 165);
+              G.cam.position.set(0, 4.35, 7.6);
+              G.cam.lookAt(0, 1.45, -16);
 
-              S.ren = new T.WebGLRenderer({
-                canvas: document.getElementById("v821-cv"),
+              G.ren = new T.WebGLRenderer({
+                canvas: document.getElementById("v822-cv"),
                 antialias: true,
                 powerPreference: "high-performance"
               });
-              S.ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
-              S.ren.setSize(window.innerWidth, window.innerHeight, false);
+              G.ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+              sizeView();
 
-              S.scene.add(new T.HemisphereLight(0xffffff, 0x93c5fd, 1.05));
-              const sun = new T.DirectionalLight(0xfffbeb, 0.9);
-              sun.position.set(14, 24, 12);
-              S.scene.add(sun);
+              G.scene.add(new T.HemisphereLight(0xdcebff, 0x55524b, 0.85));
+              const dir = new T.DirectionalLight(0xfff1d6, 0.92);
+              dir.position.set(16, 26, 14);
+              G.scene.add(dir);
 
-              const road = new T.Mesh(new T.PlaneGeometry(11.4, 220), toon(0xe2e8f0));
-              road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -90);
-              S.scene.add(road);
+              const gravelTex = mkTex(128, 128, (ctx, w, h) => {
+                ctx.fillStyle = "#5b5852";
+                ctx.fillRect(0, 0, w, h);
+                for (let i = 0; i < 420; i++) {
+                  const v = 72 + (i * 37) % 46;
+                  ctx.fillStyle = "rgb(" + v + "," + (v - 2) + "," + (v - 5) + ")";
+                  ctx.fillRect((i * 53) % w, (i * 29) % h, 3, 3);
+                }
+              }, 5, 42);
 
-              const railMat = toon(0x475569);
-              const tieMat = toon(0x78350f);
+              const stripeTex = mkTex(128, 32, (ctx, w, h) => {
+                ctx.fillStyle = "#f8fafc";
+                ctx.fillRect(0, 0, w, h);
+                ctx.fillStyle = "#dc2626";
+                for (let x = -32; x < w + 32; x += 32) {
+                  ctx.beginPath();
+                  ctx.moveTo(x, 0); ctx.lineTo(x + 16, 0);
+                  ctx.lineTo(x + 6, h); ctx.lineTo(x - 10, h);
+                  ctx.closePath(); ctx.fill();
+                }
+              }, 1, 1);
+
+              const facadeTex = mkTex(128, 256, (ctx, w, h) => {
+                ctx.fillStyle = "#8a523c";
+                ctx.fillRect(0, 0, w, h);
+                for (let y = 16; y < h - 16; y += 36) {
+                  for (let x = 14; x < w - 14; x += 34) {
+                    ctx.fillStyle = (x + y) % 72 === 0 ? "#f6d38b" : "#273549";
+                    ctx.fillRect(x, y, 20, 24);
+                  }
+                }
+              }, 1, 1);
+
+              const trainTex = (base, accent) => mkTex(256, 128, (ctx, w, h) => {
+                ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+                ctx.fillStyle = accent; ctx.fillRect(0, 66, w, 18);
+                ctx.fillStyle = "#e2e8f0"; ctx.fillRect(0, 12, w, 8);
+                for (let x = 16; x < w - 20; x += 48) {
+                  ctx.fillStyle = "#1e293b"; ctx.fillRect(x, 28, 32, 26);
+                }
+              }, 1, 1);
+
+              G.mats = {
+                barrier: new T.MeshStandardMaterial({ map: stripeTex, roughness: 0.7 }),
+                post: new T.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 }),
+                ramp: new T.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 }),
+                roof: new T.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 }),
+                trains: [
+                  new T.MeshStandardMaterial({ map: trainTex("#b91c1c", "#f59e0b"), roughness: 0.55 }),
+                  new T.MeshStandardMaterial({ map: trainTex("#1d4ed8", "#38bdf8"), roughness: 0.55 }),
+                  new T.MeshStandardMaterial({ map: trainTex("#047857", "#fbbf24"), roughness: 0.55 })
+                ]
+              };
+
+              const bed = new T.Mesh(
+                new T.PlaneGeometry(11.6, 220),
+                new T.MeshStandardMaterial({ map: gravelTex, roughness: 0.96 })
+              );
+              bed.rotation.x = -Math.PI / 2; bed.position.set(0, 0, -90);
+              G.scene.add(bed);
+
+              const railMat = new T.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.35 });
+              const tieMat = new T.MeshStandardMaterial({ color: 0x4a2e19, roughness: 0.9 });
               LANES.forEach((lx) => {
-                [-0.56, 0.56].forEach((dx) => {
-                  const r = new T.Mesh(new T.BoxGeometry(0.11, 0.07, 220), railMat);
-                  r.position.set(lx + dx, 0.035, -90);
-                  S.scene.add(r);
+                [-0.58, 0.58].forEach((dx) => {
+                  const r = new T.Mesh(new T.BoxGeometry(0.11, 0.08, 220), railMat);
+                  r.position.set(lx + dx, 0.04, -90);
+                  G.scene.add(r);
                 });
               });
-              for (let z = 6; z > -140; z -= 2.4) {
-                const tie = new T.Mesh(new T.BoxGeometry(8.2, 0.04, 0.26), tieMat);
-                tie.position.set(0, 0.015, z);
-                S.scene.add(tie);
-                S.decor.push({ m: tie, span: 146 });
+              for (let z = 6; z > -138; z -= 2.3) {
+                const tie = new T.Mesh(new T.BoxGeometry(8.6, 0.045, 0.25), tieMat);
+                tie.position.set(0, 0.02, z);
+                G.scene.add(tie);
+                G.decor.push({ m: tie, span: 144 });
               }
 
-              const bCols = [0x38bdf8, 0xfb7185, 0xfbbf24, 0x34d399, 0xa78bfa];
+              const bMat = new T.MeshStandardMaterial({ map: facadeTex, roughness: 0.88 });
+              const wallMat = new T.MeshStandardMaterial({ color: 0x3f4654, roughness: 0.9 });
               for (let i = 0; i < 16; i++) {
                 const side = i % 2 === 0 ? -1 : 1;
-                const h = 7 + (i % 4) * 2.5;
-                const b = new T.Mesh(new T.BoxGeometry(5.2, h, 8.5), toon(bCols[i % bCols.length]));
-                b.position.set(side * 8.6, h / 2, -i * 10);
-                const roof = new T.Mesh(new T.BoxGeometry(5.5, 0.55, 8.8), toon(0xffffff));
-                roof.position.y = h / 2 + 0.2;
-                b.add(roof);
-                S.scene.add(b);
-                S.decor.push({ m: b, span: 160 });
+                const grp = new T.Group();
+                const wall = new T.Mesh(new T.BoxGeometry(1.1, 2.2, 9.8), wallMat);
+                wall.position.set(side * 6.0, 1.1, 0);
+                const bld = new T.Mesh(new T.BoxGeometry(6.0, 13, 9.4), bMat);
+                bld.position.set(side * 9.5, 6.5, 0);
+                grp.add(wall, bld);
+                grp.position.z = -i * 10;
+                G.scene.add(grp);
+                G.decor.push({ m: grp, span: 160 });
               }
 
-              S.shadow = new T.Mesh(
-                new T.CircleGeometry(0.58, 16),
-                new T.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false })
+              G.shadow = new T.Mesh(
+                new T.CircleGeometry(0.56, 16),
+                new T.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.36, depthWrite: false })
               );
-              S.shadow.rotation.x = -Math.PI / 2;
-              S.shadow.position.y = 0.08;
-              S.scene.add(S.shadow);
+              G.shadow.rotation.x = -Math.PI / 2;
+              G.shadow.position.y = 0.09;
+              G.scene.add(G.shadow);
 
-              buildBear(T);
-              buildChaser(T);
+              const fur = new T.MeshStandardMaterial({ color: 0x6b3a17, roughness: 0.82 });
+              const snoutM = new T.MeshStandardMaterial({ color: 0xc9966b, roughness: 0.8 });
+              const jacket = new T.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.72 });
+              const capM = new T.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.68 });
+              const shoeM = new T.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
 
-              const cnt = 120;
-              const arr = new Float32Array(cnt * 3);
-              for (let i = 0; i < cnt; i++) {
-                arr[i * 3] = (Math.random() - 0.5) * 20;
-                arr[i * 3 + 1] = Math.random() * 12;
-                arr[i * 3 + 2] = -Math.random() * 48 + 6;
-              }
-              const sg = new T.BufferGeometry();
-              sg.setAttribute("position", new T.BufferAttribute(arr, 3));
-              S.snow = new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 0.14 }));
-              S.scene.add(S.snow);
+              const bear = new T.Group();
+              const torso = new T.Mesh(new T.CapsuleGeometry(0.31, 0.34, 8, 12), jacket); torso.position.y = 0.88;
+              const pack = new T.Mesh(new T.BoxGeometry(0.36, 0.38, 0.18), capM); pack.position.set(0, 0.9, 0.28);
+              const head = new T.Mesh(new T.SphereGeometry(0.31, 14, 12), fur); head.position.set(0, 1.46, -0.02);
+              const snout = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), snoutM); snout.position.set(0, 1.4, -0.26);
+              const eL = new T.Mesh(new T.SphereGeometry(0.1, 10, 8), fur); eL.position.set(-0.22, 1.71, -0.02);
+              const eR = eL.clone(); eR.position.x = 0.22;
+              const cap = new T.Mesh(new T.SphereGeometry(0.29, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), capM);
+              cap.position.set(0, 1.54, -0.01);
+              const brim = new T.Mesh(new T.BoxGeometry(0.34, 0.045, 0.22), capM);
+              brim.position.set(0, 1.55, 0.26); brim.rotation.x = 0.18;
+              const aL = new T.Mesh(new T.CapsuleGeometry(0.095, 0.3, 6, 8), jacket); aL.position.set(-0.42, 0.92, 0);
+              const aR = aL.clone(); aR.position.x = 0.42;
+              const lL = new T.Mesh(new T.CapsuleGeometry(0.105, 0.24, 6, 8), fur); lL.position.set(-0.17, 0.3, 0);
+              const lR = lL.clone(); lR.position.x = 0.17;
+              const sL = new T.Mesh(new T.BoxGeometry(0.21, 0.12, 0.36), shoeM); sL.position.set(0, -0.18, -0.06);
+              const sR = sL.clone();
+              lL.add(sL); lR.add(sR);
+              bear.add(torso, pack, head, snout, eL, eR, cap, brim, aL, aR, lL, lR);
+              G.limbs = [aL, aR, lL, lR];
+              G.bear = bear;
+              G.scene.add(bear);
+
+              const guard = new T.Group();
+              const uni = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
+              const skin = new T.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.8 });
+              const gb = new T.Mesh(new T.CapsuleGeometry(0.34, 0.38, 8, 10), uni); gb.position.y = 0.84;
+              const gh = new T.Mesh(new T.SphereGeometry(0.25, 10, 10), skin); gh.position.y = 1.42;
+              const ghat = new T.Mesh(new T.CylinderGeometry(0.24, 0.26, 0.16, 10), uni); ghat.position.y = 1.66;
+              const gl = new T.Mesh(new T.CapsuleGeometry(0.09, 0.24, 6, 8), uni); gl.position.set(-0.16, 0.26, 0);
+              const gr = gl.clone(); gr.position.x = 0.16;
+              guard.add(gb, gh, ghat, gl, gr);
+              guard.position.set(0, 0, 5.2);
+              G.guardLimbs = [gl, gr];
+              G.guard = guard;
+              G.scene.add(guard);
               return true;
-            }
-
-            function addCoinLine(lane, zStart, count, yBase, arc) {
-              const T = window.THREE;
-              const geo = new T.CylinderGeometry(0.3, 0.3, 0.08, 14);
-              const mat = toon(0xfacc15);
-              for (let i = 0; i < count; i++) {
-                const m = new T.Mesh(geo, mat);
-                m.rotation.z = Math.PI / 2;
-                const dy = arc ? Math.sin((i / Math.max(1, count - 1)) * Math.PI) * 1.45 : 0;
-                m.position.set(LANES[lane], yBase + dy, zStart - i * 2.3);
-                S.scene.add(m);
-                S.objs.push({ kind: "coin", lane, m });
-              }
             }
 
             function spawnWave() {
               const T = window.THREE;
-              const openLane = Math.floor(Math.random() * 3);
-              const colors = [0xef4444, 0x0ea5e9, 0x10b981, 0xf59e0b];
+              const choices = [G.safeLane];
+              if (G.safeLane > 0) choices.push(G.safeLane - 1);
+              if (G.safeLane < 2) choices.push(G.safeLane + 1);
+              G.safeLane = choices[Math.floor(Math.random() * choices.length)];
 
               for (let lane = 0; lane < 3; lane++) {
                 const lx = LANES[lane];
-                if (lane === openLane) {
+                if (lane === G.safeLane) {
                   const r = Math.random();
-                  if (r < 0.25) {
-                    const low = new T.Mesh(new T.BoxGeometry(1.75, 0.85, 0.28), toon(0xf97316));
-                    low.position.set(lx, 0.45, -108); addOutline(low, 1.05);
-                    S.scene.add(low);
-                    S.objs.push({ kind: "barrierLow", lane, h: 0.95, m: low });
-                    addCoinLine(lane, -103.5, 5, 0.65, true);
-                  } else if (r < 0.46) {
-                    const hi = new T.Group();
-                    const top = new T.Mesh(new T.BoxGeometry(1.85, 0.72, 0.28), toon(0xe11d48));
-                    top.position.y = 1.45; addOutline(top, 1.05);
-                    hi.add(top); hi.position.set(lx, 0, -108);
-                    S.scene.add(hi);
-                    S.objs.push({ kind: "barrierHigh", lane, m: hi });
-                    addCoinLine(lane, -104, 4, 0.55, false);
-                  } else {
-                    addCoinLine(lane, -102, 5, 0.65, false);
-                  }
-                  if (Math.random() < 0.26) {
-                    const list = ["magnet", "jetpack", "sneakers", "x2"];
-                    const bk = list[Math.floor(Math.random() * list.length)];
-                    const bCol = bk === "magnet" ? 0xef4444 : bk === "jetpack" ? 0x38bdf8 : bk === "sneakers" ? 0x22c55e : 0xfacc15;
-                    const orb = new T.Mesh(new T.IcosahedronGeometry(0.36, 1), toon(bCol));
-                    orb.position.set(lx, 0.85, -96); addOutline(orb, 1.08);
-                    S.scene.add(orb);
-                    S.objs.push({ kind: "buff", buff: bk, lane, m: orb });
+                  if (r < 0.32) {
+                    const grp = new T.Group();
+                    const board = new T.Mesh(new T.BoxGeometry(1.85, 0.52, 0.22), G.mats.barrier);
+                    board.position.y = 0.56;
+                    const p1 = new T.Mesh(new T.BoxGeometry(0.12, 0.84, 0.12), G.mats.post); p1.position.set(-0.82, 0.42, 0);
+                    const p2 = p1.clone(); p2.position.x = 0.82;
+                    grp.add(board, p1, p2); grp.position.set(lx, 0, -112);
+                    G.scene.add(grp);
+                    G.obs.push({ kind: "low", lane, m: grp });
+                  } else if (r < 0.58) {
+                    const grp = new T.Group();
+                    const board = new T.Mesh(new T.BoxGeometry(1.85, 0.62, 0.22), G.mats.barrier);
+                    board.position.y = 1.48;
+                    const p1 = new T.Mesh(new T.BoxGeometry(0.12, 1.85, 0.12), G.mats.post); p1.position.set(-0.84, 0.92, 0);
+                    const p2 = p1.clone(); p2.position.x = 0.84;
+                    grp.add(board, p1, p2); grp.position.set(lx, 0, -112);
+                    G.scene.add(grp);
+                    G.obs.push({ kind: "high", lane, m: grp });
                   }
                   continue;
                 }
 
-                if (Math.random() < 0.72) {
-                  const len = 14;
-                  const moving = S.meters > 120 && Math.random() < 0.34;
-                  const hasRamp = !moving && Math.random() < 0.42;
+                if (Math.random() < 0.74) {
+                  const len = 14.5;
+                  const moving = G.elapsed > 14 && Math.random() < 0.36;
+                  const ramp = !moving && Math.random() < 0.45;
                   const tr = new T.Group();
-                  const body = new T.Mesh(new T.BoxGeometry(1.9, TRAIN_H, len), toon(colors[(lane + Math.floor(S.meters)) % colors.length]));
-                  body.position.y = TRAIN_H / 2; addOutline(body, 1.03);
-                  const stripe = new T.Mesh(new T.BoxGeometry(1.94, 0.34, len + 0.04), toon(0xf8fafc));
-                  stripe.position.y = 1.45;
-                  tr.add(body, stripe);
+                  const body = new T.Mesh(
+                    new T.BoxGeometry(1.94, TRAIN_H, len),
+                    G.mats.trains[(lane + Math.floor(G.elapsed)) % G.mats.trains.length]
+                  );
+                  body.position.y = TRAIN_H / 2;
+                  const roof = new T.Mesh(new T.BoxGeometry(1.98, 0.12, len + 0.04), G.mats.roof);
+                  roof.position.y = TRAIN_H + 0.02;
+                  tr.add(body, roof);
                   if (moving) {
-                    const lamp = new T.Mesh(new T.SphereGeometry(0.22, 8, 8), new T.MeshBasicMaterial({ color: 0xfef08a }));
-                    lamp.position.set(0, 0.9, len / 2 + 0.08);
-                    tr.add(lamp);
+                    const f1 = new T.Mesh(new T.CircleGeometry(0.18, 10), new T.MeshBasicMaterial({ color: 0xfef08a }));
+                    f1.position.set(-0.55, 0.82, len / 2 + 0.03);
+                    const f2 = f1.clone(); f2.position.x = 0.55;
+                    tr.add(f1, f2);
                   }
-                  if (hasRamp) {
-                    const ramp = new T.Mesh(new T.BoxGeometry(1.86, 0.28, 5.2), toon(0xfacc15));
-                    ramp.position.set(0, 1.15, len / 2 + 2.1);
-                    ramp.rotation.x = 0.48;
-                    tr.add(ramp);
+                  if (ramp) {
+                    const rp = new T.Mesh(new T.BoxGeometry(1.9, 0.22, 5.4), G.mats.ramp);
+                    rp.position.set(0, 1.18, len / 2 + 2.2);
+                    rp.rotation.x = 0.48;
+                    tr.add(rp);
                   }
-                  tr.position.set(lx, 0, -114);
-                  S.scene.add(tr);
-                  S.objs.push({ kind: "train", lane, len, moving, hasRamp, warned: false, m: tr });
-                  addCoinLine(lane, -109, 5, TRAIN_H + 0.65, false);
+                  tr.position.set(lx, 0, -116);
+                  G.scene.add(tr);
+                  G.obs.push({ kind: "train", lane, len, moving, ramp, warned: false, m: tr });
                 }
               }
             }
 
-            function hasBuff(k, now) {
-              return (S.buffs[k] || 0) > now;
-            }
-
-            function setBuff(k, sec) {
-              S.buffs[k] = performance.now() + sec * 1000;
-              sfxBuff();
-            }
-
-            function activateBoard() {
-              const now = performance.now();
-              if (!S.active || S.paused || S.over || S.boards <= 0 || hasBuff("board", now)) return;
-              S.boards--;
-              setBuff("board", 30);
-              buzz("medium");
-            }
-
-            function shiftLane(d) {
-              if (!S.active || S.paused || S.over) return;
-              const next = S.lane + d;
+            function shift(d) {
+              if (!G.on || G.paused || G.over) return;
+              const next = G.lane + d;
               if (next < 0 || next > 2) {
-                S.lean = d * 0.32;
-                S.laneBuf = d; S.laneBufAt = performance.now() + 140;
-                buzz("light");
+                G.lean = d * 0.3;
+                G.laneBuf = d; G.laneBufAt = performance.now() + 140;
+                vib("light");
                 return;
               }
-              S.prevLane = S.lane;
-              S.lane = next;
-              S.lean = -d * 0.28;
-              playNoise(780, 0.09, 0.05);
+              G.prevLane = G.lane;
+              G.lane = next;
+              G.lean = -d * 0.26;
+              noise(760, 0.08, 0.045);
             }
 
-            function jumpNow() {
+            function jump() {
               const now = performance.now();
-              if (S.onGround || now < S.coyoteAt) {
-                const superJ = hasBuff("sneakers", now);
-                S.vy = superJ ? 16.2 : 12.6;
-                S.onGround = false;
-                S.coyoteAt = 0;
-                S.jumpBufAt = 0;
-                playTone(superJ ? 360 : 280, superJ ? 860 : 590, 0.15, 0.08, "triangle", 0);
-                buzz("light");
+              if (G.grounded || now < G.coyoteAt) {
+                G.vy = 12.8; G.grounded = false; G.coyoteAt = 0; G.jumpBufAt = 0;
+                tone(260, 560, 0.14, 0.075, "triangle", 0);
+                vib("light");
               } else {
-                S.jumpBufAt = now + 110;
+                G.jumpBufAt = now + 110;
               }
             }
 
-            function rollOrDrop() {
-              const now = performance.now();
-              S.rollUntil = now + 600;
-              if (!S.onGround) S.vy = Math.min(S.vy, -19.5);
-              playNoise(420, 0.12, 0.06);
+            function roll() {
+              G.rollUntil = performance.now() + 580;
+              if (!G.grounded) G.vy = Math.min(G.vy, -20);
+              noise(390, 0.11, 0.05);
             }
 
-            function crashHit(reason, objIdx) {
-              const now = performance.now();
-              if (now < S.invulnUntil) return;
-              if (hasBuff("board", now)) {
-                S.buffs.board = 0;
-                S.invulnUntil = now + 1500;
-                S.shake = 0.35;
-                if (objIdx >= 0 && S.objs[objIdx]) {
-                  S.scene.remove(S.objs[objIdx].m);
-                  S.objs.splice(objIdx, 1);
-                }
-                playNoise(260, 0.25, 0.12);
-                playTone(520, 140, 0.24, 0.1, "sawtooth", 0);
-                buzz("heavy");
-                return;
-              }
-              S.over = true;
-              S.shake = 0.45;
-              playNoise(180, 0.32, 0.14);
-              playTone(210, 62, 0.34, 0.12, "sawtooth", 0);
-              buzz("error");
-              const pts = Math.floor(S.score);
-              try {
-                if (typeof state !== "undefined" && pts > (state.best || 0)) {
-                  state.best = pts;
-                  if (typeof saveState === "function") saveState();
-                }
-              } catch (_) {}
-              const bestVal = typeof state !== "undefined" ? (state.best || pts) : pts;
-              document.getElementById("v821-over-sub").textContent =
-                "Счёт: " + pts + " · Рекорд: " + bestVal +
-                " · Монеты: " + S.coins +
-                " · Дистанция: " + Math.floor(S.meters) + " м" +
-                " · Причина: " + reason;
-              document.getElementById("v821-over-ov").style.display = "flex";
+            function endRun(why) {
+              if (G.over) return;
+              G.over = true;
+              G.shake = 0.42;
+              noise(165, 0.3, 0.12);
+              tone(195, 58, 0.32, 0.11, "sawtooth", 0);
+              vib("error");
+              const pts = Math.floor(G.score);
+              saveBest(pts);
+              const best = Math.max(bestScore(), pts);
+              document.getElementById("v822-best").textContent = String(best);
+              document.getElementById("v822-over-info").textContent =
+                "Счёт: " + pts + " · Рекорд: " + best + " · Причина: " + why;
+              document.getElementById("v822-over-ov").style.display = "flex";
             }
 
-            function resetRun() {
-              clearInterval(S.cdTimer);
-              document.getElementById("v821-cd").style.display = "none";
-              document.getElementById("v821-pause-ov").style.display = "none";
-              document.getElementById("v821-over-ov").style.display = "none";
-              S.objs.forEach((o) => S.scene.remove(o.m));
-              S.objs = [];
-              S.paused = false; S.over = false;
-              S.lane = 1; S.prevLane = 1; S.x = 0; S.y = 0; S.vy = 0; S.onGround = true;
-              S.rollUntil = 0; S.laneBuf = 0; S.stumbleUntil = performance.now() + 3500;
-              S.invulnUntil = 0; S.shake = 0; S.lean = 0;
-              S.score = 0; S.coins = 0; S.meters = 0; S.speed = 24; S.waveDist = 14;
-              S.boards = 2; S.buffs = {};
-              S.lastFrame = performance.now();
-              sfxWhistle();
+            function reset() {
+              clearInterval(G.cd);
+              document.getElementById("v822-cd").style.display = "none";
+              document.getElementById("v822-pause-ov").style.display = "none";
+              document.getElementById("v822-over-ov").style.display = "none";
+              G.obs.forEach((o) => G.scene.remove(o.m));
+              G.obs = [];
+              G.paused = false; G.over = false;
+              G.lane = 1; G.prevLane = 1; G.safeLane = 1;
+              G.x = 0; G.y = 0; G.vy = 0; G.grounded = true; G.lean = 0;
+              G.rollUntil = 0; G.laneBuf = 0; G.stumbleUntil = performance.now() + 3500;
+              G.shake = 0; G.score = 0; G.elapsed = 0; G.speed = 22; G.waveDist = 14;
+              G.lastT = performance.now();
+              document.getElementById("v822-score").textContent = "0";
+              document.getElementById("v822-best").textContent = String(bestScore());
+              whistle();
             }
 
-            function renderHud(now) {
-              document.getElementById("v821-score").textContent = String(Math.floor(S.score));
-              document.getElementById("v821-coins").textContent = String(S.coins);
-              const bBtn = document.getElementById("v821-board");
-              bBtn.textContent = hasBuff("board", now)
-                ? "🛹 Ховерборд активен"
-                : "🛹 Ховерборд: " + S.boards;
+            function loop(now) {
+              if (!G.on) return;
+              G.raf = requestAnimationFrame(loop);
+              const dt = Math.min(0.05, Math.max(0.001, (now - G.lastT) / 1000));
+              G.lastT = now;
+              if (!G.scene) return;
 
-              const box = document.getElementById("v821-buffs");
-              let html = "";
-              Object.keys(BUFF_RU).forEach((k) => {
-                if (!hasBuff(k, now)) return;
-                const maxMs = k === "board" ? 30000 : 9000;
-                const pct = Math.max(0, Math.min(100, ((S.buffs[k] - now) / maxMs) * 100)).toFixed(1);
-                html += '<div class="v821-bbar">' + BUFF_RU[k] +
-                  '<div class="v821-btrack"><div class="v821-bfill" style="width:' + pct + '%"></div></div></div>';
-              });
-              box.innerHTML = html;
-            }
+              if (!G.paused && !G.over) {
+                G.elapsed += dt;
+                G.score = G.elapsed * PTS_PER_SEC;
+                const pts = Math.floor(G.score);
+                document.getElementById("v822-score").textContent = String(pts);
+                if (pts > bestScore()) document.getElementById("v822-best").textContent = String(pts);
 
-            function tick(now) {
-              if (!S.active) return;
-              S.raf = requestAnimationFrame(tick);
-              const dt = Math.min(0.05, Math.max(0.001, (now - S.lastFrame) / 1000));
-              S.lastFrame = now;
-              if (!S.scene) return;
-
-              if (!S.paused && !S.over) {
-                const jet = hasBuff("jetpack", now);
-                const mag = hasBuff("magnet", now);
-                const mult = hasBuff("x2", now) ? 2 : 1;
-
-                S.speed = Math.min(44, 24 + S.meters * 0.024) * (jet ? 1.28 : 1);
-                const step = S.speed * dt;
-                S.meters += step * 0.45;
-                S.score += step * 0.65 * mult;
-
-                S.x += (LANES[S.lane] - S.x) * Math.min(1, dt * 15);
-                S.lean *= Math.pow(0.04, dt);
+                G.speed = Math.min(40, 22 + G.elapsed * 0.16);
+                const step = G.speed * dt;
+                G.x += (LANES[G.lane] - G.x) * Math.min(1, dt * 15);
+                G.lean *= Math.pow(0.04, dt);
 
                 let groundY = 0;
-                for (let i = 0; i < S.objs.length; i++) {
-                  const o = S.objs[i];
-                  if (o.kind !== "train" || Math.abs(o.m.position.x - S.x) > 0.92) continue;
+                for (let i = 0; i < G.obs.length; i++) {
+                  const o = G.obs[i];
+                  if (o.kind !== "train" || Math.abs(o.m.position.x - G.x) > 0.94) continue;
                   const z = o.m.position.z;
-                  if (Math.abs(z) < o.len / 2 + 0.35 && S.y >= TRAIN_H - 0.55) {
+                  if (Math.abs(z) < o.len / 2 + 0.35 && G.y >= TRAIN_H - 0.55) {
                     groundY = Math.max(groundY, TRAIN_H);
-                  } else if (o.hasRamp && z > o.len / 2 - 0.3 && z < o.len / 2 + 4.9) {
-                    const t = 1 - (z - (o.len / 2 - 0.3)) / 5.2;
-                    groundY = Math.max(groundY, Math.max(0, Math.min(TRAIN_H, t * TRAIN_H)));
+                  } else if (o.ramp && z > o.len / 2 - 0.3 && z < o.len / 2 + 5.1) {
+                    const k = 1 - (z - (o.len / 2 - 0.3)) / 5.4;
+                    groundY = Math.max(groundY, Math.max(0, Math.min(TRAIN_H, k * TRAIN_H)));
                   }
                 }
 
-                if (jet) {
-                  S.y += (5.4 - S.y) * Math.min(1, dt * 8);
-                  S.vy = 0; S.onGround = false;
+                G.vy -= 33 * dt;
+                G.y += G.vy * dt;
+                if (G.y <= groundY) {
+                  G.y = groundY; G.vy = 0; G.grounded = true; G.coyoteAt = now + 100;
+                  if (now < G.jumpBufAt) jump();
                 } else {
-                  S.vy -= 32 * dt;
-                  S.y += S.vy * dt;
-                  if (S.y <= groundY) {
-                    S.y = groundY; S.vy = 0; S.onGround = true; S.coyoteAt = now + 100;
-                    if (now < S.jumpBufAt) jumpNow();
-                  } else {
-                    S.onGround = false;
-                  }
+                  G.grounded = false;
                 }
 
-                const rolling = now < S.rollUntil && S.onGround;
-                S.phase += step * 0.55;
-                S.bear.position.set(S.x, S.y, 0);
-                S.bear.rotation.set(rolling ? -1.1 : 0, 0, S.lean);
-                S.bear.scale.set(1, rolling ? 0.58 : 1, 1);
-                S.limbs[0].rotation.x = Math.sin(S.phase) * 0.85;
-                S.limbs[1].rotation.x = -Math.sin(S.phase) * 0.85;
-                S.limbs[2].rotation.x = -Math.sin(S.phase) * 0.72;
-                S.limbs[3].rotation.x = Math.sin(S.phase) * 0.72;
-                S.boardMesh.visible = hasBuff("board", now);
+                const rolling = now < G.rollUntil && G.grounded;
+                G.phase += step * 0.56;
+                G.bear.position.set(G.x, G.y, 0);
+                G.bear.rotation.set(rolling ? -1.1 : 0, 0, G.lean);
+                G.bear.scale.set(1, rolling ? 0.56 : 1, 1);
+                G.limbs[0].rotation.x = Math.sin(G.phase) * 0.85;
+                G.limbs[1].rotation.x = -Math.sin(G.phase) * 0.85;
+                G.limbs[2].rotation.x = -Math.sin(G.phase) * 0.72;
+                G.limbs[3].rotation.x = Math.sin(G.phase) * 0.72;
 
-                if (S.onGround && Math.floor(S.phase / Math.PI) !== S.stepTick) {
-                  S.stepTick = Math.floor(S.phase / Math.PI);
-                  playNoise(groundY > 1 ? 520 : 210, 0.03, 0.025);
+                if (G.grounded && Math.floor(G.phase / Math.PI) !== G.stepN) {
+                  G.stepN = Math.floor(G.phase / Math.PI);
+                  noise(groundY > 1 ? 500 : 195, 0.028, 0.022);
                 }
 
-                const chaseZ = now < S.stumbleUntil ? 2.1 : 7.8;
-                S.chaser.position.x += (S.x - S.chaser.position.x) * Math.min(1, dt * 7);
-                S.chaser.position.z += (chaseZ - S.chaser.position.z) * Math.min(1, dt * 4);
-                S.chaser.position.y = Math.abs(Math.sin(S.phase * 1.2)) * 0.14;
-                S.chaserLimbs[0].rotation.x = Math.sin(S.phase * 1.2) * 0.7;
-                S.chaserLimbs[1].rotation.x = -Math.sin(S.phase * 1.2) * 0.7;
+                const gz = now < G.stumbleUntil ? 2.15 : 8.2;
+                G.guard.position.x += (G.x - G.guard.position.x) * Math.min(1, dt * 7);
+                G.guard.position.z += (gz - G.guard.position.z) * Math.min(1, dt * 4);
+                G.guard.position.y = Math.abs(Math.sin(G.phase * 1.18)) * 0.12;
+                G.guardLimbs[0].rotation.x = Math.sin(G.phase * 1.18) * 0.7;
+                G.guardLimbs[1].rotation.x = -Math.sin(G.phase * 1.18) * 0.7;
 
-                S.shadow.position.set(S.x, groundY + 0.06, 0);
-                const sc = Math.max(0.3, 1 - (S.y - groundY) * 0.22);
-                S.shadow.scale.set(sc, sc, 1);
+                G.shadow.position.set(G.x, groundY + 0.06, 0);
+                const sc = Math.max(0.3, 1 - (G.y - groundY) * 0.22);
+                G.shadow.scale.set(sc, sc, 1);
 
-                S.shake = Math.max(0, S.shake - dt * 1.8);
-                const sx = (Math.random() - 0.5) * S.shake * 0.6;
-                const sy = (Math.random() - 0.5) * S.shake * 0.4;
-                S.cam.position.x += (S.x * 0.56 - S.cam.position.x) * Math.min(1, dt * 9) + sx;
-                S.cam.position.y += (4.1 + S.y * 0.52 - S.cam.position.y) * Math.min(1, dt * 7) + sy;
+                G.shake = Math.max(0, G.shake - dt * 1.8);
+                G.cam.position.x += (G.x * 0.56 - G.cam.position.x) * Math.min(1, dt * 9) + (Math.random() - 0.5) * G.shake * 0.5;
+                G.cam.position.y += (4.35 + G.y * 0.52 - G.cam.position.y) * Math.min(1, dt * 7) + (Math.random() - 0.5) * G.shake * 0.35;
 
-                S.decor.forEach((d) => {
+                G.decor.forEach((d) => {
                   d.m.position.z += step;
                   if (d.m.position.z > 10) d.m.position.z -= d.span;
                 });
 
-                const sp = S.snow.geometry.attributes.position;
-                for (let i = 0; i < sp.count; i++) {
-                  let ny = sp.getY(i) - dt * 2.5;
-                  let nz = sp.getZ(i) + step * 0.7;
-                  if (ny < 0) ny = 11.5;
-                  if (nz > 6) nz = -44;
-                  sp.setY(i, ny); sp.setZ(i, nz);
-                }
-                sp.needsUpdate = true;
-
-                S.waveDist -= step;
-                if (S.waveDist <= 0) {
+                G.waveDist -= step;
+                if (G.waveDist <= 0) {
                   spawnWave();
-                  S.waveDist = Math.max(21, 29 - S.meters * 0.008);
+                  G.waveDist = Math.max(24, 31 - G.elapsed * 0.05);
                 }
 
-                for (let i = S.objs.length - 1; i >= 0; i--) {
-                  const o = S.objs[i];
-                  o.m.position.z += step + (o.moving ? 13 * dt : 0);
-                  if (o.kind === "coin" || o.kind === "buff") o.m.rotation.y += dt * 3.1;
-                  if (o.kind === "coin" && mag && Math.abs(o.m.position.z) < 9.5) {
-                    o.m.position.x += (S.x - o.m.position.x) * Math.min(1, dt * 14);
-                    o.m.position.y += (S.y + 0.9 - o.m.position.y) * Math.min(1, dt * 14);
-                  }
-                  if (o.moving && !o.warned && o.m.position.z > -46 && now - S.warnPlayedAt > 1800) {
-                    o.warned = true; S.warnPlayedAt = now; sfxHorn();
+                for (let i = G.obs.length - 1; i >= 0; i--) {
+                  const o = G.obs[i];
+                  o.m.position.z += step + (o.moving ? 12 * dt : 0);
+                  if (o.moving && !o.warned && o.m.position.z > -48 && now - G.warnAt > 1800) {
+                    o.warned = true; G.warnAt = now; horn();
                   }
                   if (o.m.position.z > 16) {
-                    S.scene.remove(o.m); S.objs.splice(i, 1); continue;
+                    G.scene.remove(o.m); G.obs.splice(i, 1); continue;
                   }
-
-                  const dx = Math.abs(o.m.position.x - S.x);
+                  const dx = Math.abs(o.m.position.x - G.x);
                   const dz = Math.abs(o.m.position.z);
-                  if (o.kind === "coin" && dz < 0.95 && dx < 0.95 && Math.abs(o.m.position.y - (S.y + 0.85)) < 1.35) {
-                    S.coins++; S.score += 10 * mult;
-                    S.scene.remove(o.m); S.objs.splice(i, 1);
-                    sfxCoin();
-                  } else if (o.kind === "buff" && dz < 0.95 && dx < 0.95 && Math.abs(o.m.position.y - (S.y + 0.85)) < 1.35) {
-                    setBuff(o.buff, 9);
-                    S.scene.remove(o.m); S.objs.splice(i, 1);
-                  } else if (o.kind === "barrierLow" && !jet && dz < 0.55 && dx < 0.82 && S.y < 0.72) {
-                    crashHit("низкий барьер", i);
-                  } else if (o.kind === "barrierHigh" && !jet && dz < 0.55 && dx < 0.82 && !rolling && S.y < 1.65) {
-                    crashHit("верхний барьер", i);
-                  } else if (o.kind === "train" && !jet && S.y < TRAIN_H - 0.52 && dz < o.len / 2 - 0.15 && dx < 0.92) {
-                    const sideHit = Math.abs(LANES[S.lane] - S.x) > 0.45 && o.m.position.z < o.len / 2 - 1.2;
-                    if (sideHit && now >= S.stumbleUntil) {
-                      S.lane = S.prevLane;
-                      S.stumbleUntil = now + 6000;
-                      S.shake = 0.28;
-                      sfxWhistle();
-                      buzz("medium");
+                  if (o.kind === "low" && dz < 0.5 && dx < 0.82 && G.y < 0.72) {
+                    endRun("низкий барьер");
+                  } else if (o.kind === "high" && dz < 0.5 && dx < 0.82 && !rolling && G.y < 1.65) {
+                    endRun("верхний барьер");
+                  } else if (o.kind === "train" && G.y < TRAIN_H - 0.52 && dz < o.len / 2 - 0.15 && dx < 0.92) {
+                    const side = Math.abs(LANES[G.lane] - G.x) > 0.45 && o.m.position.z < o.len / 2 - 1.2;
+                    if (side && now >= G.stumbleUntil) {
+                      G.lane = G.prevLane;
+                      G.stumbleUntil = now + 6000;
+                      G.shake = 0.25;
+                      whistle(); vib("medium");
                     } else {
-                      crashHit(o.moving ? "встречный поезд" : "поезд", i);
+                      endRun(o.moving ? "встречный поезд" : "поезд");
                     }
                   }
                 }
 
-                if (S.laneBuf && now < S.laneBufAt) {
-                  const nl = S.lane + S.laneBuf;
-                  if (nl >= 0 && nl <= 2) { const d = S.laneBuf; S.laneBuf = 0; shiftLane(d); }
+                if (G.laneBuf && now < G.laneBufAt) {
+                  const nl = G.lane + G.laneBuf;
+                  if (nl >= 0 && nl <= 2) { const d = G.laneBuf; G.laneBuf = 0; shift(d); }
                 }
-                renderHud(now);
               }
-              S.ren.render(S.scene, S.cam);
+              G.ren.render(G.scene, G.cam);
             }
 
-            function openSubwayBear() {
+            function openGame() {
               const boot = () => {
-                if (!initScene()) return;
+                if (!init3D()) return;
                 try {
                   if (typeof tg !== "undefined" && tg && typeof tg.disableVerticalSwipes === "function") {
                     tg.disableVerticalSwipes();
@@ -776,112 +654,103 @@ jobs:
                 if (typeof isRunner !== "undefined") isRunner = false;
                 const menu = document.getElementById("menu");
                 if (menu) menu.style.display = "none";
-                document.getElementById("v821-root").style.display = "block";
-                S.active = true;
-                resetRun();
-                cancelAnimationFrame(S.raf);
-                S.raf = requestAnimationFrame(tick);
+                document.getElementById("v822-shell").style.display = "flex";
+                sizeView();
+                G.on = true;
+                reset();
+                cancelAnimationFrame(G.raf);
+                G.raf = requestAnimationFrame(loop);
               };
               if (window.THREE) boot();
               else if (typeof loadThree === "function") loadThree(boot);
             }
 
-            function closeSubwayBear() {
-              S.active = false;
-              cancelAnimationFrame(S.raf);
-              clearInterval(S.cdTimer);
-              document.getElementById("v821-root").style.display = "none";
+            function closeGame() {
+              G.on = false;
+              cancelAnimationFrame(G.raf);
+              clearInterval(G.cd);
+              document.getElementById("v822-shell").style.display = "none";
               const menu = document.getElementById("menu");
               if (menu) { menu.style.display = "flex"; menu.style.opacity = "1"; menu.style.visibility = "visible"; }
             }
 
-            window.startRunner = openSubwayBear;
-            window.restartRunner = function () { if (S.active) resetRun(); else openSubwayBear(); };
-            window.exitRunner = closeSubwayBear;
+            window.startRunner = openGame;
+            window.restartRunner = function () { if (G.on) reset(); else openGame(); };
+            window.exitRunner = closeGame;
 
-            const root = document.getElementById("v821-root");
-            root.addEventListener("touchstart", (e) => {
-              if (!S.active || S.paused || S.over) return;
+            const stage = document.getElementById("v822-stage");
+            stage.addEventListener("touchstart", (e) => {
+              if (!G.on || G.paused || G.over) return;
               if (e.target && e.target.closest("button")) return;
               if (e.touches && e.touches.length) {
-                S.tx = e.touches[0].clientX; S.ty = e.touches[0].clientY; S.swiped = false;
+                G.tx = e.touches[0].clientX; G.ty = e.touches[0].clientY; G.swiped = false;
               }
             }, { passive: true });
 
-            root.addEventListener("touchmove", (e) => {
-              if (!S.active || S.paused || S.over) return;
+            stage.addEventListener("touchmove", (e) => {
+              if (!G.on || G.paused || G.over) return;
               if (e.cancelable) e.preventDefault();
-              if (S.swiped || !e.touches || !e.touches.length) return;
+              if (G.swiped || !e.touches || !e.touches.length) return;
               const thr = Math.max(18, Math.min(window.innerWidth, window.innerHeight) * 0.055);
-              const dx = e.touches[0].clientX - S.tx;
-              const dy = e.touches[0].clientY - S.ty;
+              const dx = e.touches[0].clientX - G.tx;
+              const dy = e.touches[0].clientY - G.ty;
               if (Math.abs(dx) >= thr && Math.abs(dx) >= Math.abs(dy)) {
-                S.swiped = true; shiftLane(dx > 0 ? 1 : -1);
+                G.swiped = true; shift(dx > 0 ? 1 : -1);
               } else if (dy <= -thr) {
-                S.swiped = true; jumpNow();
+                G.swiped = true; jump();
               } else if (dy >= thr) {
-                S.swiped = true; rollOrDrop();
+                G.swiped = true; roll();
               }
             }, { passive: false });
 
-            root.addEventListener("touchend", (e) => {
-              if (!S.active || S.paused || S.over || S.swiped) return;
+            stage.addEventListener("touchend", (e) => {
+              if (!G.on || G.paused || G.over || G.swiped) return;
               if (e.target && e.target.closest("button")) return;
-              const now = performance.now();
-              if (now - S.lastTapAt < 280) { activateBoard(); S.lastTapAt = 0; }
-              else { S.lastTapAt = now; jumpNow(); }
+              jump();
             }, { passive: true });
 
             document.addEventListener("keydown", (e) => {
-              if (!S.active) return;
-              if (e.code === "ArrowLeft" || e.code === "KeyA") shiftLane(-1);
-              else if (e.code === "ArrowRight" || e.code === "KeyD") shiftLane(1);
-              else if (e.code === "ArrowUp" || e.code === "KeyW") jumpNow();
-              else if (e.code === "ArrowDown" || e.code === "KeyS") rollOrDrop();
-              else if (e.code === "KeyE") activateBoard();
-              else if (e.code === "Space") { if (S.over) resetRun(); else if (!S.paused) jumpNow(); }
-              else if (e.code === "Escape" && !S.over) document.getElementById("v821-pause").click();
+              if (!G.on) return;
+              if (e.code === "ArrowLeft" || e.code === "KeyA") shift(-1);
+              else if (e.code === "ArrowRight" || e.code === "KeyD") shift(1);
+              else if (e.code === "ArrowUp" || e.code === "KeyW") jump();
+              else if (e.code === "ArrowDown" || e.code === "KeyS") roll();
+              else if (e.code === "Space") { if (G.over) reset(); else if (!G.paused) jump(); }
+              else if (e.code === "Escape" && !G.over) document.getElementById("v822-pause").click();
             });
 
             document.addEventListener("click", (e) => {
               const btn = e.target && e.target.closest ? e.target.closest("button") : null;
               if (!btn) return;
-              if (btn.id === "v821-pause" && !S.over) {
-                clearInterval(S.cdTimer);
-                document.getElementById("v821-cd").style.display = "none";
-                S.paused = true;
-                document.getElementById("v821-pause-sub").textContent =
-                  "Счёт: " + Math.floor(S.score) + " · Монеты: " + S.coins;
-                document.getElementById("v821-pause-ov").style.display = "flex";
-              } else if (btn.id === "v821-resume") {
-                document.getElementById("v821-pause-ov").style.display = "none";
-                const cd = document.getElementById("v821-cd");
+              if (btn.id === "v822-pause" && !G.over) {
+                clearInterval(G.cd);
+                document.getElementById("v822-cd").style.display = "none";
+                G.paused = true;
+                document.getElementById("v822-pause-info").textContent =
+                  "Счёт: " + Math.floor(G.score) + " · Рекорд: " + bestScore();
+                document.getElementById("v822-pause-ov").style.display = "flex";
+              } else if (btn.id === "v822-resume") {
+                document.getElementById("v822-pause-ov").style.display = "none";
+                const cd = document.getElementById("v822-cd");
                 let n = 3;
                 cd.style.display = "flex"; cd.textContent = String(n);
-                clearInterval(S.cdTimer);
-                S.cdTimer = setInterval(() => {
+                clearInterval(G.cd);
+                G.cd = setInterval(() => {
                   n--;
                   if (n > 0) cd.textContent = String(n);
-                  else { clearInterval(S.cdTimer); cd.style.display = "none"; S.paused = false; S.lastFrame = performance.now(); }
+                  else { clearInterval(G.cd); cd.style.display = "none"; G.paused = false; G.lastT = performance.now(); }
                 }, 550);
-              } else if (btn.id === "v821-p-restart" || btn.id === "v821-o-restart") {
-                resetRun();
-              } else if (btn.id === "v821-p-menu" || btn.id === "v821-o-menu" || btn.id === "v821-exit") {
-                closeSubwayBear();
-              } else if (btn.id === "v821-board") {
-                activateBoard();
+              } else if (btn.id === "v822-p-restart" || btn.id === "v822-o-restart") {
+                reset();
+              } else if (btn.id === "v822-p-menu" || btn.id === "v822-o-menu" || btn.id === "v822-exit") {
+                closeGame();
               }
             });
 
-            window.addEventListener("resize", () => {
-              if (!S.ren || !S.cam) return;
-              S.cam.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-              S.cam.updateProjectionMatrix();
-              S.ren.setSize(window.innerWidth, window.innerHeight, false);
-            });
+            window.addEventListener("resize", sizeView);
           })();'''
 
-              block = css + dom + "<script>\n" + marker + "\n" + js + "\n/* @V821:SUBWAY_BEAR:END */\n" + script_close + "\n"
+              block = css + dom + "<script>\n" + marker + "\n" + js + "\n/* @V822:PURE_SUBWAY:END */\n" + script_close + "\n"
               txt = txt.replace(body_close, block + body_close, 1)
               idx_path.write_text(txt, encoding="utf-8")
 
@@ -911,7 +780,7 @@ jobs:
               finally:
                   tpath.unlink(missing_ok=True)
 
-          print(f"OK v821 | Subway Bear 3D installed | js checked: {checked}")
+          print(f"OK v822 | Pure Subway Runner (320 pts/min) | js checked: {checked}")
           PY
 
       - name: Commit updated files
@@ -919,5 +788,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "Install v821 Subway Bear 3D Runner with trains, boosters, and Web Audio"
+          git diff --cached --quiet || git commit -m "Install v822 pure Subway Runner (320 pts/min, top bar)"
           git push
