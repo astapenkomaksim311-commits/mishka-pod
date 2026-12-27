@@ -26,8 +26,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run patch_crash_x_500.py
-        run: python patch_crash_x_500.py
+      - name: Run patch_v600_full.py
+        run: python patch_v600_full.py
 
       - name: Commit updated files
         run: |
