@@ -26,108 +26,107 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v812 exact crash sync and RESETTING render fix
+      - name: Apply v813 Runner 3D overhaul and fixes
         run: |
           python - <<'PY'
           from pathlib import Path
           import re
           import subprocess
-          import sys
           import tempfile
 
-          bot_path = Path("bot.py")
           idx_path = Path("index.html")
+          txt = idx_path.read_text(encoding="utf-8")
 
-          bot_txt = bot_path.read_text(encoding="utf-8")
-          idx_txt = idx_path.read_text(encoding="utf-8")
-
-          # 1. bot.py: ceil в cr_fly_ms, чтобы клиент не обрывал полёт на 0.01-0.10x раньше точки краша
-          m_fly = "# v812: ceil fly_ms"
-          if m_fly not in bot_txt:
-              old_fly = "    return int(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000)\n"
-              new_fly = f"    return int(math.ceil(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000.0))  {m_fly}\n"
-              assert bot_txt.count(old_fly) == 1, "cr_fly_ms line not found once"
-              bot_txt = bot_txt.replace(old_fly, new_fly, 1)
-
-          # 2. index.html: синхронное обновление crashDisplayMult и истории #c8-strip строго по roundIdx
-          m_sync = "/* v812: exact crash hist sync */"
-          if m_sync not in idx_txt:
-              old_poll_crash = (
-                  '        if (fsm === "CRASHED" && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {\n'
-                  "          crashDisplayMult = Number(r.lastMult);\n"
-                  "        }\n"
+          marker = "/* v813: runner overhaul */"
+          if marker not in txt:
+              # 1. Честный спавн препятствий: всегда минимум 1 свободная полоса и безопасный зазор по Z
+              old_spawn = (
+                  "function spawnObs(){addObs(Math.floor(Math.random()*3));\n"
+                  "if(Math.random()<.3){let k2=Math.floor(Math.random()*3);\n"
+                  "while(k2===r3d.obs[r3d.obs.length-1].lane)k2=Math.floor(Math.random()*3);\n"
+                  "addObs(k2)}}\n"
               )
-              new_poll_crash = (
-                  f"        {m_sync}\n"
-                  "        const exactHist = histItems.find((x) => Number(x.idx) === crashedRoundIdx);\n"
-                  '        if ((fsm === "CRASHED" || fsm === "RESETTING") && exactHist) {\n'
-                  "          crashDisplayMult = Number(exactHist.mult);\n"
-                  '        } else if ((fsm === "CRASHED" || fsm === "RESETTING") && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {\n'
-                  "          crashDisplayMult = Number(r.lastMult);\n"
-                  "        }\n"
+              new_spawn = (
+                  f"function spawnObs(){{ {marker}\n"
+                  "const farZ=r3d.obs.reduce((mn,o)=>Math.min(mn,o.m.position.z),0);\n"
+                  "if(r3d.obs.length&&farZ>-74)return;\n"
+                  "const freeLane=Math.floor(Math.random()*3);\n"
+                  "const blocked=[0,1,2].filter(l=>l!==freeLane);\n"
+                  "addObs(blocked[Math.floor(Math.random()*blocked.length)]);\n"
+                  "if(Math.random()<.38)addObs(blocked[0]===r3d.obs[r3d.obs.length-1].lane?blocked[1]:blocked[0])}\n"
               )
-              assert idx_txt.count(old_poll_crash) == 1, "old_poll_crash not found once"
-              idx_txt = idx_txt.replace(old_poll_crash, new_poll_crash, 1)
+              assert txt.count(old_spawn) == 1, "spawnObs not found once"
+              txt = txt.replace(old_spawn, new_spawn, 1)
 
-          # 3. index.html: убираем вспышку белых цифр в фазе RESETTING и поднимаем множитель выше кривой
-          m_rst = "/* v812: no white flash on RESETTING */"
-          if m_rst not in idx_txt:
-              old_draw_text = (
-                  "    } else if (isCrashPhase) {\n"
-                  '      c.fillStyle = "#ff5d7a";\n'
-                  '      c.font = "900 14px system-ui, sans-serif";\n'
-                  '      c.fillText("CRASHED @", w * 0.5, h * 0.35);\n'
-                  '      c.font = "900 44px system-ui, sans-serif";\n'
-                  '      c.fillText(crashDisplayMult.toFixed(2) + "×", w * 0.5, h * 0.5);\n'
-                  "    } else {\n"
-                  '      c.fillStyle = "#ffffff";\n'
-                  '      c.shadowColor = "rgba(56, 232, 255, 0.45)";\n'
-                  "      c.shadowBlur = 18;\n"
-                  '      c.font = "900 48px system-ui, sans-serif";\n'
-                  '      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);\n'
-                  "      c.shadowBlur = 0;\n"
-                  "      if (isCashed) {\n"
-                  '        c.fillStyle = "#2ff5b2";\n'
-                  '        c.font = "900 14px system-ui, sans-serif";\n'
-                  '        c.fillText("Забрано " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", w * 0.5, h * 0.6);\n'
-                  "      }\n"
-                  "    }\n"
+              # 2. Более точный хитбокс (прощает касание края при смене полосы)
+              old_hit = "if(Math.abs(o.m.position.z)<.75&&bearY<o.h-.06)runnerHit(o)}}"
+              new_hit = "if(Math.abs(o.m.position.z)<.56&&Math.abs(bearX-LANE_X[o.lane])<.68&&bearY<o.h-.14)runnerHit(o)}}"
+              assert txt.count(old_hit) == 1, "runnerHit check not found once"
+              txt = txt.replace(old_hit, new_hit, 1)
+
+              # 3. Свайп вниз для быстрого приземления в воздухе
+              old_move = (
+                  "const t=e.touches[0];const dx=t.clientX-tX0;\n"
+                  "if(Math.abs(dx)>28){swiped=true;laneShift(dx>0?1:-1)}},{passive:true});\n"
               )
-              new_draw_text = (
-                  f'    }} else if (isCrashPhase || fsm === "RESETTING") {{ {m_rst}\n'
-                  '      c.globalAlpha = fsm === "RESETTING" ? 0.35 : 1;\n'
-                  '      c.fillStyle = "#ff5d7a";\n'
-                  '      c.font = "900 13px system-ui, sans-serif";\n'
-                  '      c.fillText("CRASHED @", w * 0.5, h * 0.14);\n'
-                  '      c.font = "900 42px system-ui, sans-serif";\n'
-                  '      c.fillText(crashDisplayMult.toFixed(2) + "×", w * 0.5, h * 0.25);\n'
-                  "      c.globalAlpha = 1;\n"
-                  "    } else {\n"
-                  '      c.fillStyle = "#ffffff";\n'
-                  '      c.shadowColor = "rgba(56, 232, 255, 0.45)";\n'
-                  "      c.shadowBlur = 18;\n"
-                  '      c.font = "900 46px system-ui, sans-serif";\n'
-                  '      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.24);\n'
-                  "      c.shadowBlur = 0;\n"
-                  "      if (isCashed) {\n"
-                  '        c.fillStyle = "#2ff5b2";\n'
-                  '        c.font = "900 13px system-ui, sans-serif";\n'
-                  '        c.fillText("Забрано " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", w * 0.5, h * 0.36);\n'
-                  "      }\n"
-                  "    }\n"
+              new_move = (
+                  "const t=e.touches[0];const dx=t.clientX-tX0,dy=t.clientY-tY0;\n"
+                  "if(Math.abs(dx)>26&&Math.abs(dx)>=Math.abs(dy)){swiped=true;laneShift(dx>0?1:-1)}\n"
+                  "else if(dy>34&&!onG){swiped=true;bearVy=Math.min(bearVy,-.28)}},{passive:true});\n"
               )
-              assert idx_txt.count(old_draw_text) == 1, "old_draw_text not found once"
-              idx_txt = idx_txt.replace(old_draw_text, new_draw_text, 1)
+              assert txt.count(old_move) == 1, "touchmove handler not found once"
+              txt = txt.replace(old_move, new_move, 1)
 
-          bot_path.write_text(bot_txt, encoding="utf-8")
-          idx_path.write_text(idx_txt, encoding="utf-8")
+              # 4. Плавный динамический FOV при спринте и ровное падение медведя на бок
+              old_cam = (
+                  "const camX=bearX*.55,camY=2.9+bearY*.25,camZ=6.4;\n"
+                  "r3d.cam.position.x+=(camX-r3d.cam.position.x)*.12;\n"
+                  "r3d.cam.position.y+=(camY-r3d.cam.position.y)*.1;\n"
+                  "r3d.cam.position.z=camZ;\n"
+              )
+              new_cam = (
+                  "const wantFov=(!rOver&&window.MISHKA_SPRINT)?70:62;\n"
+                  "if(Math.abs(r3d.cam.fov-wantFov)>.08){r3d.cam.fov+=(wantFov-r3d.cam.fov)*.12;r3d.cam.updateProjectionMatrix()}\n"
+                  "const camX=bearX*.55,camY=2.9+bearY*.25,camZ=6.4;\n"
+                  "r3d.cam.position.x+=(camX-r3d.cam.position.x)*.12;\n"
+                  "r3d.cam.position.y+=(camY-r3d.cam.position.y)*.1;\n"
+                  "r3d.cam.position.z=camZ;\n"
+              )
+              assert txt.count(old_cam) == 1, "cam block not found once"
+              txt = txt.replace(old_cam, new_cam, 1)
 
-          subprocess.run([sys.executable, "-m", "py_compile", str(bot_path)], check=True)
+              old_fall = (
+                  "r3d.bear.position.y+=r3d.deadVy;\n"
+                  "r3d.bear.position.z+=.045;\n"
+                  "r3d.bear.rotation.z=Math.min(1.45,r3d.bear.rotation.z+.075);\n"
+              )
+              new_fall = (
+                  "r3d.bear.position.y+=r3d.deadVy;\n"
+                  "r3d.bear.position.z=Math.min(1.2,r3d.bear.position.z+.025);\n"
+                  "r3d.bear.rotation.x+=(-.22-r3d.bear.rotation.x)*.14;\n"
+                  "r3d.bear.rotation.z+=(1.52-r3d.bear.rotation.z)*.14;\n"
+              )
+              assert txt.count(old_fall) == 1, "fall block not found once"
+              txt = txt.replace(old_fall, new_fall, 1)
+
+              # 5. Надёжный спринт (удержание 160 мс без сброса от мелкого дрожания) + предзагрузка Three.js
+              old_sprint = (
+                  '  function spOn(e){if(!runnerOn()||(e&&e.target&&e.target.closest&&e.target.closest("button")))return;clearTimeout(spT);spT=setTimeout(function(){if(runnerOn())window.MISHKA_SPRINT=true},250)}\n'
+              )
+              new_sprint = (
+                  '  function spOn(e){if(!runnerOn()||(e&&e.target&&e.target.closest&&e.target.closest("button")))return;clearTimeout(spT);spT=setTimeout(function(){if(runnerOn())window.MISHKA_SPRINT=true},160)}\n'
+                  '  setTimeout(function(){try{if(typeof loadThree==="function"&&!window.THREE)loadThree(function(){})}catch(_){}},1800);\n'
+              )
+              assert txt.count(old_sprint) == 1, "sprint block not found once"
+              txt = txt.replace(old_sprint, new_sprint, 1)
+
+              idx_path.write_text(txt, encoding="utf-8")
+
           script_close = "<" + "/script>"
           checked = 0
           for attrs, body in re.findall(
               r"<script(\s[^>]*)?>(.*?)" + script_close,
-              idx_txt,
+              txt,
               re.DOTALL | re.IGNORECASE,
           ):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
@@ -149,13 +148,13 @@ jobs:
               finally:
                   tpath.unlink(missing_ok=True)
 
-          print(f"OK v812 | crash mult sync + RESETTING fix | js checked: {checked}")
+          print(f"OK v813 | runner 3D fixed | js checked: {checked}")
           PY
 
       - name: Commit updated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add index.html bot.py
-          git diff --cached --quiet || git commit -m "Fix v812 crash multiplier sync and RESETTING flash"
+          git add index.html
+          git diff --cached --quiet || git commit -m "Apply v813 Runner 3D physics, sprint, and spawn fixes"
           git push
