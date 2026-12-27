@@ -2745,7 +2745,7 @@ function addObs(lane){const kinds=['tree','snowman','ice'];
 const k=kinds[Math.floor(Math.random()*kinds.length)];
 const m=k==='tree'?mkTree():k==='snowman'?mkSnowman():mkIce();
 m.position.set(LANE_X[lane],0,-95);r3d.scene.add(m);
-r3d.obs.push({m:m,lane:lane,h:m.userData.h,done:false})}
+r3d.obs.push({m:m,kind:k,lane:lane,h:m.userData.h,done:false})}
 function spawnObs(){ /* v813: runner overhaul */
 const farZ=r3d.obs.reduce((mn,o)=>Math.min(mn,o.m.position.z),0);
 if(r3d.obs.length&&farZ>-74)return;
@@ -2831,7 +2831,7 @@ if(e.code==='Space'||e.code==='ArrowUp'){doJump();e.preventDefault()}
 else if(e.code==='ArrowLeft')laneShift(-1);
 else if(e.code==='ArrowRight')laneShift(1)});
 
-function runnerHit(o){dieRunner()}
+function runnerHit(o){const mp={tree:'ёлка',snowman:'снеговик',ice:'ледяной шип'};window.__v817Hit=(o&&mp[o.kind])||'препятствие';dieRunner()}
 
 function dieRunner(){rOver=true;
 musicStop();stopRainAudio();sfx('boom');haptic('heavy');
@@ -7507,7 +7507,7 @@ maskAllBalancesNow();
     if (R.shared || !window.THREE) return R.shared;
     const T = window.THREE;
     R.shared = {
-      logGeo: new T.CylinderGeometry(0.18, 0.2, 1.55, 8),
+      logGeo: new T.CylinderGeometry(0.24, 0.26, 1.68, 10),
       logMat: new T.MeshStandardMaterial({ color: 0x6d4226, roughness: 0.92 }),
       archPillar: new T.BoxGeometry(0.22, 1.85, 0.22),
       archTop: new T.BoxGeometry(1.75, 0.42, 0.34),
@@ -7531,7 +7531,7 @@ maskAllBalancesNow();
     if (!window.THREE || typeof r3d === "undefined" || !r3d.ready || !r3d.scene) return;
     const T = window.THREE;
     if (!R.rails.length && typeof LANE_X !== "undefined") {
-      const railMat = new T.MeshBasicMaterial({ color: 0xbfd8f5, transparent: true, opacity: 0.55 });
+      const railMat = new T.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.48 });
       LANE_X.forEach((lx) => {
         [-0.22, 0.22].forEach((dx) => {
           const m = new T.Mesh(new T.PlaneGeometry(0.08, 220), railMat);
@@ -7546,7 +7546,7 @@ maskAllBalancesNow();
       const sm = new T.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 });
       for (let i = 0; i < 3; i++) {
         const seg = new T.Mesh(new T.BoxGeometry(0.18 - i * 0.03, 0.08, 0.24), sm);
-        seg.position.set(0, 1.08 - i * 0.04, -0.34 - i * 0.2);
+        seg.position.set(0, 1.08 - i * 0.03, 0.30 + i * 0.16);
         r3d.bear.add(seg);
         R.scarf.push(seg);
       }
@@ -7682,7 +7682,7 @@ maskAllBalancesNow();
     const box = document.getElementById("v816-go-stats");
     if (box) {
       const meters = Math.floor((typeof dist !== "undefined" ? dist : 0) * 0.25);
-      box.textContent = "Дистанция: " + meters + " м · Близких проходов: " + R.nearCount + " · Причина: " + R.lastHit;
+      box.textContent = "Дистанция: " + meters + " м · Близких проходов: " + R.nearCount + " · Причина: " + (window.__v817Hit || R.lastHit);
     }
     setTimeout(() => {
       if (typeof rOver !== "undefined" && rOver) {
@@ -7736,7 +7736,7 @@ maskAllBalancesNow();
     const dx = e.touches[0].clientX - R.tx0;
     const dy = e.touches[0].clientY - R.ty0;
     if (Math.abs(dx) >= thr && Math.abs(dx) >= Math.abs(dy)) {
-      R.moved = true; window.laneShift(dx > 0 ? 1 : -1);
+      R.moved = true; /* v817: runner feel fix */
     } else if (dy >= thr) {
       R.moved = true; R.slideUntil = performance.now() + 520;
       if (typeof onG !== "undefined" && !onG && typeof bearVy !== "undefined") {
@@ -7819,8 +7819,8 @@ maskAllBalancesNow();
     }
 
     R.scarf.forEach((seg, i) => {
-      seg.position.x = Math.sin(runPhase * 1.4 - i * 0.9) * (0.06 + i * 0.04);
-      seg.position.y = 1.06 - i * 0.03 + Math.cos(runPhase * 1.6 - i) * 0.03;
+      seg.position.x = Math.sin(runPhase * 1.1 - i * 0.55) * (0.025 * (i + 1));
+      seg.position.y = 1.07 - i * 0.025 + Math.cos(runPhase * 1.2 - i * 0.5) * 0.015;
     });
     if (R.ringMesh && R.ringMesh.material.opacity > 0.01) {
       R.ringScale += 0.14; R.ringMesh.scale.setScalar(R.ringScale);
