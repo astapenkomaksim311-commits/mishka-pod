@@ -26,8 +26,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run patch_ref_url.py
-        run: python patch_ref_url.py
+      - name: Run patch_crash_v800.py
+        run: python patch_crash_v800.py
 
       - name: Commit updated files
         run: |
