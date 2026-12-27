@@ -2600,8 +2600,8 @@ def patch_bot(path: Path) -> None:
             count=1,
         )
         src = re.sub(
-            r"def cr_proof_of\(idx\):[\s\S]*?    return \{[^\n]+\}",
-            NEW_CR_PROOF_FN,
+            r"def cr_proof_of\(idx\):[\s\S]*?\n(?=\S)",
+            NEW_CR_PROOF_FN + "\n\n",
             src,
             count=1,
         )
