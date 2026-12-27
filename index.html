@@ -8003,5 +8003,71 @@ maskAllBalancesNow();
 })();
 /* @V818:CLEAN_RUNNER:END */
 </script>
+<style id="v819-polish-css">#game-over{background:rgba(20,27,45,.94)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:22px!important;box-shadow:0 20px 50px rgba(0,0,0,.45)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff!important}#game-over button{border-radius:999px!important;height:44px!important;font-weight:800!important}#game-over button:first-of-type{border:0!important;color:#0b1220!important;background:linear-gradient(90deg,#2ee59d 0%,#38bdf8 52%,#8b5cf6 100%)!important}</style>
+<script>
+/* @V819:POLISH:START */
+(() => {
+  "use strict";
+  if (window.__v819Loaded) return;
+  window.__v819Loaded = 1;
+
+  let styled = false;
+  function tune3D() {
+    if (styled || typeof r3d === "undefined" || !r3d.ready || !r3d.scene) return;
+    styled = true;
+    try {
+      if (r3d.ren) {
+        r3d.ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+        if ("toneMappingExposure" in r3d.ren) r3d.ren.toneMappingExposure = 0.92;
+      }
+      r3d.scene.traverse((obj) => {
+        if (!obj || !obj.isMesh || !obj.material) return;
+        const g = obj.geometry;
+        const isFlatCircle = g && (g.type === "CircleGeometry" || g.type === "RingGeometry" || g.type === "SphereGeometry");
+        if (isFlatCircle && obj.position && obj.position.y > 4 && obj.position.z < -20) {
+          obj.visible = false;
+          return;
+        }
+        const m = obj.material;
+        if (m.isLight) return;
+        if (m.color && m.color.getHex) {
+          const hex = m.color.getHex();
+          if (hex === 0xfef08a || hex === 0xfff7ed || hex === 0xfde68a) {
+            if (obj.position && obj.position.y > 3) obj.visible = false;
+          }
+        }
+      });
+      r3d.scene.children.forEach((ch) => {
+        if (ch && ch.isDirectionalLight) ch.intensity = Math.min(ch.intensity || 1, 0.85);
+        else if (ch && ch.isHemisphereLight) ch.intensity = Math.min(ch.intensity || 1, 0.72);
+        else if (ch && ch.isAmbientLight) ch.intensity = Math.min(ch.intensity || 0.6, 0.35);
+      });
+      if (r3d.bear) {
+        r3d.bear.traverse((part) => {
+          if (!part || !part.isMesh || !part.material || !part.material.color) return;
+          const c = part.material.color;
+          if (c.r > 0.75 && c.g < 0.45 && c.b < 0.45) {
+            c.setHex(0xdc2626);
+          } else if (c.r > 0.42 && c.g > 0.24 && c.b > 0.1 && !(c.r > 0.9 && c.g > 0.9 && c.b > 0.9)) {
+            c.setHex(0x7c4319);
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  const origStart = window.startRunner;
+  if (typeof origStart === "function") {
+    window.startRunner = function () {
+      styled = false;
+      const res = origStart.apply(this, arguments);
+      setTimeout(tune3D, 30);
+      return res;
+    };
+  }
+  setTimeout(tune3D, 250);
+})();
+/* @V819:POLISH:END */
+</script>
 </body>
 </html>
