@@ -1245,6 +1245,16 @@ def cr_state_response(user, ms):
         if p:
             my_stars = int(p.get("stars", 0) or 0)
     hist = [cr_mult_of(idx - 1 - k) for k in range(20) if idx - 1 - k >= 0]
+    history_items = [
+        {
+            "idx": idx - 1 - k,
+            "mult": cr_mult_of(idx - 1 - k),
+            "commit": cr_proof_of(idx - 1 - k)["commit"],
+            "proof": cr_proof_of(idx - 1 - k)["proof"],
+        }
+        for k in range(20)
+        if idx - 1 - k >= 0
+    ]
     last_idx = idx - 1
     last_m = cr_mult_of(last_idx) if last_idx >= 0 else 1.01
     return {"ok": True, "now": ms, "idx": idx,
@@ -1253,7 +1263,7 @@ def cr_state_response(user, ms):
             "phase": phase, "t": t, "left": left,
             "mult": m, "rate": rate,
             "nextMs": left, "bets": bets, "me": my, "wallet": my_stars,
-            "hist": hist, "online": online,
+            "hist": hist, "historyItems": history_items, "online": online,
             "start": start, "schedule": sched,
             "commit": cr_proof_of(idx)["commit"],
             "lastProof": cr_proof_of(last_idx)["proof"] if last_idx >= 0 else ""}
