@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v814 disable vertical swipe collapse in Runner 3D
+      - name: Apply v815 prevent forceShow menu overlay over Runner 3D
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -37,48 +37,47 @@ jobs:
           idx_path = Path("index.html")
           txt = idx_path.read_text(encoding="utf-8")
 
-          marker = "/* v814: lock vertical swipe */"
+          marker = "/* v815: guard forceShow */"
           if marker not in txt:
-              # 1. Выключаем нативное сворачивание шторки Telegram Mini App при старте
-              old_tg = "try{tg.expand();tg.ready();\n"
-              new_tg = (
-                  f"try{{tg.expand();tg.ready(); {marker}\n"
-                  "if(typeof tg.disableVerticalSwipes==='function')tg.disableVerticalSwipes();\n"
+              old_force = (
+                  '    var m = document.getElementById("menu");\n'
+                  "    if (m) {\n"
+                  '      m.style.display = "flex";\n'
+                  '      m.style.opacity = "1";\n'
+                  '      m.style.visibility = "visible";\n'
+                  "    }\n"
               )
-              assert txt.count(old_tg) == 1, "tg.expand block not found once"
-              txt = txt.replace(old_tg, new_tg, 1)
+              new_force = (
+                  f"    {marker}\n"
+                  "    var busy = (typeof isRunner !== 'undefined' && isRunner) ||\n"
+                  "      (typeof isCrash !== 'undefined' && isCrash) ||\n"
+                  "      (typeof isTower !== 'undefined' && isTower) ||\n"
+                  "      (typeof isArena !== 'undefined' && isArena);\n"
+                  '    var m = document.getElementById("menu");\n'
+                  "    if (m && !busy) {\n"
+                  '      m.style.display = "flex";\n'
+                  '      m.style.opacity = "1";\n'
+                  '      m.style.visibility = "visible";\n'
+                  "    }\n"
+              )
+              assert txt.count(old_force) == 1, "forceShow block not found once"
+              txt = txt.replace(old_force, new_force, 1)
 
-              # 2. Повторно блокируем свайп вниз и системный touch-action на 3D-канвасе при входе в Раннер
-              old_start = "function startRunner(){sfx('click');\n"
-              new_start = (
-                  "function startRunner(){sfx('click');\n"
-                  "try{if(typeof tg.disableVerticalSwipes==='function')tg.disableVerticalSwipes()}catch(_){}\n"
+              txt = txt.replace(
+                  "position:absolute;inset:0;width:100vw;height:100vh;z-index:5;",
+                  "position:absolute;inset:0;width:100vw;height:100vh;z-index:21;",
+                  1,
               )
-              assert txt.count(old_start) == 1, "startRunner not found once"
-              txt = txt.replace(old_start, new_start, 1)
+              txt = txt.replace(
+                  "#runner-hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:none;flex-direction:column;align-items:center;gap:4px;z-index:12;",
+                  "#runner-hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:none;flex-direction:column;align-items:center;gap:4px;z-index:24;",
+                  1,
+              )
 
-              old_cv3 = "z-index:5;background:linear-gradient(#8ec9f5 0%,#bfe0f7 45%,#eaf5fd 100%);display:none';"
-              new_cv3 = "z-index:5;touch-action:none;overscroll-behavior:none;background:linear-gradient(#8ec9f5 0%,#bfe0f7 45%,#eaf5fd 100%);display:none';"
-              assert txt.count(old_cv3) == 1, "r3d.cv3 style not found once"
-              txt = txt.replace(old_cv3, new_cv3, 1)
-
-              # 3. Переводим touchmove Раннера на {passive: false} и гасим нативный жест через e.preventDefault()
-              old_mv = (
-                  "document.addEventListener('touchmove',e=>{if(!isRunner||!touchOn||swiped)return;\n"
-                  "const t=e.touches[0];const dx=t.clientX-tX0,dy=t.clientY-tY0;\n"
-                  "if(Math.abs(dx)>26&&Math.abs(dx)>=Math.abs(dy)){swiped=true;laneShift(dx>0?1:-1)}\n"
-                  "else if(dy>34&&!onG){swiped=true;bearVy=Math.min(bearVy,-.28)}},{passive:true});\n"
-              )
-              new_mv = (
-                  "document.addEventListener('touchmove',e=>{if(!isRunner||!touchOn)return;\n"
-                  "if(e.cancelable)e.preventDefault();\n"
-                  "if(swiped)return;\n"
-                  "const t=e.touches[0];const dx=t.clientX-tX0,dy=t.clientY-tY0;\n"
-                  "if(Math.abs(dx)>26&&Math.abs(dx)>=Math.abs(dy)){swiped=true;laneShift(dx>0?1:-1)}\n"
-                  "else if(dy>28&&!onG){swiped=true;bearVy=Math.min(bearVy,-.32)}},{passive:false});\n"
-              )
-              assert txt.count(old_mv) == 1, "touchmove block not found once"
-              txt = txt.replace(old_mv, new_mv, 1)
+              old_toast = "else{toast('Загружаю 3D-мир…');\n"
+              new_toast = "else{\n"
+              if old_toast in txt:
+                  txt = txt.replace(old_toast, new_toast, 1)
 
               idx_path.write_text(txt, encoding="utf-8")
 
@@ -108,7 +107,7 @@ jobs:
               finally:
                   tpath.unlink(missing_ok=True)
 
-          print(f"OK v814 | vertical swipe locked | js checked: {checked}")
+          print(f"OK v815 | forceShow guarded & z-index fixed | js checked: {checked}")
           PY
 
       - name: Commit updated files
@@ -116,5 +115,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "Fix v814 disable vertical swipe collapse in Runner 3D"
+          git diff --cached --quiet || git commit -m "Fix v815 prevent menu overlay during Runner 3D"
           git push
