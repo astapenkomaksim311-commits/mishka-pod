@@ -2141,7 +2141,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     for r in (() if found else (base, os.getcwd(), '/app', os.path.dirname(base), '/data')):
                         if r and os.path.isdir(r) and r not in roots:
                             roots.append(r)
-                    found = None
+                    # v811: keep newest found index.html
                     for r in roots:
                         for dirpath, dirnames, filenames in os.walk(r):
                             if dirpath[len(r):].count(os.sep) > 3:
