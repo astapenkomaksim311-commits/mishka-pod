@@ -1527,6 +1527,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #cr-bets{touch-action:pan-y}
 .modal,#ar-players,#cr-bets{touch-action:pan-y}
 </style>
+<style id="v808-fixed-close">.close-modal{position:fixed!important;top:calc(12px + env(safe-area-inset-top))!important;right:12px!important;z-index:90!important}</style>
 </head>
 <body>
 <div id="mishka-boot" style="position:fixed;inset:0;z-index:999999;background:#070d1f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .28s ease">
@@ -5454,6 +5455,7 @@ maskAllBalancesNow();
       const wrapW = track.parentElement ? track.parentElement.clientWidth : 320;
       const step = 86;
       const offset = -(winIdx * step + 39 - wrapW / 2);
+      void track.offsetWidth;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           track.style.transition = "transform 4.2s cubic-bezier(0.08, 0.9, 0.14, 1)";
@@ -7238,52 +7240,87 @@ maskAllBalancesNow();
 /* @V802:CRASH:JS:START */
 (() => {
   "use strict";
-  if (window.__c802Loaded) return;
-  window.__c802Loaded = 1;
+  if (window.__c808Loaded) return;
+  window.__c808Loaded = 1;
 
+  const FRAG_PREFIX = "https://nft.fragment.com/gift/";
+  const LOTTIE_SRCS = ["https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js", "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"];
   const NFT_GIFTS = [
-    { id: "stellarrocket-10726", baseTilt: -0.68 },
-    { id: "stellarrocket-117000", baseTilt: -0.68 },
-    { id: "stellarrocket-68951", baseTilt: -0.68 }
+    { id: "stellarrocket-10726", name: "Clever Bird", baseTilt: -0.62, size: 128 },
+    { id: "stellarrocket-117000", name: "Fishing Cat", baseTilt: -0.64, size: 128 },
+    { id: "stellarrocket-68951", name: "Ruby Sparkle", baseTilt: -0.66, size: 124 }
   ];
+
   const jsonCache = new Map();
-  let lottieReady = Boolean(window.lottie);
-  let lottieLoading = false;
   let activeGiftId = "";
   let activeAnim = null;
+  let lottieLoading = false;
 
-  function ensureLottieLib() {
-    if (window.lottie) {
-      lottieReady = true;
+  function ensureLottieLib(cb) {
+    if (window.lottie && typeof window.lottie.loadAnimation === "function") {
+      if (cb) cb();
       return;
     }
-    if (lottieLoading) return;
+    if (lottieLoading) {
+      if (cb) setTimeout(() => ensureLottieLib(cb), 120);
+      return;
+    }
     lottieLoading = true;
-    const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js";
-    s.onload = () => { lottieReady = Boolean(window.lottie); };
-    s.onerror = () => { lottieLoading = false; };
-    document.head.appendChild(s);
+    const tryNext = (i) => {
+      if (i >= LOTTIE_SRCS.length) {
+        lottieLoading = false;
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = LOTTIE_SRCS[i];
+      s.onload = () => {
+        lottieLoading = false;
+        if (cb) cb();
+      };
+      s.onerror = () => tryNext(i + 1);
+      document.head.appendChild(s);
+    };
+    tryNext(0);
+  }
+
+  function isBackdropLayer(ly, compW, compH) {
+    if (!ly || typeof ly !== "object") return false;
+    const nm = String(ly.nm || "").toLowerCase();
+    if (
+      nm.includes("backdrop") ||
+      nm.includes("background") ||
+      nm.includes("pattern") ||
+      nm === "bg" ||
+      nm.startsWith("bg_") ||
+      nm.endsWith("_bg")
+    ) {
+      return true;
+    }
+    if (ly.ty === 1) {
+      const sw = Number(ly.sw || 0);
+      const sh = Number(ly.sh || 0);
+      if (sw >= compW * 0.85 && sh >= compH * 0.85) return true;
+    }
+    return false;
   }
 
   function stripNftBackdrop(data) {
-    if (!data || typeof data !== "object") return data;
+    if (!data || typeof data !== "object") return null;
     const copy = JSON.parse(JSON.stringify(data));
+    const cw = Number(copy.w || 512);
+    const ch = Number(copy.h || 512);
     if (Array.isArray(copy.layers)) {
-      copy.layers = copy.layers.filter((ly) => {
-        const nm = String((ly && ly.nm) || "").toLowerCase();
-        if (nm.includes("backdrop") || nm.includes("background") || nm.includes("pattern") || nm.includes("bg")) {
-          return false;
-        }
-        return true;
+      copy.layers.forEach((ly) => {
+        if (isBackdropLayer(ly, cw, ch)) ly.hd = true;
       });
     }
     if (Array.isArray(copy.assets)) {
       copy.assets.forEach((as) => {
         if (as && Array.isArray(as.layers)) {
-          as.layers = as.layers.filter((ly) => {
-            const nm = String((ly && ly.nm) || "").toLowerCase();
-            return !(nm.includes("backdrop") || nm.includes("background") || nm.includes("pattern"));
+          const aw = Number(as.w || cw);
+          const ah = Number(as.h || ch);
+          as.layers.forEach((ly) => {
+            if (isBackdropLayer(ly, aw, ah)) ly.hd = true;
           });
         }
       });
@@ -7293,38 +7330,39 @@ maskAllBalancesNow();
 
   async function loadNftJson(giftId) {
     if (jsonCache.has(giftId)) return jsonCache.get(giftId);
+    const base = typeof API !== "undefined" ? API : "";
     const urls = [
-      (typeof API !== "undefined" ? API : "") + "/api/nft_lottie?id=" + encodeURIComponent(giftId),
-      "https://nft.fragment.com/gift/" + encodeURIComponent(giftId) + ".lottie.json"
+      base + "/api/nft_lottie?id=" + encodeURIComponent(giftId),
+      FRAG_PREFIX + encodeURIComponent(giftId) + ".lottie.json"
     ];
     for (const u of urls) {
       try {
-        const res = await fetch(u);
+        const res = await fetch(u, { cache: "force-cache" });
         if (!res.ok) continue;
         const raw = await res.json();
-        const cleaned = stripNftBackdrop(raw);
-        jsonCache.set(giftId, cleaned);
-        return cleaned;
+        if (raw && Array.isArray(raw.layers)) {
+          const cleaned = stripNftBackdrop(raw);
+          if (cleaned) {
+            jsonCache.set(giftId, cleaned);
+            return cleaned;
+          }
+        }
       } catch (_) {}
     }
     return null;
   }
 
-  ensureLottieLib();
-  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });
-
   function mountRealNft(el, gift) {
-    if (activeGiftId === gift.id && activeAnim) return;
+    if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;
     activeGiftId = gift.id;
-    ensureLottieLib();
-    loadNftJson(gift.id).then((animData) => {
-      if (activeGiftId !== gift.id) return;
-      if (activeAnim) {
-        try { activeAnim.destroy(); } catch (_) {}
-        activeAnim = null;
-      }
-      el.innerHTML = "";
-      if (animData && window.lottie) {
+    ensureLottieLib(() => {
+      loadNftJson(gift.id).then((animData) => {
+        if (activeGiftId !== gift.id || !animData || !window.lottie) return;
+        if (activeAnim) {
+          try { activeAnim.destroy(); } catch (_) {}
+          activeAnim = null;
+        }
+        el.innerHTML = "";
         activeAnim = window.lottie.loadAnimation({
           container: el,
           renderer: "svg",
@@ -7336,9 +7374,14 @@ maskAllBalancesNow();
             clearCanvas: true
           }
         });
-      }
+        const svg = el.querySelector("svg");
+        if (svg) svg.style.background = "transparent";
+      });
     });
   }
+
+  ensureLottieLib();
+  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });
 
   window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
     const stage = document.querySelector(".c8-stage");
@@ -7354,12 +7397,15 @@ maskAllBalancesNow();
       return;
     }
     const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];
+    const sz = gift.size || 126;
+    el.style.width = sz + "px";
+    el.style.height = sz + "px";
     mountRealNft(el, gift);
     el.style.opacity = "1";
     const rot = tangentAng - gift.baseTilt;
     el.style.transform =
-      "translate3d(" + (x - 61).toFixed(1) + "px," +
-      (y - 61).toFixed(1) + "px,0) rotate(" +
+      "translate3d(" + (x - sz / 2).toFixed(1) + "px," +
+      (y - sz / 2).toFixed(1) + "px,0) rotate(" +
       rot.toFixed(4) + "rad)";
   };
 })();

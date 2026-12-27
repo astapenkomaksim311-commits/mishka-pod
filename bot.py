@@ -2363,7 +2363,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
             elif self.path.startswith("/api/nft_lottie"):
                 try:
-                    gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "")
+                    gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "").strip().lower()
                 except Exception:
                     gid = ""
                 allowed = {
@@ -2374,25 +2374,26 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if gid not in allowed:
                     self._reply(404, b'{"ok": false}')
                     return
+                os.makedirs(GIFT_IMG_DIR, exist_ok=True)
                 cache_path = os.path.join(GIFT_IMG_DIR, gid + ".lottie.json")
                 raw_json = b""
-                if os.path.exists(cache_path) and os.path.getsize(cache_path) > 200:
+                if os.path.exists(cache_path) and os.path.getsize(cache_path) > 500:
                     with open(cache_path, "rb") as f:
                         raw_json = f.read()
                 else:
                     try:
                         req = urllib.request.Request(
                             "https://nft.fragment.com/gift/" + gid + ".lottie.json",
-                            headers={"User-Agent": "Mozilla/5.0"},
+                            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
                         )
-                        with urllib.request.urlopen(req, timeout=15) as resp:
+                        with urllib.request.urlopen(req, timeout=20) as resp:
                             raw_json = resp.read()
-                        if raw_json:
+                        if raw_json and b'"layers"' in raw_json:
                             with open(cache_path, "wb") as f:
                                 f.write(raw_json)
                     except Exception as le:
                         print("nft_lottie fetch error:", gid, le)
-                if raw_json:
+                if raw_json and b'"layers"' in raw_json:
                     self._reply(200, raw_json, "application/json; charset=utf-8")
                 else:
                     self._reply(502, b'{"ok": false}')
