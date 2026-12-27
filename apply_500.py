@@ -186,7 +186,7 @@ JS_500 = r"""
     haptics: true,
     volume: 0.65,
     hideNick: false,
-    quickBets:,
+    quickBets: new Array(10, 50, 100, 500),
     pinnedModes: ["crash", "tower", "wheel"]
   }, safeStorage.get(STORAGE_KEY, {}));
 
