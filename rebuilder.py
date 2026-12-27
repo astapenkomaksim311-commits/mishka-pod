@@ -2389,8 +2389,8 @@ button:active:not(:disabled) { transform: scale(0.97); }
     }
 
     var els = [$("die-m0"), $("die-m1"), $("die-b0"), $("die-b1")];
-    var myDice = Array.isArray(r.myDice) && r.myDice.length >= 2 ? r.myDice :;
-    var botDice = Array.isArray(r.botDice) && r.botDice.length >= 2 ? r.botDice :;
+    var myDice = Array.isArray(r.myDice) && r.myDice.length >= 2 ? r.myDice : Array(1, 1);
+    var botDice = Array.isArray(r.botDice) && r.botDice.length >= 2 ? r.botDice : Array(1, 1);
     var t0 = performance.now();
     var dur = 750;
     var lastTick = 0;
