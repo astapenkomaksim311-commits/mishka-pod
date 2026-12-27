@@ -1,218 +1,184 @@
 #!/usr/bin/env python3
-# Автофикс краша: URL-правки (v803) + точный кэшаут/дисплей (v804).
-# Запускать из папки, где лежат bot.py и index.html.
-# Скрипт идемпотентный: повторный запуск ничего не ломает.
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 
-# ---------- 1. URL-правки (v803) ----------
-proto = "https:" + "/" * 2
-frag_host = ".".join(["nft", "fragment", "com"])
-frag_prefix = f'"{proto}{frag_host}/gift/"'
 
-cdn_host = ".".join(["cdnjs", "cloudflare", "com"])
-lottie_url = f'"{proto}{cdn_host}/ajax/libs/lottie-web/5.12.2/lottie.min.js"'
+def replace_once(txt: str, old: str, new: str, marker: str, label: str) -> str:
+    if marker in txt:
+        return txt
+    count = txt.count(old)
+    if count != 1:
+        raise RuntimeError(f"[{label}] ожидалось 1 вхождение, найдено {count}")
+    return txt.replace(old, new, 1)
+
+
+def strip_comment_section(txt: str, start_tag: str, end_tag: str) -> str:
+    pattern = re.escape(start_tag) + r".*?" + re.escape(end_tag) + r"\s*"
+    return re.sub(pattern, "", txt, flags=re.DOTALL)
+
 
 bot_path = Path("bot.py")
-bot_txt = bot_path.read_text(encoding="utf-8")
-bot_txt = re.sub(r'"https:[^"]*fragment\.com[^"]*"\s*\+\s*gid', f"{frag_prefix} + gid", bot_txt)
-
 idx_path = Path("index.html")
+
+bot_txt = bot_path.read_text(encoding="utf-8")
 idx_txt = idx_path.read_text(encoding="utf-8")
-idx_txt = re.sub(
-    r's\.src\s*=\s*"https:[^"]*cloudflare\.com[^"]*";',
-    f"s.src = {lottie_url};",
-    idx_txt,
-)
-idx_txt = re.sub(
-    r'"https:[^"]*fragment\.com[^"]*"\s*\+\s*encodeURIComponent\(giftId\)',
-    f"{frag_prefix} + encodeURIComponent(giftId)",
-    idx_txt,
-)
+before_bytes = len(idx_txt.encode("utf-8"))
 
-# ---------- 2. Замены v804 (идемпотентные: маркер проверяется первым) ----------
-def apply(txt, old, new, done_marker, name):
-    if done_marker in txt:
-        return txt
-    n = txt.count(old)
-    assert n == 1, f"[{name}] ожидалось 1 вхождение, найдено {n}"
-    return txt.replace(old, new)
-
-# ---- bot.py ----
-bot_txt = apply(
+# 1. bot.py: единое округление множителя с клиентом (round вместо floor)
+bot_txt = replace_once(
     bot_txt,
-    '                # Льготное окно 250мс на сетевой пинг при нажатии «Забрать»\n',
-    '                try:\n'
-    '                    _seen_raw = data.get("seen")\n'
-    '                    seen = round(max(1.0, min(25.0, float(_seen_raw))), 2) if _seen_raw is not None else 0.0\n'
-    '                except Exception:\n'
-    '                    seen = 0.0\n'
-    '                # Льготное окно 700мс на сетевой пинг при нажатии «Забрать»\n',
-    'data.get("seen")',
-    "bot: seen-parse",
+    "    return math.floor(m * 100) / 100.0\n",
+    "    return round(m, 2)  # v807: sync round with client\n",
+    "v807: sync round with client",
+    "bot: cr_mult_from_t round",
 )
-bot_txt = apply(bot_txt, "cr_phase(ms - 250)", "cr_phase(ms - 700)", "cr_phase(ms - 700)", "bot: grace-phase")
-bot_txt = apply(bot_txt, "ms = ms - 250", "ms = ms - 700", "ms = ms - 700", "bot: grace-ms")
-bot_txt = apply(
+bot_txt = replace_once(
     bot_txt,
-    '                    mx = m\n'
-    '                    win = int(b["amt"] * mx)\n',
-    '                    if seen >= 1.0:\n'
-    '                        mx = min(seen, m)\n'
-    '                    else:\n'
-    '                        mx = m\n'
-    '                    win = int(b["amt"] * mx)\n',
-    "mx = min(seen, m)",
-    "bot: payout-by-seen",
+    "    return min(cr_mult_of(idx), math.floor(m * 100) / 100.0)\n",
+    "    return min(cr_mult_of(idx), round(m, 2))  # v807: cr_mult_at round\n",
+    "v807: cr_mult_at round",
+    "bot: cr_mult_at round",
 )
 
-# ---- index.html ----
-idx_txt = apply(
-    idx_txt,
-    '  let cashoutBusy = false;\n'
-    '  let queuedBet = null;\n',
-    '  let cashoutBusy = false;\n'
-    '  let pendingMult = 0;\n'
-    '  let queuedBet = null;\n',
-    "let pendingMult = 0;",
-    "idx: pending-var",
+# 2. bot.py: выносим проверку zeroed2 из-под `if _ch:`
+bot_txt = replace_once(
+    bot_txt,
+    "    if _ch:\n"
+    "        save_json(PROMOS_FILE, PROMOS)\n"
+    '        reset = load_json(RESET_FILE, {"zeroed2": False})\n'
+    '        if not reset.get("zeroed2"):\n'
+    "            for p in PLAYERS.values():\n"
+    '                p["best"] = 0\n'
+    '                p["seasonPts"] = 0\n'
+    "        save_players()\n"
+    '        save_json(RESET_FILE, {"zeroed2": True})\n'
+    '        print("records reset to 0 for all players")\n',
+    "    if _ch:\n"
+    "        save_json(PROMOS_FILE, PROMOS)\n"
+    '    reset = load_json(RESET_FILE, {"zeroed2": False})  # v807: reset check\n'
+    '    if not reset.get("zeroed2"):\n'
+    "        for p in PLAYERS.values():\n"
+    '            p["best"] = 0\n'
+    '            p["seasonPts"] = 0\n'
+    "        save_players()\n"
+    '        save_json(RESET_FILE, {"zeroed2": True})\n'
+    '        print("records reset to 0 for all players")\n',
+    "v807: reset check",
+    "bot: load_all zeroed2 indent",
 )
-idx_txt = apply(
+
+# 3. index.html: удаляем перекрытые мёртвые слои до @V800
+idx_txt = strip_comment_section(
     idx_txt,
-    '    return Math.max(1.0, Math.floor(100 * raw) / 100);\n'
-    '  }\n',
-    '    return Math.max(1.0, Math.floor(100 * raw) / 100);\n'
-    '  }\n'
-    '\n'
-    '  function curMult() {\n'
-    '    if (fsm !== "FLYING") return 1.0;\n'
-    '    const offMs = srvNow() - roundStart;\n'
-    '    const flyElapsed = Math.min(roundFlyMs, Math.max(0, offMs - BET_WINDOW_MS));\n'
-    '    return Math.min(roundCrashMult, multFromMs(flyElapsed));\n'
-    '  }\n',
-    "function curMult()",
-    "idx: curMult",
+    "<!-- ===== MISHKA UPGRADES · FIX АВАТАРОК №2: без дёрганья в краше ===== -->",
+    "<!-- ===== /MISHKA UPGRADES · FIX АВАТАРОК №2 ===== -->",
 )
-idx_txt = apply(
+idx_txt = strip_comment_section(
     idx_txt,
-    '        btn.className = "cash";\n'
-    '        btn.textContent = "Забрать " + (activeBet * liveMult).toFixed(2) + " ⭐";\n',
-    '        btn.className = "cash";\n'
-    '        if (cashoutBusy) {\n'
-    '          btn.textContent = "Забираю " + (activeBet * pendingMult).toFixed(2) + " ⭐…";\n'
-    '        } else {\n'
-    '          btn.textContent = "Забрать " + (activeBet * liveMult).toFixed(2) + " ⭐";\n'
-    '        }\n',
-    '"Забираю "',
-    "idx: cta-freeze",
+    "<!-- ===== MISHKA UPGRADES · ВОЛНА 3 · КОСТИ-ДУЭЛЬ ===== -->",
+    "<!-- ===== /MISHKA UPGRADES · ВОЛНА 3 ===== -->",
 )
-idx_txt = apply(
+idx_txt = strip_comment_section(
     idx_txt,
-    '    cashoutBusy = true;\n'
-    '    const r = await apiPost("/api/crash/cashout", {\n'
-    '      initData: getInitData(),\n'
-    '      idx: roundIdx\n'
-    '    });\n',
-    '    cashoutBusy = true;\n'
-    '    pendingMult = liveMult;\n'
-    '    updateCta();\n'
-    '    const r = await apiPost("/api/crash/cashout", {\n'
-    '      initData: getInitData(),\n'
-    '      idx: roundIdx,\n'
-    '      seen: pendingMult\n'
-    '    });\n',
-    "seen: pendingMult",
-    "idx: cashout-request",
+    "<!-- ===== ПАКЕТ 320 · ТОЧНАЯ СЦЕНА КРАША 1-В-1 ПО ВИДЕО (ОТСЧЁТ + GO, СЕВЕРНОЕ СИЯНИЕ, ЦЕНТРАЛЬНЫЙ ПОЛЁТ, ДУГА В СОПЛО И ЗВЕЗДА-ВЗРЫВ) ===== -->",
+    "<!-- ===== /ПАКЕТ 320 ===== -->",
 )
-idx_txt = apply(
+
+# Убираем лишние пустые строки (3+ подряд -> 2)
+idx_txt = re.sub(r"\n{3,}", "\n\n", idx_txt)
+
+# 4. index.html: живое обновление множителей в видимой ленте #c8-list
+idx_txt = replace_once(
     idx_txt,
-    '      saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });\n'
-    '      playChord(true);\n'
-    '      tgHaptic("success");\n'
-    '      paintTopBalance();\n'
-    '      updateCta();\n'
-    '      renderFeed();\n'
-    '    }\n',
-    '      saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });\n'
-    '      playChord(true);\n'
-    '      tgHaptic("success");\n'
-    '      paintTopBalance();\n'
-    '      updateCta();\n'
-    '      renderFeed();\n'
-    '    } else {\n'
-    '      pendingMult = 0;\n'
-    '      if (!(r && (r.error === "closed" || r.error === "nobet"))) {\n'
-    '        toast("Не удалось забрать, пробую ещё раз", true);\n'
-    '        updateCta();\n'
-    '      }\n'
-    '    }\n',
-    "пробую ещё раз",
-    "idx: cashout-fail",
+    "  function paintFeedMults() {\n"
+    '    if (fsm !== "FLYING" || !liveRows.length) return;\n'
+    '    const cells = document.querySelectorAll(".cb-mult");\n'
+    "    if (!cells.length) return;\n"
+    '    const txt = "x" + liveMult.toFixed(2);'
+    "    const n = Math.min(cells.length, liveRows.length);\n"
+    "    for (let i = 0; i < n; i++) {\n"
+    "      if (liveRows[i].cash) continue;\n"
+    "      if (cells[i].textContent !== txt) cells[i].textContent = txt;\n"
+    "    }\n"
+    "  }\n",
+    "  function paintFeedMults() { // v807: c8-list live mults\n"
+    '    if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;\n'
+    '    const rows = document.querySelectorAll("#c8-list .c8-row");\n'
+    "    if (!rows.length) return;\n"
+    '    const txt = liveMult.toFixed(2) + "×";\n'
+    "    const n = Math.min(rows.length, liveRows.length);\n"
+    "    for (let i = 0; i < n; i++) {\n"
+    "      if (liveRows[i].cash) continue;\n"
+    '      const span = rows[i].querySelector("span:last-child");\n'
+    "      if (span && span.textContent !== txt) span.textContent = txt;\n"
+    "    }\n"
+    "  }\n",
+    "v807: c8-list live mults",
+    "idx: paintFeedMults selector",
 )
-idx_txt = apply(
+
+# 5. index.html: убираем дубли camScale / ensureHum после ветки взрыва
+idx_txt = replace_once(
     idx_txt,
-    '    pollBusy = true;\n'
-    '    lastPollAt = Date.now();\n',
-    '    pollBusy = true;\n'
-    '    lastPollAt = Date.now();\n'
-    '    const pollT0 = Date.now();\n',
-    "const pollT0 = Date.now();",
-    "idx: poll-t0",
+    "        ensureHum();\n"
+    "        paintFeedMults();\n"
+    "      }\n"
+    "      camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);\n"
+    "      ensureHum();\n",
+    "        ensureHum();\n"
+    "        paintFeedMults();\n"
+    "      } // v807: no post-boom hum\n",
+    "v807: no post-boom hum",
+    "idx: remove duplicate ensureHum",
 )
-idx_txt = apply(
+
+# 6. index.html: убираем дублирующее присваивание в pollServer
+idx_txt = replace_once(
     idx_txt,
-    '        srvOffset = Number(r.now) - Date.now();\n',
-    '        srvOffset = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);\n',
-    "Math.round((pollT0 + Date.now()) / 2)",
-    "idx: srv-offset",
+    "        if (r.lastMult != null) rLastServerMult = Number(r.lastMult);\n"
+    "        if (fsm === 'CRASHED' && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) crashDisplayMult = Number(r.lastMult);\n",
+    "        if (r.lastMult != null) rLastServerMult = Number(r.lastMult); // v807: dedupe\n",
+    "v807: dedupe",
+    "idx: dedupe crashDisplayMult in pollServer",
 )
-idx_txt = apply(
-    idx_txt,
-    '      smoothMultDisplay += (liveMult - smoothMultDisplay) * Math.min(1, dt * 16);\n',
-    '      smoothMultDisplay = liveMult;\n',
-    'smoothMultDisplay = liveMult;\n',
-    "idx: smooth-off",
-)
-idx_txt = apply(
-    idx_txt,
-    '      c.fillText(Math.max(1.0, Math.min(liveMult, smoothMultDisplay)).toFixed(2) + "×", w * 0.5, h * 0.45);\n',
-    '      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);\n',
-    'c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);',
-    "idx: canvas-mult",
-)
+
+# 7. index.html: корректный SVG namespace (включая починку варианта без слэша)
+svg_ns = 'xmlns="' + "http://w3.org" + '/2000/svg"'
+idx_txt = idx_txt.replace('xmlns="http://w3.org"', svg_ns)
+idx_txt = idx_txt.replace('xmlns="http://w3.org2000"', svg_ns)
 
 bot_path.write_text(bot_txt, encoding="utf-8")
 idx_path.write_text(idx_txt, encoding="utf-8")
 
-# ---------- 3. Проверки ----------
+after_bytes = len(idx_txt.encode("utf-8"))
+
+# Проверка синтаксиса Python и всех inline-скриптов JS
 subprocess.run([sys.executable, "-m", "py_compile", str(bot_path)], check=True)
-ok = 0
-for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)</script>", idx_txt, re.DOTALL | re.IGNORECASE):
+checked = 0
+for attrs, body in re.findall(
+    r"<script(\s[^>]*)?>(.*?)</script>", idx_txt, re.DOTALL | re.IGNORECASE
+):
     if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
         continue
-    if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE):
+    if re.search(
+        r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE
+    ):
         continue
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".js", delete=False, encoding="utf-8"
+    ) as tmp:
         tmp.write(body)
         tpath = Path(tmp.name)
     try:
         subprocess.run(["node", "--check", str(tpath)], check=True)
-        ok += 1
+        checked += 1
     finally:
         tpath.unlink(missing_ok=True)
 
-assert "https:https:" not in bot_txt and "https:https:" not in idx_txt
-assert f"{frag_prefix} + gid" in bot_txt
-assert f"{frag_prefix} + encodeURIComponent(giftId)" in idx_txt
-assert f"s.src = {lottie_url};" in idx_txt
-assert 'data.get("seen")' in bot_txt and "cr_phase(ms - 700)" in bot_txt and "mx = min(seen, m)" in bot_txt
-assert "let pendingMult = 0;" in idx_txt and "seen: pendingMult" in idx_txt
-assert "Math.round((pollT0 + Date.now()) / 2)" in idx_txt and "c.fillText(liveMult.toFixed(2)" in idx_txt
-
-print(f"OK | script checked: {ok}")
-print("BOT:", frag_prefix)
-print("CDN:", lottie_url)
-print("CRASH v804: seen-вывод, окно 700мс, точный дисплей — применены")
+print(
+    f"OK v807 | index.html: {before_bytes} -> {after_bytes} B "
+    f"(saved {before_bytes - after_bytes} B) | scripts checked: {checked}"
+)
