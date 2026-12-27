@@ -749,9 +749,23 @@ def patch_bot(py_text: str) -> str:
         py_text,
         flags=re.DOTALL,
     )
-    lines = py_text.splitlines(keepends=True)
+    raw_lines = py_text.splitlines(keepends=True)
+    fixed_lines: list[str] = []
+    for i, line in enumerate(raw_lines):
+        fixed_lines.append(line)
+        s = line.strip()
+        if s.startswith(("if ", "elif ")) and s.endswith(":"):
+            indent = len(line) - len(line.lstrip(" \t"))
+            j = i + 1
+            while j < len(raw_lines) and (not raw_lines[j].strip() or raw_lines[j].lstrip().startswith("#")):
+                j += 1
+            next_indent = (len(raw_lines[j]) - len(raw_lines[j].lstrip(" \t"))) if j < len(raw_lines) else 0
+            if j >= len(raw_lines) or next_indent <= indent:
+                print(f"Исправлен пустой if на строке {i + 1}: {s}")
+                fixed_lines.append((" " * (indent + 4)) + "pass\n")
+
     insert_at = 0
-    for i, line in enumerate(lines):
+    for i, line in enumerate(fixed_lines):
         stripped = line.strip()
         if i == 0 and stripped.startswith("#!"):
             insert_at = i + 1
@@ -761,8 +775,8 @@ def patch_bot(py_text: str) -> str:
             insert_at = i + 1
         elif stripped and not stripped.startswith("#"):
             break
-    prefix = "".join(lines[:insert_at])
-    suffix = "".join(lines[insert_at:])
+    prefix = "".join(fixed_lines[:insert_at])
+    suffix = "".join(fixed_lines[insert_at:])
     return f"{prefix}{BOT_HOOK}\n\n{suffix.lstrip()}"
 
 
