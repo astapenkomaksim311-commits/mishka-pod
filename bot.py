@@ -1011,6 +1011,18 @@ def cr_proof_of(idx):
         "proof": digest,
         "crash_point": cr_mult_of(idx),
     }
+
+def _claim_req_once(uid, data, scope):  # v807: idempotent reqId
+    if LEDGER_500 is None or not isinstance(data, dict):
+        return True
+    raw = str(data.get("reqId") or "").strip()[:64]
+    if not raw:
+        return True
+    try:
+        return bool(LEDGER_500.claim_once(int(uid), f"req:{scope}:{raw}"))
+    except Exception as e:
+        print("claim_req_once error:", e)
+        return True
 # @FIX500:LEDGER:END
 
 def cr_hash(n):
@@ -2726,6 +2738,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if int(me.get("stars", 0) or 0) < price:
                         self._reply(200, b'{"ok": false, "error": "stars"}')
                         return
+                    if not _claim_req_once(uid, data, "case_open"):  # v807: case reqId
+                        self._reply(200, b'{"ok": false, "error": "duplicate"}')
+                        return
                     me["stars"] = int(me.get("stars", 0) or 0) - price
                     win = _case_roll(tier)
                     if win:
@@ -2789,6 +2804,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     if int(me.get("stars", 0) or 0) < stake:
                         self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId
+                        self._reply(200, b'{"ok": false, "error": "duplicate"}')
                         return
                     chance = min(0.95, max(0.01, (stake / float(g["price"])) * UPG_EDGE))
                     seed = os.urandom(8).hex()
@@ -2926,6 +2944,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     if int(me.get("stars", 0) or 0) < bet:
                         self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    if not _claim_req_once(uid, data, "dice"):  # v807: dice reqId
+                        self._reply(200, b'{"ok": false, "error": "duplicate"}')
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - bet
                     me["ts"] = time.time()
