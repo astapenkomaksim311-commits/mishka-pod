@@ -2745,10 +2745,13 @@ const k=kinds[Math.floor(Math.random()*kinds.length)];
 const m=k==='tree'?mkTree():k==='snowman'?mkSnowman():mkIce();
 m.position.set(LANE_X[lane],0,-95);r3d.scene.add(m);
 r3d.obs.push({m:m,lane:lane,h:m.userData.h,done:false})}
-function spawnObs(){addObs(Math.floor(Math.random()*3));
-if(Math.random()<.3){let k2=Math.floor(Math.random()*3);
-while(k2===r3d.obs[r3d.obs.length-1].lane)k2=Math.floor(Math.random()*3);
-addObs(k2)}}
+function spawnObs(){ /* v813: runner overhaul */
+const farZ=r3d.obs.reduce((mn,o)=>Math.min(mn,o.m.position.z),0);
+if(r3d.obs.length&&farZ>-74)return;
+const freeLane=Math.floor(Math.random()*3);
+const blocked=[0,1,2].filter(l=>l!==freeLane);
+addObs(blocked[Math.floor(Math.random()*blocked.length)]);
+if(Math.random()<.38)addObs(blocked[0]===r3d.obs[r3d.obs.length-1].lane?blocked[1]:blocked[0])}
 
 function burst3d(x,y,z,c,n){const T=window.THREE;const col=new T.Color(c);
 for(let i=0;i<n;i++){const s=new T.Mesh(new T.BoxGeometry(.08,.08,.08),new T.MeshBasicMaterial({color:col}));
@@ -2811,8 +2814,9 @@ document.addEventListener('touchstart',e=>{if(!isRunner||rOver||paused)return;
 if(e.target&&e.target.closest('button'))return;
 const t=e.touches[0];runnerJump(t.clientX,t.clientY)},{passive:true});
 document.addEventListener('touchmove',e=>{if(!isRunner||!touchOn||swiped)return;
-const t=e.touches[0];const dx=t.clientX-tX0;
-if(Math.abs(dx)>28){swiped=true;laneShift(dx>0?1:-1)}},{passive:true});
+const t=e.touches[0];const dx=t.clientX-tX0,dy=t.clientY-tY0;
+if(Math.abs(dx)>26&&Math.abs(dx)>=Math.abs(dy)){swiped=true;laneShift(dx>0?1:-1)}
+else if(dy>34&&!onG){swiped=true;bearVy=Math.min(bearVy,-.28)}},{passive:true});
 let lastTouchEndAt=0;
 document.addEventListener('touchend',()=>{if(!isRunner||!touchOn)return;touchOn=false;lastTouchEndAt=Date.now();
 if(!swiped&&Date.now()-tT0<260)doJump()});
@@ -2881,7 +2885,7 @@ t.m.position.x=side*(3.8+Math.random()*3.5)}}
 for(let i=r3d.obs.length-1;i>=0;i--){const o=r3d.obs[i];o.m.position.z+=v;
 if(o.m.position.z>12){r3d.scene.remove(o.m);r3d.obs.splice(i,1);continue}
 if(o.lane===bearLane){
-if(Math.abs(o.m.position.z)<.75&&bearY<o.h-.06)runnerHit(o)}}
+if(Math.abs(o.m.position.z)<.56&&Math.abs(bearX-LANE_X[o.lane])<.68&&bearY<o.h-.14)runnerHit(o)}}
 r3d.tracks.forEach(t=>{t.position.z+=v;if(t.position.z>8)t.position.z-=90});
 r3d.hills.forEach(h=>{h.position.z+=v*.96;if(h.position.z>14)h.position.z-=238});
 bearVy-=.013;bearY+=bearVy;
@@ -2922,6 +2926,8 @@ function updateRunnerHud(){$('rh-score').innerText='🏆 Счёт: '+Math.floor(
 $('rh-best').innerText='Рекорд: '+Math.floor(state.best||0)}
 
 function drawRunner(){if(!r3d.ready)return;
+const wantFov=(!rOver&&window.MISHKA_SPRINT)?70:62;
+if(Math.abs(r3d.cam.fov-wantFov)>.08){r3d.cam.fov+=(wantFov-r3d.cam.fov)*.12;r3d.cam.updateProjectionMatrix()}
 const camX=bearX*.55,camY=2.9+bearY*.25,camZ=6.4;
 r3d.cam.position.x+=(camX-r3d.cam.position.x)*.12;
 r3d.cam.position.y+=(camY-r3d.cam.position.y)*.1;
@@ -2938,8 +2944,9 @@ lookX=bx;lookY=Math.max(.4,r3d.bear.position.y+.7);lookZ=bz;
 if(!r3d.deadRest){
 r3d.deadVy-=.011;
 r3d.bear.position.y+=r3d.deadVy;
-r3d.bear.position.z+=.045;
-r3d.bear.rotation.z=Math.min(1.45,r3d.bear.rotation.z+.075);
+r3d.bear.position.z=Math.min(1.2,r3d.bear.position.z+.025);
+r3d.bear.rotation.x+=(-.22-r3d.bear.rotation.x)*.14;
+r3d.bear.rotation.z+=(1.52-r3d.bear.rotation.z)*.14;
 if(r3d.bear.position.y<=0){r3d.bear.position.y=0;
 if(r3d.deadVy<-.06){r3d.deadVy=-r3d.deadVy*.3;burst3d(bx,.1,bz,'#ffffff',6)}
 else{r3d.deadVy=0;r3d.deadRest=true;burst3d(bx,.15,bz,'#ffffff',8)}}}}
@@ -3187,7 +3194,8 @@ document.addEventListener('gesturestart',function(e){e.preventDefault()});
 (function(){
   var spT=null;
   function runnerOn(){var h=document.getElementById("runner-hud");return !!(h&&h.offsetParent!==null)}
-  function spOn(e){if(!runnerOn()||(e&&e.target&&e.target.closest&&e.target.closest("button")))return;clearTimeout(spT);spT=setTimeout(function(){if(runnerOn())window.MISHKA_SPRINT=true},250)}
+  function spOn(e){if(!runnerOn()||(e&&e.target&&e.target.closest&&e.target.closest("button")))return;clearTimeout(spT);spT=setTimeout(function(){if(runnerOn())window.MISHKA_SPRINT=true},160)}
+  setTimeout(function(){try{if(typeof loadThree==="function"&&!window.THREE)loadThree(function(){})}catch(_){}},1800);
   function spOff(){clearTimeout(spT);window.MISHKA_SPRINT=false}
   ["pointerdown","touchstart"].forEach(function(ev){document.addEventListener(ev,spOn,{passive:true,capture:true})});
   ["pointerup","pointercancel","touchend","touchcancel"].forEach(function(ev){document.addEventListener(ev,spOff,{passive:true,capture:true})});
