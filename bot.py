@@ -961,6 +961,58 @@ def _get_crash_secret():
         return BOT_TOKEN
 
 CRASH_SECRET = _get_crash_secret()
+
+# @FIX500:LEDGER:START
+from pathlib import Path
+
+LEDGER_500 = (
+    _runtime_500.SafeLedger(Path("/data/ledger_500.db"))
+    if _runtime_500 is not None
+    else None
+)
+
+
+def _sync_ledger_balance(uid, target_stars, reason="sync", req_id=None):
+    if LEDGER_500 is None:
+        return True
+    try:
+        uid_int = int(uid)
+        want_units = _runtime_500.to_units(max(0, int(target_stars or 0)))
+        with LEDGER_500._lock, LEDGER_500._connect() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO accounts (user_id, balance_units) VALUES (?, ?)",
+                (uid_int, want_units),
+            )
+            row = conn.execute(
+                "SELECT balance_units FROM accounts WHERE user_id = ?",
+                (uid_int,),
+            ).fetchone()
+            cur_units = int(row[0]) if row else want_units
+        delta = want_units - cur_units
+        if delta != 0:
+            res = LEDGER_500.apply_delta(uid_int, delta, reason, req_id=req_id)
+            return bool(res.get("ok"))
+        return True
+    except Exception as e:
+        print("ledger sync error:", e)
+        return True
+
+
+def cr_proof_of(idx):
+    if _runtime_500 is not None:
+        return _runtime_500.crash_proof(CRASH_SECRET, "round_v2", int(idx))
+    digest = hmac.new(
+        CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256
+    ).hexdigest()
+    return {
+        "round_id": "round_v2",
+        "nonce": int(idx),
+        "commit": hashlib.sha256(digest.encode()).hexdigest(),
+        "proof": digest,
+        "crash_point": cr_mult_of(idx),
+    }
+# @FIX500:LEDGER:END
+
 def cr_hash(n):
     h = n & 0xFFFFFFFF
     h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
@@ -1202,7 +1254,9 @@ def cr_state_response(user, ms):
             "mult": m, "rate": rate,
             "nextMs": left, "bets": bets, "me": my, "wallet": my_stars,
             "hist": hist, "online": online,
-            "start": start, "schedule": sched}
+            "start": start, "schedule": sched,
+            "commit": cr_proof_of(idx)["commit"],
+            "lastProof": cr_proof_of(last_idx)["proof"] if last_idx >= 0 else ""}
 
 
 def tw_safe(seed, floor):
@@ -1288,6 +1342,13 @@ def ensure_season():
 
 def validate_init_data(init_data):
     try:
+        if _runtime_500 is not None:
+            pairs = _runtime_500.verify_telegram_init_data(
+                init_data, BOT_TOKEN, max_age_sec=86400 * 7
+            )
+            if not pairs:
+                return None
+            return json.loads(pairs.get("user", "{}"))
         pairs = dict(parse_qsl(init_data, keep_blank_values=True))
         given_hash = pairs.pop("hash", None)
         if not given_hash:
@@ -1295,7 +1356,7 @@ def validate_init_data(init_data):
         dcs = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
         secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
         calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
-        if calc != given_hash:
+        if not hmac.compare_digest(calc, given_hash):
             return None
         auth_ts = int(pairs.get("auth_date", 0) or 0)
         if auth_ts <= 0 or abs(time.time() - auth_ts) > 86400 * 7:
@@ -2109,11 +2170,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
-                    pass
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
                 if MAINTENANCE and int(user.get("id", 0)) != ADMIN_ID:
                     self._reply(503, json.dumps({"ok": False, "error": "maintenance", "message": "Бот обновляется"}, ensure_ascii=False).encode("utf-8"))
-                    return
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
                 uname = (user.get("username") or "").lstrip("@")
@@ -3076,6 +3136,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if me.get("dailyDay") == day:
                         self._reply(200, b'{"ok": false, "error": "claimed"}')
                         return
+                    if LEDGER_500 is not None and not LEDGER_500.claim_once(int(uid), f"daily:{day}"):
+                        self._reply(200, b'{"ok": false, "error": "claimed"}')
+                        return
                     streak = (int(me.get("dailyStreak", 0) or 0) + 1) if me.get("dailyDay") == yday else 1
                     streak = min(7, max(1, streak))
                     reward = 21 if streak == 7 else streak
@@ -3101,6 +3164,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     if me.get("wheelDay") == day:
+                        self._reply(200, b'{"ok": false, "error": "claimed"}')
+                        return
+                    if LEDGER_500 is not None and not LEDGER_500.claim_once(int(uid), f"wheel:{day}"):
                         self._reply(200, b'{"ok": false, "error": "claimed"}')
                         return
                     r = random.random() * 100.0
@@ -3199,6 +3265,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - amt
                     rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
+                    _sync_ledger_balance(uid, me["stars"], reason=f"crash_bet_{idx}", req_id=data.get("reqId"))
                     qprog(uid, "crash", 1)
                     save_players()
                     stars = me["stars"]
@@ -3239,6 +3306,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["stars"] = int(me.get("stars", 0) or 0) + win
                     me["ts"] = time.time()
                     b["cash"] = mx
+                    _sync_ledger_balance(uid, me["stars"], reason=f"crash_win_{idx}", req_id=data.get("reqId"))
                     if mx >= 1.30:
                         _pass_add_xp(uid, b["amt"] * 0.2)
                     save_players()
@@ -3284,6 +3352,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     done = me.setdefault("achDone", [])
                     if aid in done:
                         self._reply(200, json.dumps({"ok": True, "already": True, "stars": int(me.get("stars", 0) or 0)}).encode("utf-8"))
+                        return
+                    if LEDGER_500 is not None and not LEDGER_500.claim_once(int(uid), f"ach:{aid}"):
+                        self._reply(200, b'{"ok": false, "error": "claimed"}')
                         return
                     done.append(aid)
                     me["stars"] = int(me.get("stars", 0) or 0) + rew
