@@ -1,3 +1,10 @@
+# @APPLY500:PY:START
+try:
+    import bot_runtime_500 as _runtime_500
+except Exception:
+    _runtime_500 = None
+# @APPLY500:PY:END
+
 import telebot
 import json
 import os
@@ -2102,6 +2109,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
+                    pass
                 if MAINTENANCE and int(user.get("id", 0)) != ADMIN_ID:
                     self._reply(503, json.dumps({"ok": False, "error": "maintenance", "message": "Бот обновляется"}, ensure_ascii=False).encode("utf-8"))
                     return
