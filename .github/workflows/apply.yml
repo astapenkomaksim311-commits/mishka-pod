@@ -21,36 +21,141 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Fix found reset in bot.py
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Apply v812 exact crash sync and RESETTING render fix
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
           import subprocess
           import sys
+          import tempfile
 
           bot_path = Path("bot.py")
-          txt = bot_path.read_text(encoding="utf-8")
-          old = (
-              "                        if r and os.path.isdir(r) and r not in roots:\n"
-              "                            roots.append(r)\n"
-              "                    found = None\n"
-          )
-          new = (
-              "                        if r and os.path.isdir(r) and r not in roots:\n"
-              "                            roots.append(r)\n"
-              "                    # v811: keep newest found index.html\n"
-          )
-          if old in txt:
-              txt = txt.replace(old, new, 1)
-              bot_path.write_text(txt, encoding="utf-8")
+          idx_path = Path("index.html")
+
+          bot_txt = bot_path.read_text(encoding="utf-8")
+          idx_txt = idx_path.read_text(encoding="utf-8")
+
+          # 1. bot.py: ceil в cr_fly_ms, чтобы клиент не обрывал полёт на 0.01-0.10x раньше точки краша
+          m_fly = "# v812: ceil fly_ms"
+          if m_fly not in bot_txt:
+              old_fly = "    return int(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000)\n"
+              new_fly = f"    return int(math.ceil(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000.0))  {m_fly}\n"
+              assert bot_txt.count(old_fly) == 1, "cr_fly_ms line not found once"
+              bot_txt = bot_txt.replace(old_fly, new_fly, 1)
+
+          # 2. index.html: синхронное обновление crashDisplayMult и истории #c8-strip строго по roundIdx
+          m_sync = "/* v812: exact crash hist sync */"
+          if m_sync not in idx_txt:
+              old_poll_crash = (
+                  '        if (fsm === "CRASHED" && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {\n'
+                  "          crashDisplayMult = Number(r.lastMult);\n"
+                  "        }\n"
+              )
+              new_poll_crash = (
+                  f"        {m_sync}\n"
+                  "        const exactHist = histItems.find((x) => Number(x.idx) === crashedRoundIdx);\n"
+                  '        if ((fsm === "CRASHED" || fsm === "RESETTING") && exactHist) {\n'
+                  "          crashDisplayMult = Number(exactHist.mult);\n"
+                  '        } else if ((fsm === "CRASHED" || fsm === "RESETTING") && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {\n'
+                  "          crashDisplayMult = Number(r.lastMult);\n"
+                  "        }\n"
+              )
+              assert idx_txt.count(old_poll_crash) == 1, "old_poll_crash not found once"
+              idx_txt = idx_txt.replace(old_poll_crash, new_poll_crash, 1)
+
+          # 3. index.html: убираем вспышку белых цифр в фазе RESETTING и поднимаем множитель выше кривой
+          m_rst = "/* v812: no white flash on RESETTING */"
+          if m_rst not in idx_txt:
+              old_draw_text = (
+                  "    } else if (isCrashPhase) {\n"
+                  '      c.fillStyle = "#ff5d7a";\n'
+                  '      c.font = "900 14px system-ui, sans-serif";\n'
+                  '      c.fillText("CRASHED @", w * 0.5, h * 0.35);\n'
+                  '      c.font = "900 44px system-ui, sans-serif";\n'
+                  '      c.fillText(crashDisplayMult.toFixed(2) + "×", w * 0.5, h * 0.5);\n'
+                  "    } else {\n"
+                  '      c.fillStyle = "#ffffff";\n'
+                  '      c.shadowColor = "rgba(56, 232, 255, 0.45)";\n'
+                  "      c.shadowBlur = 18;\n"
+                  '      c.font = "900 48px system-ui, sans-serif";\n'
+                  '      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);\n'
+                  "      c.shadowBlur = 0;\n"
+                  "      if (isCashed) {\n"
+                  '        c.fillStyle = "#2ff5b2";\n'
+                  '        c.font = "900 14px system-ui, sans-serif";\n'
+                  '        c.fillText("Забрано " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", w * 0.5, h * 0.6);\n'
+                  "      }\n"
+                  "    }\n"
+              )
+              new_draw_text = (
+                  f'    }} else if (isCrashPhase || fsm === "RESETTING") {{ {m_rst}\n'
+                  '      c.globalAlpha = fsm === "RESETTING" ? 0.35 : 1;\n'
+                  '      c.fillStyle = "#ff5d7a";\n'
+                  '      c.font = "900 13px system-ui, sans-serif";\n'
+                  '      c.fillText("CRASHED @", w * 0.5, h * 0.14);\n'
+                  '      c.font = "900 42px system-ui, sans-serif";\n'
+                  '      c.fillText(crashDisplayMult.toFixed(2) + "×", w * 0.5, h * 0.25);\n'
+                  "      c.globalAlpha = 1;\n"
+                  "    } else {\n"
+                  '      c.fillStyle = "#ffffff";\n'
+                  '      c.shadowColor = "rgba(56, 232, 255, 0.45)";\n'
+                  "      c.shadowBlur = 18;\n"
+                  '      c.font = "900 46px system-ui, sans-serif";\n'
+                  '      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.24);\n'
+                  "      c.shadowBlur = 0;\n"
+                  "      if (isCashed) {\n"
+                  '        c.fillStyle = "#2ff5b2";\n'
+                  '        c.font = "900 13px system-ui, sans-serif";\n'
+                  '        c.fillText("Забрано " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", w * 0.5, h * 0.36);\n'
+                  "      }\n"
+                  "    }\n"
+              )
+              assert idx_txt.count(old_draw_text) == 1, "old_draw_text not found once"
+              idx_txt = idx_txt.replace(old_draw_text, new_draw_text, 1)
+
+          bot_path.write_text(bot_txt, encoding="utf-8")
+          idx_path.write_text(idx_txt, encoding="utf-8")
+
           subprocess.run([sys.executable, "-m", "py_compile", str(bot_path)], check=True)
-          print("OK v811 | found preserved")
+          script_close = "<" + "/script>"
+          checked = 0
+          for attrs, body in re.findall(
+              r"<script(\s[^>]*)?>(.*?)" + script_close,
+              idx_txt,
+              re.DOTALL | re.IGNORECASE,
+          ):
+              if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
+                  continue
+              if re.search(
+                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
+                  attrs or "",
+                  re.IGNORECASE,
+              ):
+                  continue
+              with tempfile.NamedTemporaryFile(
+                  "w", suffix=".js", delete=False, encoding="utf-8"
+              ) as tmp:
+                  tmp.write(body)
+                  tpath = Path(tmp.name)
+              try:
+                  subprocess.run(["node", "--check", str(tpath)], check=True)
+                  checked += 1
+              finally:
+                  tpath.unlink(missing_ok=True)
+
+          print(f"OK v812 | crash mult sync + RESETTING fix | js checked: {checked}")
           PY
 
       - name: Commit updated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py
-          git diff --cached --quiet || git commit -m "Fix v811 keep newest index.html path"
+          git add index.html bot.py
+          git diff --cached --quiet || git commit -m "Fix v812 crash multiplier sync and RESETTING flash"
           git push
