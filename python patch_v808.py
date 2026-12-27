@@ -5,31 +5,36 @@ import subprocess
 import sys
 import tempfile
 
+proto = "https:" + "/" * 2
+frag_prefix = proto + ".".join(["nft", "fragment", "com"]) + "/gift/"
+lottie_cdn_1 = proto + ".".join(["cdnjs", "cloudflare", "com"]) + "/ajax/libs/lottie-web/5.12.2/lottie.min.js"
+lottie_cdn_2 = proto + ".".join(["cdn", "jsdelivr", "net"]) + "/npm/lottie-web@5.12.2/build/player/lottie.min.js"
+
 bot_path = Path("bot.py")
 idx_path = Path("index.html")
 
 bot_txt = bot_path.read_text(encoding="utf-8")
 idx_txt = idx_path.read_text(encoding="utf-8")
 
-# 1. bot.py: надёжная загрузка и кэш NFT Lottie JSON для 3 твоих ракет (без падения при пустом кэше)
+# 1. bot.py: надёжная загрузка и кэш NFT Lottie JSON для 3 ракет
 old_lottie_block = re.search(
     r'elif self\.path\.startswith\("/api/nft_lottie"\):.*?(?=\n\s*elif self\.path\.startswith\("/api/giftimg"\):)',
     bot_txt,
     flags=re.DOTALL,
 )
 if old_lottie_block:
-    new_lottie_block = '''elif self.path.startswith("/api/nft_lottie"):
+    new_lottie_block = f'''elif self.path.startswith("/api/nft_lottie"):
                 try:
                     gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "").strip().lower()
                 except Exception:
                     gid = ""
-                allowed = {
+                allowed = {{
                     "stellarrocket-10726",
                     "stellarrocket-117000",
                     "stellarrocket-68951",
-                }
+                }}
                 if gid not in allowed:
-                    self._reply(404, b'{"ok": false}')
+                    self._reply(404, b'{{"ok": false}}')
                     return
                 os.makedirs(GIFT_IMG_DIR, exist_ok=True)
                 cache_path = os.path.join(GIFT_IMG_DIR, gid + ".lottie.json")
@@ -40,8 +45,8 @@ if old_lottie_block:
                 else:
                     try:
                         req = urllib.request.Request(
-                            "https://fragment.com" + gid + ".lottie.json",
-                            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+                            "{frag_prefix}" + gid + ".lottie.json",
+                            headers={{"User-Agent": "Mozilla/5.0", "Accept": "application/json"}},
                         )
                         with urllib.request.urlopen(req, timeout=20) as resp:
                             raw_json = resp.read()
@@ -53,22 +58,22 @@ if old_lottie_block:
                 if raw_json and b'"layers"' in raw_json:
                     self._reply(200, raw_json, "application/json; charset=utf-8")
                 else:
-                    self._reply(502, b'{"ok": false}')'''
+                    self._reply(502, b'{{"ok": false}}')'''
     bot_txt = bot_txt[:old_lottie_block.start()] + new_lottie_block + bot_txt[old_lottie_block.end():]
 
-# 2. index.html: заменяем @V802 на версию с прозрачным фоном (ly.hd = true вместо удаления parent-слоёв),
-#    бесконечной петлёй (loop: true, autoplay: true), повторной попыткой при догрузке lottie-web
-#    и точным углом наклона для каждой из 3 твоих NFT-ракет
-v802_new = """/* @V802:CRASH:JS:START */
-(() => {
+# 2. index.html: прозрачный фон (ly.hd = true), бесконечная анимация и полные URL
+v802_new = f"""/* @V802:CRASH:JS:START */
+(() => {{
   "use strict";
   if (window.__c808Loaded) return;
   window.__c808Loaded = 1;
 
+  const FRAG_PREFIX = "{frag_prefix}";
+  const LOTTIE_SRCS = ["{lottie_cdn_1}", "{lottie_cdn_2}"];
   const NFT_GIFTS = [
-    { id: "stellarrocket-10726", name: "Clever Bird", baseTilt: -0.62, size: 128 },
-    { id: "stellarrocket-117000", name: "Fishing Cat", baseTilt: -0.64, size: 128 },
-    { id: "stellarrocket-68951", name: "Ruby Sparkle", baseTilt: -0.66, size: 124 }
+    {{ id: "stellarrocket-10726", name: "Clever Bird", baseTilt: -0.62, size: 128 }},
+    {{ id: "stellarrocket-117000", name: "Fishing Cat", baseTilt: -0.64, size: 128 }},
+    {{ id: "stellarrocket-68951", name: "Ruby Sparkle", baseTilt: -0.66, size: 124 }}
   ];
 
   const jsonCache = new Map();
@@ -76,38 +81,34 @@ v802_new = """/* @V802:CRASH:JS:START */
   let activeAnim = null;
   let lottieLoading = false;
 
-  function ensureLottieLib(cb) {
-    if (window.lottie && typeof window.lottie.loadAnimation === "function") {
+  function ensureLottieLib(cb) {{
+    if (window.lottie && typeof window.lottie.loadAnimation === "function") {{
       if (cb) cb();
       return;
-    }
-    if (lottieLoading) {
+    }}
+    if (lottieLoading) {{
       if (cb) setTimeout(() => ensureLottieLib(cb), 120);
       return;
-    }
+    }}
     lottieLoading = true;
-    const srcs = [
-      "https://cloudflare.com",
-      "https://jsdelivr.net"
-    ];
-    const tryNext = (i) => {
-      if (i >= srcs.length) {
+    const tryNext = (i) => {{
+      if (i >= LOTTIE_SRCS.length) {{
         lottieLoading = false;
         return;
-      }
+      }}
       const s = document.createElement("script");
-      s.src = srcs[i];
-      s.onload = () => {
+      s.src = LOTTIE_SRCS[i];
+      s.onload = () => {{
         lottieLoading = false;
         if (cb) cb();
-      };
+      }};
       s.onerror = () => tryNext(i + 1);
       document.head.appendChild(s);
-    };
+    }};
     tryNext(0);
-  }
+  }}
 
-  function isBackdropLayer(ly, compW, compH) {
+  function isBackdropLayer(ly, compW, compH) {{
     if (!ly || typeof ly !== "object") return false;
     const nm = String(ly.nm || "").toLowerCase();
     if (
@@ -117,110 +118,109 @@ v802_new = """/* @V802:CRASH:JS:START */
       nm === "bg" ||
       nm.startsWith("bg_") ||
       nm.endsWith("_bg")
-    ) {
+    ) {{
       return true;
-    }
-    // Полноразмерный solid-слой фона (ty === 1) — скрываем через hd=true, не ломая parent-связи
-    if (ly.ty === 1) {
+    }}
+    if (ly.ty === 1) {{
       const sw = Number(ly.sw || 0);
       const sh = Number(ly.sh || 0);
       if (sw >= compW * 0.85 && sh >= compH * 0.85) return true;
-    }
+    }}
     return false;
-  }
+  }}
 
-  function stripNftBackdrop(data) {
+  function stripNftBackdrop(data) {{
     if (!data || typeof data !== "object") return null;
     const copy = JSON.parse(JSON.stringify(data));
     const cw = Number(copy.w || 512);
     const ch = Number(copy.h || 512);
-    if (Array.isArray(copy.layers)) {
-      copy.layers.forEach((ly) => {
+    if (Array.isArray(copy.layers)) {{
+      copy.layers.forEach((ly) => {{
         if (isBackdropLayer(ly, cw, ch)) ly.hd = true;
-      });
-    }
-    if (Array.isArray(copy.assets)) {
-      copy.assets.forEach((as) => {
-        if (as && Array.isArray(as.layers)) {
+      }});
+    }}
+    if (Array.isArray(copy.assets)) {{
+      copy.assets.forEach((as) => {{
+        if (as && Array.isArray(as.layers)) {{
           const aw = Number(as.w || cw);
           const ah = Number(as.h || ch);
-          as.layers.forEach((ly) => {
+          as.layers.forEach((ly) => {{
             if (isBackdropLayer(ly, aw, ah)) ly.hd = true;
-          });
-        }
-      });
-    }
+          }});
+        }}
+      }});
+    }}
     return copy;
-  }
+  }}
 
-  async function loadNftJson(giftId) {
+  async function loadNftJson(giftId) {{
     if (jsonCache.has(giftId)) return jsonCache.get(giftId);
     const base = typeof API !== "undefined" ? API : "";
     const urls = [
       base + "/api/nft_lottie?id=" + encodeURIComponent(giftId),
-      "https://fragment.com" + encodeURIComponent(giftId) + ".lottie.json"
+      FRAG_PREFIX + encodeURIComponent(giftId) + ".lottie.json"
     ];
-    for (const u of urls) {
-      try {
-        const res = await fetch(u, { cache: "force-cache" });
+    for (const u of urls) {{
+      try {{
+        const res = await fetch(u, {{ cache: "force-cache" }});
         if (!res.ok) continue;
         const raw = await res.json();
-        if (raw && Array.isArray(raw.layers)) {
+        if (raw && Array.isArray(raw.layers)) {{
           const cleaned = stripNftBackdrop(raw);
-          if (cleaned) {
+          if (cleaned) {{
             jsonCache.set(giftId, cleaned);
             return cleaned;
-          }
-        }
-      } catch (_) {}
-    }
+          }}
+        }}
+      }} catch (_) {{}}
+    }}
     return null;
-  }
+  }}
 
-  function mountRealNft(el, gift) {
+  function mountRealNft(el, gift) {{
     if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;
     activeGiftId = gift.id;
-    ensureLottieLib(() => {
-      loadNftJson(gift.id).then((animData) => {
+    ensureLottieLib(() => {{
+      loadNftJson(gift.id).then((animData) => {{
         if (activeGiftId !== gift.id || !animData || !window.lottie) return;
-        if (activeAnim) {
-          try { activeAnim.destroy(); } catch (_) {}
+        if (activeAnim) {{
+          try {{ activeAnim.destroy(); }} catch (_) {{}}
           activeAnim = null;
-        }
+        }}
         el.innerHTML = "";
-        activeAnim = window.lottie.loadAnimation({
+        activeAnim = window.lottie.loadAnimation({{
           container: el,
           renderer: "svg",
           loop: true,
           autoplay: true,
           animationData: JSON.parse(JSON.stringify(animData)),
-          rendererSettings: {
+          rendererSettings: {{
             preserveAspectRatio: "xMidYMid meet",
             clearCanvas: true
-          }
-        });
+          }}
+        }});
         const svg = el.querySelector("svg");
         if (svg) svg.style.background = "transparent";
-      });
-    });
-  }
+      }});
+    }});
+  }}
 
   ensureLottieLib();
-  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });
+  NFT_GIFTS.forEach((g) => {{ loadNftJson(g.id); }});
 
-  window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
+  window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {{
     const stage = document.querySelector(".c8-stage");
     if (!stage) return;
     let el = document.getElementById("c8-nft-rocket");
-    if (!el) {
+    if (!el) {{
       el = document.createElement("div");
       el.id = "c8-nft-rocket";
       stage.appendChild(el);
-    }
-    if (!visible) {
+    }}
+    if (!visible) {{
       el.style.opacity = "0";
       return;
-    }
+    }}
     const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];
     const sz = gift.size || 126;
     el.style.width = sz + "px";
@@ -232,8 +232,8 @@ v802_new = """/* @V802:CRASH:JS:START */
       "translate3d(" + (x - sz / 2).toFixed(1) + "px," +
       (y - sz / 2).toFixed(1) + "px,0) rotate(" +
       rot.toFixed(4) + "rad)";
-  };
-})();
+  }};
+}})();
 /* @V802:CRASH:JS:END */"""
 
 idx_txt, n_rep = re.subn(
@@ -244,7 +244,7 @@ idx_txt, n_rep = re.subn(
 )
 assert n_rep == 1, f"Ожидался 1 блок @V802:CRASH:JS, найдено {n_rep}"
 
-# 3. index.html: принудительный reflow перед стартом анимации ленты Кейсов (фикс для iOS WebView)
+# 3. index.html: принудительный reflow перед стартом ленты Кейсов
 idx_txt = idx_txt.replace(
     "      requestAnimationFrame(() => {\n"
     "        requestAnimationFrame(() => {\n"
@@ -255,7 +255,7 @@ idx_txt = idx_txt.replace(
     '          track.style.transition = "transform 4.2s cubic-bezier(0.08, 0.9, 0.14, 1)";\n',
 )
 
-# 4. index.html: фиксируем кнопку закрытия модалок на экране, чтобы не уезжала при скролле
+# 4. index.html: фиксируем кнопку закрытия модалок
 if "#v808-fixed-close" not in idx_txt:
     idx_txt = idx_txt.replace(
         "</head>",
