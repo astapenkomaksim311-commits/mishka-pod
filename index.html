@@ -6864,6 +6864,9 @@ window.drawCrash = function() {
   let roundStart = 0;
   let roundFlyMs = 0;
   let roundCrashMult = 1.01;
+  let flyT0Local = null;
+  let flyElapsed0 = 0;
+  let boomLocalIdx = -1;
   let liveMult = 1.0;
       smoothMultDisplay = 1.0;
 
@@ -7546,6 +7549,8 @@ window.drawCrash = function() {
       roundStart = cur.start;
       roundFlyMs = cur.fly;
       roundCrashMult = Number(cur.mult || 25);
+      flyT0Local = null;
+      flyElapsed0 = 0;
       isPlaced = false;
       isCashed = false;
       cashedMult = 0;
@@ -7573,15 +7578,36 @@ window.drawCrash = function() {
     const off = ms - roundStart;
     if (off < BET_WINDOW_MS) {
       fsm = "BETTING";
+      flyT0Local = null;
       liveMult = 1.0;
       smoothMultDisplay = 1.0;
       camScale += (1.0 - camScale) * Math.min(1, dt * 8);
       stopHum();
     } else {
-      const flyElapsed = Math.min(roundFlyMs, off - BET_WINDOW_MS);
+      if (flyT0Local == null) {
+        flyT0Local = performance.now();
+        flyElapsed0 = Math.min(roundFlyMs, Math.max(0, off - BET_WINDOW_MS));
+      }
+      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));
       fsm = "FLYING";
       liveMult = Math.min(roundCrashMult, multFromMs(flyElapsed));
       smoothMultDisplay = liveMult;
+      if (flyElapsed >= roundFlyMs && boomLocalIdx !== roundIdx) {
+        boomLocalIdx = roundIdx;
+        fsm = "CRASHED";
+        crashedAtLocal = performance.now();
+        crashedRoundIdx = roundIdx;
+        crashDisplayMult = roundCrashMult;
+        if (isPlaced && !isCashed) {
+          saveMyBet({ idx: roundIdx, status: "loss", mult: crashDisplayMult, win: 0 });
+        }
+        stopHum();
+        playChord(false);
+        tgHaptic("error");
+        shakeUntil = performance.now() + 140;
+        spawnCrashShards(window.__c8Rx || 180, window.__c8Ry || 120);
+        pollServer();
+      }
       camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);
       ensureHum();
       [2, 5, 10].forEach((mMark) => {
@@ -8066,6 +8092,7 @@ window.drawCrash = function() {
       }
       el.innerHTML = "";
       if (animData && window.lottie) {
+        window.__nftLottieOk = true;
         activeAnim = window.lottie.loadAnimation({
           container: el,
           renderer: "svg",
@@ -8081,6 +8108,8 @@ window.drawCrash = function() {
     });
   }
 
+  const __svgRocketPlace = typeof window.__placeNftRocket === "function" ? window.__placeNftRocket : null;
+  window.__nftLottieOk = false;
   window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
     const stage = document.querySelector(".c8-stage");
     if (!stage) return;
@@ -8095,6 +8124,10 @@ window.drawCrash = function() {
       return;
     }
     const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];
+    if (!window.__nftLottieOk && __svgRocketPlace) {
+      __svgRocketPlace(visible, x, y, tangentAng + 0.68, idxSeed);
+      return;
+    }
     mountRealNft(el, gift);
     el.style.opacity = "1";
     const rot = tangentAng - gift.baseTilt;
@@ -8106,6 +8139,6 @@ window.drawCrash = function() {
 })();
 /* @V802:CRASH:JS:END */
 </script>
-<div class="a5-net-dot" role="status" aria-live="polite">Слабая связь…</div>
+
 </body>
 </html>
