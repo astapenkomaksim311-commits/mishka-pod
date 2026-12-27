@@ -70,7 +70,88 @@ bot_txt = replace_once(
     "bot: load_all zeroed2 indent",
 )
 
-# 3. index.html: удаляем перекрытые мёртвые слои до @V800
+# 3. bot.py: хелпер идемпотентности reqId через LEDGER_500.claim_once
+bot_txt = replace_once(
+    bot_txt,
+    "# @FIX500:LEDGER:END\n",
+    "\n"
+    "def _claim_req_once(uid, data, scope):  # v807: idempotent reqId\n"
+    "    if LEDGER_500 is None or not isinstance(data, dict):\n"
+    "        return True\n"
+    '    raw = str(data.get("reqId") or "").strip()[:64]\n'
+    "    if not raw:\n"
+    "        return True\n"
+    "    try:\n"
+    '        return bool(LEDGER_500.claim_once(int(uid), f"req:{scope}:{raw}"))\n'
+    "    except Exception as e:\n"
+    '        print("claim_req_once error:", e)\n'
+    "        return True\n"
+    "# @FIX500:LEDGER:END\n",
+    "def _claim_req_once(uid, data, scope):",
+    "bot: add _claim_req_once helper",
+)
+
+# 4. bot.py: защита от дублей в /api/case/open
+bot_txt = replace_once(
+    bot_txt,
+    '                    if int(me.get("stars", 0) or 0) < price:\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
+    "                        return\n"
+    '                    me["stars"] = int(me.get("stars", 0) or 0) - price\n'
+    "                    win = _case_roll(tier)\n",
+    '                    if int(me.get("stars", 0) or 0) < price:\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
+    "                        return\n"
+    '                    if not _claim_req_once(uid, data, "case_open"):  # v807: case reqId\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
+    "                        return\n"
+    '                    me["stars"] = int(me.get("stars", 0) or 0) - price\n'
+    "                    win = _case_roll(tier)\n",
+    "v807: case reqId",
+    "bot: /api/case/open reqId guard",
+)
+
+# 5. bot.py: защита от дублей в /api/upgrade/roll
+bot_txt = replace_once(
+    bot_txt,
+    '                    if int(me.get("stars", 0) or 0) < stake:\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
+    "                        return\n"
+    '                    chance = min(0.95, max(0.01, (stake / float(g["price"])) * UPG_EDGE))\n',
+    '                    if int(me.get("stars", 0) or 0) < stake:\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
+    "                        return\n"
+    '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
+    "                        return\n"
+    '                    chance = min(0.95, max(0.01, (stake / float(g["price"])) * UPG_EDGE))\n',
+    "v807: upgrade reqId",
+    "bot: /api/upgrade/roll reqId guard",
+)
+
+# 6. bot.py: защита от дублей в /api/dice
+bot_txt = replace_once(
+    bot_txt,
+    '                    if int(me.get("stars", 0) or 0) < bet:\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
+    "                        return\n"
+    '                    me["stars"] = int(me.get("stars", 0) or 0) - bet\n'
+    '                    me["ts"] = time.time()\n'
+    '                    _pass_add_xp(uid, bet * 0.2)\n',
+    '                    if int(me.get("stars", 0) or 0) < bet:\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
+    "                        return\n"
+    '                    if not _claim_req_once(uid, data, "dice"):  # v807: dice reqId\n'
+    '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
+    "                        return\n"
+    '                    me["stars"] = int(me.get("stars", 0) or 0) - bet\n'
+    '                    me["ts"] = time.time()\n'
+    '                    _pass_add_xp(uid, bet * 0.2)\n',
+    "v807: dice reqId",
+    "bot: /api/dice reqId guard",
+)
+
+# 7. index.html: удаляем перекрытые мёртвые слои до @V800
 idx_txt = strip_comment_section(
     idx_txt,
     "<!-- ===== MISHKA UPGRADES · FIX АВАТАРОК №2: без дёрганья в краше ===== -->",
@@ -86,11 +167,9 @@ idx_txt = strip_comment_section(
     "<!-- ===== ПАКЕТ 320 · ТОЧНАЯ СЦЕНА КРАША 1-В-1 ПО ВИДЕО (ОТСЧЁТ + GO, СЕВЕРНОЕ СИЯНИЕ, ЦЕНТРАЛЬНЫЙ ПОЛЁТ, ДУГА В СОПЛО И ЗВЕЗДА-ВЗРЫВ) ===== -->",
     "<!-- ===== /ПАКЕТ 320 ===== -->",
 )
-
-# Убираем лишние пустые строки (3+ подряд -> 2)
 idx_txt = re.sub(r"\n{3,}", "\n\n", idx_txt)
 
-# 4. index.html: живое обновление множителей в видимой ленте #c8-list
+# 8. index.html: живое обновление множителей в видимой ленте #c8-list
 idx_txt = replace_once(
     idx_txt,
     "  function paintFeedMults() {\n"
@@ -120,7 +199,7 @@ idx_txt = replace_once(
     "idx: paintFeedMults selector",
 )
 
-# 5. index.html: убираем дубли camScale / ensureHum после ветки взрыва
+# 9. index.html: убираем дубли camScale / ensureHum после ветки взрыва
 idx_txt = replace_once(
     idx_txt,
     "        ensureHum();\n"
@@ -135,7 +214,7 @@ idx_txt = replace_once(
     "idx: remove duplicate ensureHum",
 )
 
-# 6. index.html: убираем дублирующее присваивание в pollServer
+# 10. index.html: убираем дублирующее присваивание в pollServer
 idx_txt = replace_once(
     idx_txt,
     "        if (r.lastMult != null) rLastServerMult = Number(r.lastMult);\n"
@@ -145,10 +224,17 @@ idx_txt = replace_once(
     "idx: dedupe crashDisplayMult in pollServer",
 )
 
-# 7. index.html: корректный SVG namespace (включая починку варианта без слэша)
+# 11. index.html: корректный SVG namespace и генерация reqId для /api/dice
 svg_ns = 'xmlns="' + "http://w3.org" + '/2000/svg"'
 idx_txt = idx_txt.replace('xmlns="http://w3.org"', svg_ns)
 idx_txt = idx_txt.replace('xmlns="http://w3.org2000"', svg_ns)
+idx_txt = replace_once(
+    idx_txt,
+    "/\\/(bet|start|cashout|open|roll|claim|daily|wheel)$/",
+    "/\\/(bet|start|cashout|open|roll|dice|claim|daily|wheel)$/",
+    "|dice|",
+    "idx: bridge reqId for /api/dice",
+)
 
 bot_path.write_text(bot_txt, encoding="utf-8")
 idx_path.write_text(idx_txt, encoding="utf-8")
