@@ -6873,6 +6873,7 @@ window.drawCrash = function() {
   let cashedMult = 0;
   let cashedWin = 0;
   let cashoutBusy = false;
+  let pendingMult = 0;
   let queuedBet = null;
 
   let autoOn = true;
@@ -6928,6 +6929,13 @@ window.drawCrash = function() {
     const raw = Math.exp(SPEED_K * s);
     if (raw >= 25) return 25;
     return Math.max(1.0, Math.floor(100 * raw) / 100);
+  }
+
+  function curMult() {
+    if (fsm !== "FLYING") return 1.0;
+    const offMs = srvNow() - roundStart;
+    const flyElapsed = Math.min(roundFlyMs, Math.max(0, offMs - BET_WINDOW_MS));
+    return Math.min(roundCrashMult, multFromMs(flyElapsed));
   }
 
   function pillTheme(val) {
@@ -7323,7 +7331,11 @@ window.drawCrash = function() {
     } else if (fsm === "FLYING") {
       if (isPlaced && !isCashed) {
         btn.className = "cash";
-        btn.textContent = "Забрать " + (activeBet * liveMult).toFixed(2) + " ⭐";
+        if (cashoutBusy) {
+          btn.textContent = "Забираю " + (activeBet * pendingMult).toFixed(2) + " ⭐…";
+        } else {
+          btn.textContent = "Забрать " + (activeBet * liveMult).toFixed(2) + " ⭐";
+        }
       } else if (queuedBet) {
         btn.className = "queued";
         btn.textContent = "Отменить очередь (" + queuedBet.amt + " ⭐)";
@@ -7377,9 +7389,12 @@ window.drawCrash = function() {
   async function doCashoutNow() {
     if (!isPlaced || isCashed || cashoutBusy || fsm !== "FLYING") return;
     cashoutBusy = true;
+    pendingMult = liveMult;
+    updateCta();
     const r = await apiPost("/api/crash/cashout", {
       initData: getInitData(),
-      idx: roundIdx
+      idx: roundIdx,
+      seen: pendingMult
     });
     cashoutBusy = false;
     if (r && r.ok) {
@@ -7396,6 +7411,12 @@ window.drawCrash = function() {
       paintTopBalance();
       updateCta();
       renderFeed();
+    } else {
+      pendingMult = 0;
+      if (!(r && (r.error === "closed" || r.error === "nobet"))) {
+        toast("Не удалось забрать, пробую ещё раз", true);
+        updateCta();
+      }
     }
   }
 
@@ -7443,10 +7464,11 @@ window.drawCrash = function() {
     if (!active || pollBusy) return;
     pollBusy = true;
     lastPollAt = Date.now();
+    const pollT0 = Date.now();
     try {
       const r = await apiPost("/api/crash/state", { initData: getInitData() });
       if (r && r.ok) {
-        srvOffset = Number(r.now) - Date.now();
+        srvOffset = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);
         sched = Array.isArray(r.schedule) ? r.schedule : [];
         curCommit = r.commit || curCommit;
         lastProof = r.lastProof || lastProof;
@@ -7559,7 +7581,7 @@ window.drawCrash = function() {
       const flyElapsed = Math.min(roundFlyMs, off - BET_WINDOW_MS);
       fsm = "FLYING";
       liveMult = Math.min(roundCrashMult, multFromMs(flyElapsed));
-      smoothMultDisplay += (liveMult - smoothMultDisplay) * Math.min(1, dt * 16);
+      smoothMultDisplay = liveMult;
       camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);
       ensureHum();
       [2, 5, 10].forEach((mMark) => {
@@ -7717,7 +7739,7 @@ window.drawCrash = function() {
       c.shadowColor = "rgba(56, 232, 255, 0.45)";
       c.shadowBlur = 18;
       c.font = "900 48px system-ui, sans-serif";
-      c.fillText(Math.max(1.0, Math.min(liveMult, smoothMultDisplay)).toFixed(2) + "×", w * 0.5, h * 0.45);
+      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);
       c.shadowBlur = 0;
       if (isCashed) {
         c.fillStyle = "#2ff5b2";

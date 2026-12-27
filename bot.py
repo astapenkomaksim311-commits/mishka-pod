@@ -3334,11 +3334,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                     ridx = int(data.get("idx") or 0)
                 except Exception:
                     ridx = idx
-                # Льготное окно 250мс на сетевой пинг при нажатии «Забрать»
+                try:
+                    _seen_raw = data.get("seen")
+                    seen = round(max(1.0, min(25.0, float(_seen_raw))), 2) if _seen_raw is not None else 0.0
+                except Exception:
+                    seen = 0.0
+                # Льготное окно 700мс на сетевой пинг при нажатии «Забрать»
                 if (ph != "fly" or ridx != idx) and ridx == idx - 1:
-                    _, ph_grace, t_grace, _, _ = cr_phase(ms - 250)
+                    _, ph_grace, t_grace, _, _ = cr_phase(ms - 700)
                     if ph_grace == "fly":
-                        ms = ms - 250
+                        ms = ms - 700
                         idx, ph, t = ridx, "fly", t_grace
                 if ph != "fly" or ridx != idx:
                     self._reply(200, b'{"ok": false, "error": "closed"}')
@@ -3352,7 +3357,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not b or b.get("cash") is not None or not me:
                         self._reply(200, b'{"ok": false, "error": "nobet"}')
                         return
-                    mx = m
+                    if seen >= 1.0:
+                        mx = min(seen, m)
+                    else:
+                        mx = m
                     win = int(b["amt"] * mx)
                     me["stars"] = int(me.get("stars", 0) or 0) + win
                     me["ts"] = time.time()
