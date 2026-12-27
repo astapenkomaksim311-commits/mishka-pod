@@ -66,6 +66,13 @@ jobs:
               assert n == 1, f"[{name}] ожидалось 1 вхождение, найдено {n}"
               return txt.replace(old, new)
 
+          def revert(txt, old, new, name):
+              if old not in txt:
+                  return txt
+              n = txt.count(old)
+              assert n == 1, f"[{name}] ожидалось 1 вхождение, найдено {n}"
+              return txt.replace(old, new)
+
           # ---------- v804: bot.py ----------
           bot_txt = apply(
               bot_txt,
@@ -194,22 +201,8 @@ jobs:
               "Math.round((pollT0 + Date.now()) / 2)",
               "idx: srv-offset",
           )
-          idx_txt = apply(
-              idx_txt,
-              '      smoothMultDisplay += (liveMult - smoothMultDisplay) * Math.min(1, dt * 16);\n',
-              '      smoothMultDisplay = liveMult;\n',
-              'smoothMultDisplay = liveMult;\n',
-              "idx: smooth-off",
-          )
-          idx_txt = apply(
-              idx_txt,
-              '      c.fillText(Math.max(1.0, Math.min(liveMult, smoothMultDisplay)).toFixed(2) + "×", w * 0.5, h * 0.45);\n',
-              '      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);\n',
-              'c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);',
-              "idx: canvas-mult",
-          )
 
-          # ---------- v805: плавный множитель, мгновенный взрыв, фолбэк NFT-ракет, без «Слабая связь» ----------
+          # ---------- v805: локальный таймер полёта, мгновенный взрыв ----------
           _netdot = '<div class="a5-net-dot" role="status" aria-live="polite">Слабая связь…</div>'
           if _netdot in idx_txt:
               _nd = idx_txt.count(_netdot)
@@ -284,47 +277,110 @@ jobs:
               "boomLocalIdx !== roundIdx",
               "idx: v805-fly-local-clock",
           )
+
+          # ---------- v806: точный множитель, живая лента, без фантомного полёта ----------
           idx_txt = apply(
               idx_txt,
-              '  window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {\n'
-              '    const stage = document.querySelector(".c8-stage");\n'
-              '    if (!stage) return;\n',
-              '  const __svgRocketPlace = typeof window.__placeNftRocket === "function" ? window.__placeNftRocket : null;\n'
-              '  window.__nftLottieOk = false;\n'
-              '  window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {\n'
-              '    const stage = document.querySelector(".c8-stage");\n'
-              '    if (!stage) return;\n',
-              "__nftLottieOk = false;",
-              "idx: v805-nft-hook",
+              '    return Math.max(1.0, Math.floor(100 * raw) / 100);\n'
+              '  }\n'
+              '\n'
+              '  function curMult() {',
+              '    return Math.max(1.0, Math.round(100 * raw) / 100);\n'
+              '  }\n'
+              '\n'
+              '  function paintFeedMults() {\n'
+              '    if (fsm !== "FLYING" || !liveRows.length) return;\n'
+              '    const cells = document.querySelectorAll(".cb-mult");\n'
+              '    if (!cells.length) return;\n'
+              '    const txt = "x" + liveMult.toFixed(2);\n'
+              '    const n = Math.min(cells.length, liveRows.length);\n'
+              '    for (let i = 0; i < n; i++) {\n'
+              '      if (liveRows[i].cash) continue;\n'
+              '      if (cells[i].textContent !== txt) cells[i].textContent = txt;\n'
+              '    }\n'
+              '  }\n'
+              '\n'
+              '  function curMult() {',
+              "function paintFeedMults()",
+              "idx: v806-mult-round",
           )
           idx_txt = apply(
               idx_txt,
-              '    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];\n'
-              '    mountRealNft(el, gift);\n'
-              '    el.style.opacity = "1";\n'
-              '    const rot = tangentAng - gift.baseTilt;\n',
-              '    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];\n'
+              '      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));\n'
+              '      fsm = "FLYING";\n'
+              '      liveMult = Math.min(roundCrashMult, multFromMs(flyElapsed));\n'
+              '      smoothMultDisplay = liveMult;\n'
+              '      if (flyElapsed >= roundFlyMs && boomLocalIdx !== roundIdx) {\n'
+              '        boomLocalIdx = roundIdx;\n'
+              '        fsm = "CRASHED";\n'
+              '        crashedAtLocal = performance.now();\n'
+              '        crashedRoundIdx = roundIdx;\n'
+              '        crashDisplayMult = roundCrashMult;\n',
+              '      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));\n'
+              '      liveMult = multFromMs(flyElapsed);\n'
+              '      smoothMultDisplay = liveMult;\n'
+              '      if (flyElapsed >= roundFlyMs) {\n'
+              '        if (boomLocalIdx !== roundIdx) {\n'
+              '        boomLocalIdx = roundIdx;\n'
+              '        fsm = "CRASHED";\n'
+              '        crashedAtLocal = performance.now();\n'
+              '        crashedRoundIdx = roundIdx;\n'
+              '        crashDisplayMult = liveMult;\n',
+              "crashDisplayMult = liveMult;",
+              "idx: v806-boom-live",
+          )
+          idx_txt = apply(
+              idx_txt,
+              '        spawnCrashShards(window.__c8Rx || 180, window.__c8Ry || 120);\n'
+              '        pollServer();\n'
+              '      }\n',
+              '        spawnCrashShards(window.__c8Rx || 180, window.__c8Ry || 120);\n'
+              '        pollServer();\n'
+              '        }\n'
+              '      } else {\n'
+              '        fsm = "FLYING";\n'
+              '        camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);\n'
+              '        ensureHum();\n'
+              '        paintFeedMults();\n'
+              '        [2, 5, 10].forEach((mMark) => {\n'
+              '          if (liveMult >= mMark && lastMilestone < mMark) {\n'
+              '            lastMilestone = mMark;\n'
+              '            tgHaptic("light");\n'
+              '          }\n'
+              '        });\n'
+              '      }\n',
+              'fsm = "FLYING";\n'
+              '        camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);\n'
+              '        ensureHum();\n'
+              '        paintFeedMults();',
+              "idx: v806-no-ghost-fly",
+          )
+
+          # ---------- возврат настоящих NFT-ракет (откат фолбэка v805, если он стоит) ----------
+          idx_txt = revert(
+              idx_txt,
+              '  const __svgRocketPlace = typeof window.__placeNftRocket === "function" ? window.__placeNftRocket : null;\n'
+              '  window.__nftLottieOk = false;\n',
+              "",
+              "idx: nft-restore-hook",
+          )
+          idx_txt = revert(
+              idx_txt,
               '    if (!window.__nftLottieOk && __svgRocketPlace) {\n'
               '      __svgRocketPlace(visible, x, y, tangentAng + 0.68, idxSeed);\n'
               '      return;\n'
-              '    }\n'
-              '    mountRealNft(el, gift);\n'
-              '    el.style.opacity = "1";\n'
-              '    const rot = tangentAng - gift.baseTilt;\n',
-              "__svgRocketPlace(visible, x, y, tangentAng + 0.68, idxSeed);",
-              "idx: v805-nft-fallback",
+              '    }\n',
+              "",
+              "idx: nft-restore-fallback",
           )
-          idx_txt = apply(
+          idx_txt = revert(
               idx_txt,
-              '      el.innerHTML = "";\n'
-              '      if (animData && window.lottie) {\n'
-              '        activeAnim = window.lottie.loadAnimation({\n',
-              '      el.innerHTML = "";\n'
               '      if (animData && window.lottie) {\n'
               '        window.__nftLottieOk = true;\n'
               '        activeAnim = window.lottie.loadAnimation({\n',
-              "window.__nftLottieOk = true;",
-              "idx: v805-nft-ok",
+              '      if (animData && window.lottie) {\n'
+              '        activeAnim = window.lottie.loadAnimation({\n',
+              "idx: nft-restore-ok",
           )
 
           bot_path.write_text(bot_txt, encoding="utf-8")
@@ -355,13 +411,17 @@ jobs:
           assert "let pendingMult = 0;" in idx_txt and "seen: pendingMult" in idx_txt
           assert "Math.round((pollT0 + Date.now()) / 2)" in idx_txt and "c.fillText(liveMult.toFixed(2)" in idx_txt
           assert "boomLocalIdx !== roundIdx" in idx_txt and "let flyT0Local = null;" in idx_txt
-          assert "__svgRocketPlace" in idx_txt and 'Слабая связь' not in idx_txt
+          assert "__svgRocketPlace" not in idx_txt and "__nftLottieOk" not in idx_txt
+          assert 'Слабая связь' not in idx_txt
+          assert "paintFeedMults" in idx_txt and "crashDisplayMult = liveMult" in idx_txt
+          assert "Math.round(100 * raw) / 100" in idx_txt and "Math.floor(100 * raw) / 100" not in idx_txt
 
           print(f"OK | script checked: {ok}")
           print("BOT:", frag_prefix)
           print("CDN:", lottie_url)
           print("CRASH v804: seen-вывод, окно 700мс, точный дисплей — применены")
-          print("CRASH v805: плавные иксы, мгновенный взрыв, фолбэк NFT-ракет — применены")
+          print("CRASH v805: локальный таймер полёта, мгновенный взрыв — применены")
+          print("CRASH v806: точный множитель, живая лента, без фантомного полёта, NFT-ракеты — применены")
           PY
 
       - name: Commit updated files
@@ -369,5 +429,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html bot.py
-          git diff --cached --quiet || git commit -m "Fix NFT and Lottie URLs + crash v804/v805"
+          git diff --cached --quiet || git commit -m "Fix NFT and Lottie URLs + crash v804/v805/v806"
           git push
