@@ -4556,10 +4556,10 @@ window.drawCrash = function() {
   function loadStats() {
     let ext = {};
     try { ext = JSON.parse(localStorage.getItem(STATS_KEY) || "{}"); } catch (_) {}
-    const base = (window.state && window.state.stats) || {};
+    const base = (state && state.stats) || {};
     return {
       games: Math.max(Number(base.games || 0), Number(ext.games || 0)),
-      best: Math.max(Number((window.state && window.state.best) || 0), Number(ext.best || 0)),
+      best: Math.max(Number((state && state.best) || 0), Number(ext.best || 0)),
       crashWins: Math.max(Number(base.crashWins || 0), Number(ext.crashWins || 0)),
       maxMult: Math.max(Number(base.maxMult || 0), Number(ext.maxMult || 0)),
       arenaWins: Math.max(Number(base.arenaWins || 0), Number(ext.arenaWins || 0)),
@@ -4574,19 +4574,19 @@ window.drawCrash = function() {
     if (isMax) s[key] = Math.max(Number(s[key] || 0), Number(val || 0));
     else s[key] = Number(s[key] || 0) + Number(val || 1);
     try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (_) {}
-    if (window.state && window.state.stats && key in window.state.stats) {
-      window.state.stats[key] = s[key];
+    if (state && state.stats && key in state.stats) {
+      state.stats[key] = s[key];
       saveState();
     }
   }
 
   function setStarsNow(val) {
     if (val == null || Number.isNaN(Number(val))) return;
-    window.state.stars = Math.max(0, Math.floor(Number(val)));
+    state.stars = Math.max(0, Math.floor(Number(val)));
     saveState();
     updateHUD();
     const invCnt = document.getElementById("v6-inv-cnt");
-    if (invCnt) invCnt.textContent = String((window.state.inv || []).length);
+    if (invCnt) invCnt.textContent = String((state.inv || []).length);
   }
 
   function bumpQuestLocal(kind, val, isMax) {
@@ -4617,7 +4617,7 @@ window.drawCrash = function() {
     if (changed) {
       try { localStorage.setItem(QCACHE_KEY, JSON.stringify(cache)); } catch (_) {}
       if (gained > 0) {
-        setStarsNow((window.state.stars || 0) + gained);
+        setStarsNow((state.stars || 0) + gained);
         toast("✅ Задание выполнено! +" + gained + " ⭐");
         sfx("win");
       }
@@ -4698,7 +4698,7 @@ window.drawCrash = function() {
     if (caseSpinning) return;
     const t = CASE_TABLES[tier];
     if (!t) return;
-    if ((window.state.stars || 0) < t.price) {
+    if ((state.stars || 0) < t.price) {
       toast("Не хватает звёзд", true);
       return;
     }
@@ -4761,7 +4761,7 @@ window.drawCrash = function() {
     if (tab) upgTab = tab;
     sfx("click");
     const body = openV6Modal("v6-upg", "⬆️ Апгрейд и инвентарь", "Выигранные подарки сразу попадают в твой инвентарь.");
-    const inv = Array.isArray(window.state.inv) ? window.state.inv : [];
+    const inv = Array.isArray(state.inv) ? state.inv : [];
     const tabsHtml =
       '<div class="v6-tabs">' +
         '<button class="v6-tab' + (upgTab === "upg" ? " on" : "") + '" onclick="openUpgrade500(\'upg\')">🎯 Апгрейд</button>' +
@@ -4886,8 +4886,8 @@ window.drawCrash = function() {
     setTimeout(() => {
       setStarsNow(r.stars);
       if (r.win) {
-        window.state.inv = Array.isArray(window.state.inv) ? window.state.inv : [];
-        window.state.inv.push(String(r.gift.id));
+        state.inv = Array.isArray(state.inv) ? state.inv : [];
+        state.inv.push(String(r.gift.id));
         saveState();
         updateHUD();
         bumpStat("upgWins", 1, false);
@@ -4906,14 +4906,14 @@ window.drawCrash = function() {
       upgBusy = false;
       if (go) go.disabled = false;
       const invTab = document.querySelector("#v6-upg .v6-tab:nth-child(2)");
-      if (invTab) invTab.textContent = "🎒 Инвентарь (" + (window.state.inv || []).length + ")";
+      if (invTab) invTab.textContent = "🎒 Инвентарь (" + (state.inv || []).length + ")";
     }, 3850);
   };
 
   window.sellGiftV6 = async function (gid) {
     const r = await apiPost("/api/inv/sell", { initData: getInitData(), gift_id: gid });
     if (r && r.ok) {
-      window.state.inv = Array.isArray(r.inv) ? r.inv : [];
+      state.inv = Array.isArray(r.inv) ? r.inv : [];
       setStarsNow(r.stars);
       toast("💰 Продано за +" + r.sold + " ⭐");
       openUpgrade500("inv");
@@ -4925,8 +4925,8 @@ window.drawCrash = function() {
   window.withdrawGiftV6 = async function (gid, name) {
     const r = await apiPost("/api/request", { initData: getInitData(), req: { type: "gift", id: gid, gift: name } });
     if (r && r.ok) {
-      const idx = (window.state.inv || []).indexOf(gid);
-      if (idx >= 0) window.state.inv.splice(idx, 1);
+      const idx = (state.inv || []).indexOf(gid);
+      if (idx >= 0) state.inv.splice(idx, 1);
       saveState();
       updateHUD();
       toast("🎁 Заявка на вывод подарка отправлена");
@@ -5063,7 +5063,7 @@ window.drawCrash = function() {
   };
   window.rollDiceV6 = async function () {
     if (diceBusy) return;
-    if ((window.state.stars || 0) < diceStake) {
+    if ((state.stars || 0) < diceStake) {
       toast("Не хватает звёзд", true);
       return;
     }
@@ -5159,7 +5159,7 @@ window.drawCrash = function() {
       ["Открыто кейсов", s.casesOpened],
       ["Успешных апгрейдов", s.upgWins],
       ["Побед в Костях", s.diceWins],
-      ["Подарков в инвентаре", (window.state.inv || []).length]
+      ["Подарков в инвентаре", (state.inv || []).length]
     ];
     body.innerHTML = '<div class="v6-grid2" style="width:100%;max-width:380px">' +
       items.map((it) => '<div class="v6-box" style="margin:0;padding:10px 12px"><span style="color:#93a7cc;font-size:11px">' + it[0] + '</span><b style="font-size:18px;color:#ffd45e">' + it[1] + '</b></div>').join("") +
@@ -5211,14 +5211,14 @@ window.drawCrash = function() {
     const adminHtml = (typeof isAdmin === "function" && isAdmin())
       ? '<button class="v6-act gold" onclick="renderAdmin()">🔔 Заявки игроков (админ)</button>'
       : "";
-    const invLen = (window.state && Array.isArray(window.state.inv)) ? window.state.inv.length : 0;
+    const invLen = (state && Array.isArray(state.inv)) ? state.inv.length : 0;
     root.innerHTML =
       '<div class="v6-hero">' +
         '<div class="v6-hero-l">' +
-          (typeof avaHTML === "function" ? avaHTML((window.state && window.state.avatar) || "snow", 42) : "🐻") +
+          (typeof avaHTML === "function" ? avaHTML((state && state.avatar) || "snow", 42) : "🐻") +
           '<div>' +
             '<div class="v6-title">Mishka Club</div>' +
-            '<div class="v6-sub">Рекорд забега: ' + Math.floor((window.state && window.state.best) || 0) + '</div>' +
+            '<div class="v6-sub">Рекорд забега: ' + Math.floor((state && state.best) || 0) + '</div>' +
           '</div>' +
         '</div>' +
         '<button class="v6-inv-pill" onclick="openUpgrade500(\'inv\')">🎒 ' + invLen + '</button>' +
