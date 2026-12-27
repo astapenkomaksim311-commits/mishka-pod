@@ -1081,7 +1081,7 @@ def cr_fly_ms(m):
         return 350
     if m >= 25.0:
         return int(math.log(25.0) / CRASH_SPEED_K * 1000)
-    return int(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000)
+    return int(math.ceil(math.log(max(1.01, float(m))) / CRASH_SPEED_K * 1000.0))  # v812: ceil fly_ms
 
 
 def cr_rate_of(idx):

@@ -6735,7 +6735,11 @@ maskAllBalancesNow();
             tgHaptic("success");
           }
         }
-        if (fsm === "CRASHED" && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {
+        /* v812: exact crash hist sync */
+        const exactHist = histItems.find((x) => Number(x.idx) === crashedRoundIdx);
+        if ((fsm === "CRASHED" || fsm === "RESETTING") && exactHist) {
+          crashDisplayMult = Number(exactHist.mult);
+        } else if ((fsm === "CRASHED" || fsm === "RESETTING") && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) {
           crashDisplayMult = Number(r.lastMult);
         }
         paintTopBalance();
@@ -6990,23 +6994,25 @@ maskAllBalancesNow();
       c.fillRect(bx, by, barW, 6);
       c.fillStyle = "#38e8ff";
       c.fillRect(bx, by, barW * (leftMs / BET_WINDOW_MS), 6);
-    } else if (isCrashPhase) {
+    } else if (isCrashPhase || fsm === "RESETTING") { /* v812: no white flash on RESETTING */
+      c.globalAlpha = fsm === "RESETTING" ? 0.35 : 1;
       c.fillStyle = "#ff5d7a";
-      c.font = "900 14px system-ui, sans-serif";
-      c.fillText("CRASHED @", w * 0.5, h * 0.35);
-      c.font = "900 44px system-ui, sans-serif";
-      c.fillText(crashDisplayMult.toFixed(2) + "×", w * 0.5, h * 0.5);
+      c.font = "900 13px system-ui, sans-serif";
+      c.fillText("CRASHED @", w * 0.5, h * 0.14);
+      c.font = "900 42px system-ui, sans-serif";
+      c.fillText(crashDisplayMult.toFixed(2) + "×", w * 0.5, h * 0.25);
+      c.globalAlpha = 1;
     } else {
       c.fillStyle = "#ffffff";
       c.shadowColor = "rgba(56, 232, 255, 0.45)";
       c.shadowBlur = 18;
-      c.font = "900 48px system-ui, sans-serif";
-      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.45);
+      c.font = "900 46px system-ui, sans-serif";
+      c.fillText(liveMult.toFixed(2) + "×", w * 0.5, h * 0.24);
       c.shadowBlur = 0;
       if (isCashed) {
         c.fillStyle = "#2ff5b2";
-        c.font = "900 14px system-ui, sans-serif";
-        c.fillText("Забрано " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", w * 0.5, h * 0.6);
+        c.font = "900 13px system-ui, sans-serif";
+        c.fillText("Забрано " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", w * 0.5, h * 0.36);
       }
     }
 
