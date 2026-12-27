@@ -1688,7 +1688,6 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div id="admin-container" style="width:100%;display:flex;flex-direction:column;align-items:center;margin-top:10px"></div>
 </div>
 
-
 <div id="gifts-shop" class="modal">
   <button class="close-modal" onclick="closeModal('gifts-shop')">✕</button>
   <div class="modal-header" style="color:#e74c3c">🎁 Подарки</div>
@@ -3159,60 +3158,6 @@ if(sound.on)setMusic('menu');
 try{if(tg.initData)syncToServer()}catch(e){}
 </script>
 
-
-
-
-<!-- ===== MISHKA UPGRADES · FIX АВАТАРОК №2: без дёрганья в краше ===== -->
-<style>
-.m-fr-bronze{box-shadow:0 0 0 3px #e08a3c,0 0 14px rgba(224,138,60,.55)!important}
-.m-fr-silver{box-shadow:0 0 0 3px #cdd8e6,0 0 14px rgba(205,216,230,.55)!important}
-.m-fr-gold{box-shadow:0 0 0 3px #ffd75e,0 0 16px rgba(255,205,70,.75)!important}
-.m-fr-diam{box-shadow:0 0 0 3px #7ff3ff,0 0 18px rgba(110,230,255,.85)!important}
-</style>
-<script>
-(function(){
-"use strict";
-function q(s){return document.querySelector(s)}
-function multTxt(x,mNow){
-  if(x.cash)return "x"+Number(x.mlt).toFixed(2)+" ✓";
-  if(crPhase==="bet")return "—";
-  return "x"+mNow.toFixed(2)}
-if(window.renderFeedLive&&!window.__mFeedPatched){
-  window.__mFeedPatched=true;
-  window.renderFeedLive=function(){
-    if(Date.now()-crLastFeedT<120)return;crLastFeedT=Date.now();
-    var l=q("#cb-list");if(!l)return;
-    var mNow=crPhase==="fly"?crMult:1;
-    var rows=crRows||[];
-    var sig=crPhase+"#"+rows.map(function(x){
-      return (x.mine?"M":x.name)+"|"+x.amt+"|"+(x.cash?1:0)+"|"+(x.avatar||"snow")
-    }).join("||");
-    if(l.dataset.msig!==sig){
-      l.dataset.msig=sig;
-      var html="";
-      rows.forEach(function(x){
-        var pot=crPhase==="bet"?"⭐ "+x.amt:"⭐ "+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:mNow))+" ⭐</span>";
-        html+='<div class="cb-row'+(x.mine?" mine":'')+'"><div class="cb-ava">'+avaHTML(x.avatar||"snow",28)+
-        '</div><div class="cb-info"><div class="cb-name">'+escH(x.name)+(x.mine?" (ты)":"")+
-        '</div><div class="cb-amt">'+pot+'</div></div><div class="cb-mult'+(x.cash?" ok":"")+'">'+multTxt(x,mNow)+"</div></div>"});
-      l.innerHTML=html||'<div style="color:#5a7a58;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>';
-      return}
-    var els=l.querySelectorAll(".cb-row");
-    if(els.length!==rows.length){l.dataset.msig="";return}
-    rows.forEach(function(x,i){
-      var r=els[i];
-      var me=r.querySelector(".cb-mult");
-      if(me){var t=multTxt(x,mNow);
-        if(me.textContent!==t){me.textContent=t;me.className="cb-mult"+(x.cash?" ok":"")}}
-      var am=r.querySelector(".cb-amt");
-      if(am){var p=crPhase==="bet"?"⭐ "+x.amt:"⭐ "+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:mNow))+" ⭐</span>";
-        if(am.innerHTML!==p)am.innerHTML=p}});
-  };
-}
-})();
-</script>
-<!-- ===== /MISHKA UPGRADES · FIX АВАТАРОК №2 ===== -->
-
 <!-- ===== MISHKA UPGRADES · ПАКЕТ КРОСС-ПЛАТФОРМ ===== -->
 <style>
 .btn,.card-btn,.bet-chip,.ar-chip,.tw-chip,.tw-door,.stepper-btn,#cr-action,#ar-action,#tw-start,#tw-cash,#bet-submit{touch-action:manipulation}
@@ -3247,7 +3192,6 @@ document.addEventListener('gesturestart',function(e){e.preventDefault()});
   ["pointerup","pointercancel","touchend","touchcancel"].forEach(function(ev){document.addEventListener(ev,spOff,{passive:true,capture:true})});
 })();
 </script>
-
 
 <!-- ===== MISHKA UPGRADES · ВОЛНА 2 · ЗАДАНИЯ ===== -->
 <style>
@@ -3321,80 +3265,6 @@ setTimeout(async function(){render(await fetchQ())},4000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ВОЛНА 2 ===== -->
-<!-- ===== MISHKA UPGRADES · ВОЛНА 3 · КОСТИ-ДУЭЛЬ ===== -->
-<style>
-.m-dice{font-size:64px;letter-spacing:8px;margin:10px 0}
-.m-dice.shake{animation:mshake .5s infinite}
-@keyframes mshake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg) translateY(-4px)}75%{transform:rotate(8deg) translateY(4px)}}
-.m-dice-res{font-size:18px;font-weight:bold;min-height:24px}
-.m-chips{display:flex;gap:6px;justify-content:center;margin:8px 0;flex-wrap:wrap}
-.m-chip{background:#232b45;border:1px solid #3a4468;color:#fff;border-radius:10px;padding:8px 14px;font-weight:bold;font-size:14px;pointer-events:auto}
-.m-chip.act{background:#f1c40f;color:#111;border-color:#f1c40f}
-</style>
-<script>
-(function(){
-"use strict";
-function q(s){return document.querySelector(s)}
-var busy=false;
-function bal(s){if(s==null)return;try{state.stars=s;updateHUD()}catch(e){}}
-async function rollDice(){
-  if(busy)return;
-  var el=q('#m-dice-in');var b=parseInt(el?el.value:'0',10);
-  if(!b||b<1||b>100){toast('Ставка от 1 до 100 ⭐');return}
-  busy=true;sfx('click');haptic('light');
-  var d=q('#m-dice-face');d.classList.add('shake');d.textContent='🎲🎲';
-  q('#m-dice-res').textContent='...';
-  try{
-    var r=await apiPost('/api/dice',{initData:tg.initData||'',bet:b});
-    if(!r.ok){toast(r.error==='auth'?'Ошибка входа':'Недостаточно звёзд');d.classList.remove('shake');busy=false;return}
-    setTimeout(function(){
-      d.classList.remove('shake');
-      d.textContent='🎲 '+r.you+'  ⚡  '+r.bot+' 🤖';
-      var res=q('#m-dice-res');
-      if(r.result==='win'){res.textContent='🏆 Победа! +'+r.win+' ⭐';res.style.color='#4cd137';sfx('win');haptic('success');if(typeof mConfetti==='function')mConfetti()}
-      else{res.textContent='💀 Проигрыш −'+b+' ⭐';res.style.color='#e05656';sfx('cellboom');haptic('heavy')}
-      bal(r.stars);
-      busy=false;
-    },900);
-  }catch(e){d.classList.remove('shake');busy=false}
-}
-function openDice(){
-  sfx('click');
-  if(!q('#m-dice')){
-    var d=document.createElement('div');d.className='modal';d.id='m-dice';
-    d.innerHTML='<button class="close-modal" onclick="this.parentNode.style.display=\'none\'">✕</button>'+
-      '<div class="modal-header">🎲 Кости-дуэль</div>'+
-      '<div class="modal-sub">Кинь 2 кубика против бота. Сумма больше — забираешь ×1.9 ставки. Ничья — переброс.</div>'+
-      '<div class="m-chips">'+[5,10,25,50,100].map(function(v){return '<button class="m-chip'+(v===10?' act':'')+'" data-v="'+v+'">'+v+'</button>'}).join('')+'</div>'+
-      '<div style="display:flex;align-items:center;gap:8px;justify-content:center">'+
-      '<input id="m-dice-in" type="number" inputmode="numeric" value="10" min="1" max="100" style="width:90px;background:#1a1a20;border:1px solid #333;border-radius:10px;color:#fff;padding:10px;font-size:16px;text-align:center;pointer-events:auto"> ⭐</div>'+
-      '<button class="btn btn-purple" style="max-width:280px;margin-top:10px" id="m-dice-go">🎲 Бросить кубики</button>'+
-      '<div class="m-dice" id="m-dice-face">🎲🎲</div>'+
-      '<div class="m-dice-res" id="m-dice-res">Сделай ставку и жми</div>';
-    document.body.appendChild(d);
-    q('#m-dice-go').addEventListener('click',rollDice);
-    q('.m-chips').addEventListener('click',function(e){
-      var c=e.target.closest('.m-chip');if(!c)return;
-      q('#m-dice-in').value=c.dataset.v;
-      q('.m-chips').querySelectorAll('.m-chip').forEach(function(x){x.classList.toggle('act',x===c)});
-      sfx('click');
-    });
-  }
-  q('#m-dice').style.display='flex';
-}
-function addBtn(){
-  var menu=q('#menu');if(!menu||menu.querySelector('#m-dice-btn'))return;
-  var b=document.createElement('button');b.className='btn btn-purple';b.id='m-dice-btn';b.textContent='🎲 Кости';
-  b.addEventListener('click',openDice);
-  var anc=null;menu.querySelectorAll('.btn').forEach(function(x){if((x.textContent||'').indexOf('Задания')>=0)anc=x});
-  if(anc)anc.insertAdjacentElement('afterend',b);else menu.appendChild(b);
-}
-addBtn();setInterval(addBtn,1500);
-})();
-</script>
-<!-- ===== /MISHKA UPGRADES · ВОЛНА 3 ===== -->
-
-
 <script>
 // ПАКЕТ 52: ПОЛНОЕ ОТКЛЮЧЕНИЕ ВСЕГО ЗВУКА В БОТЕ (музыка, эффекты, тики — всё)
 (function(){
@@ -3693,176 +3563,6 @@ if(P&&(P.__own55||P.__own64||P.__own65))fr.remove()}catch(e){}});
 })();
 </script>
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 <!-- ===== ПАКЕТ 273 · УСТРАНЕНИЕ МИГАНИЯ БАЛАНСА (64309 -> •••), РЕФ-ПОЛЯ И АНИМАЦИЙ ===== -->
 <style>
 .card,
@@ -3948,8 +3648,6 @@ maskAllBalancesNow();
 </script>
 <!-- ===== /ПАКЕТ 273 ===== -->
 
-
-
 <script>
 (function(){
   function forceShow(){
@@ -3968,8 +3666,6 @@ maskAllBalancesNow();
   setTimeout(forceShow, 2200);
 })();
 </script>
-
-
 
 <script>
 (function(){
@@ -3997,486 +3693,6 @@ maskAllBalancesNow();
 })();
 </script>
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<!-- ===== ПАКЕТ 320 · ТОЧНАЯ СЦЕНА КРАША 1-В-1 ПО ВИДЕО (ОТСЧЁТ + GO, СЕВЕРНОЕ СИЯНИЕ, ЦЕНТРАЛЬНЫЙ ПОЛЁТ, ДУГА В СОПЛО И ЗВЕЗДА-ВЗРЫВ) ===== -->
-<style id="m320-video-exact-style">
-#m316-clock-btn {
-  display: inline-flex !important;
-  flex: 0 0 32px !important;
-  width: 32px !important;
-  height: 32px !important;
-  border-radius: 50% !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 0 !important;
-}
-
-#m316-chips-bar {
-  display: flex !important;
-  align-items: center !important;
-  gap: 7px !important;
-  width: 100% !important;
-  padding: 2px !important;
-}
-
-#m314-gift-layer {
-  position: absolute !important;
-  left: 0 !important;
-  top: 0 !important;
-  width: 152px !important;
-  height: 152px !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  pointer-events: none !important;
-  z-index: 4 !important;
-  transform-origin: 50% 50% !important;
-  will-change: transform !important;
-  overflow: visible !important;
-}
-
-#m314-gift-layer svg {
-  width: 100% !important;
-  height: 100% !important;
-  display: block !important;
-  background: transparent !important;
-  overflow: visible !important;
-}
-</style>
-
-<script>
-(function(){
-"use strict";
-if (window.__p320VideoExact) return;
-window.__p320VideoExact = 1;
-
-var GIFT_IDS = new Array(
-  "stellarrocket-10726",
-  "stellarrocket-117000",
-  "stellarrocket-68951"
-);
-var BASE_SIZE = 152;
-var TILT = 0.02;
-
-var STARS = new Array();
-for (var si = 0; si < 38; si++) {
-  STARS.push({
-    x: ((si * 73 + 17) % 100) / 100,
-    y: ((si * 41 + 9) % 62) / 100,
-    r: si % 5 === 0 ? 2.1 : 1.05,
-    cross: si % 6 === 0,
-    ph: si * 0.85
-  });
-}
-
-var TREES_BACK = new Array();
-for (var tb = 0; tb < 18; tb++) {
-  TREES_BACK.push({u: tb / 17, h: 56 + ((tb * 29) % 34), w: 22 + ((tb * 13) % 10)});
-}
-
-var TREES_FRONT = new Array();
-for (var tf = 0; tf < 15; tf++) {
-  TREES_FRONT.push({u: tf / 14, h: 72 + ((tf * 37) % 44), w: 26 + ((tf * 17) % 12)});
-}
-
-function tierColor(m, boomed) {
-  if (boomed) return {fg: "#ef4444", bg: "rgba(127, 29, 29, 0.58)", bd: "rgba(239, 68, 68, 0.48)", solid: "#dc2626"};
-  var v = Number(m) || 1.0;
-  if (v < 2.0) return {fg: "#22d3ee", bg: "rgba(12, 46, 66, 0.85)", bd: "rgba(34, 211, 238, 0.28)", solid: "#0284c7"};
-  if (v < 5.0) return {fg: "#22c55e", bg: "rgba(13, 52, 34, 0.85)", bd: "rgba(34, 197, 94, 0.28)", solid: "#15803d"};
-  if (v < 10.0) return {fg: "#f97316", bg: "rgba(66, 34, 14, 0.88)", bd: "rgba(249, 115, 22, 0.3)", solid: "#c2410c"};
-  return {fg: "#eab308", bg: "rgba(62, 48, 12, 0.88)", bd: "rgba(234, 179, 8, 0.32)", solid: "#a16207"};
-}
-
-window.crColor = function(m) {
-  return tierColor(m, false).fg;
-};
-
-var savedHist = new Array();
-
-function renderChips320(arr) {
-  var chips = document.getElementById("cr-chips");
-  if (!chips) return;
-  if (Array.isArray(arr)) savedHist = arr.slice(0, 18);
-
-  var boomed = (typeof crBoomAnim !== "undefined" && crBoomAnim > 0);
-  var flying = (typeof crPhase !== "undefined" && crPhase === "fly" && !boomed);
-  var out = "";
-
-  if (flying || boomed) {
-    var liveVal = Math.max(1.01, Number(boomed ? crBoomX : crMult) || 1.01);
-    var lp = tierColor(liveVal, boomed);
-    out +=
-      '<span class="cr-chip live-pill' + (boomed ? " boom-pill" : "") + '" style="--chip-live-bg:' + lp.solid + '">' +
-        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none">' +
-          '<circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="2"/>' +
-          '<path d="M12 7v5l3.2 2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' +
-        '</svg>' +
-        liveVal.toFixed(2) + 'x' +
-      '</span>';
-  }
-
-  for (var i = 0; i < savedHist.length; i++) {
-    var v = Math.max(1.01, Number(savedHist[i]) || 1.01);
-    var p = tierColor(v, false);
-    out +=
-      '<span class="cr-chip" style="--chip-fg:' + p.fg + ';--chip-bg:' + p.bg + ';--chip-bd:' + p.bd + '">' +
-        v.toFixed(2) + 'x' +
-      '</span>';
-  }
-  chips.innerHTML = out;
-}
-
-window.renderChips = function(arr) {
-  renderChips320(arr);
-};
-
-function drawPine(c, cx, baseY, w, h, col) {
-  c.fillStyle = col;
-  for (var i = 0; i < 4; i++) {
-    var topY = baseY - h + i * (h * 0.21);
-    var botY = topY + h * 0.36;
-    var halfW = w * (0.34 + i * 0.22);
-    c.beginPath();
-    c.moveTo(cx, topY);
-    c.lineTo(cx - halfW, botY);
-    c.lineTo(cx + halfW, botY);
-    c.closePath();
-    c.fill();
-  }
-}
-
-function drawCabin(c, x, baseY) {
-  c.save();
-  c.fillStyle = "#161d1c";
-  c.fillRect(x - 16, baseY - 18, 32, 18);
-  c.fillStyle = "#0e1413";
-  c.beginPath();
-  c.moveTo(x - 21, baseY - 17);
-  c.lineTo(x, baseY - 31);
-  c.lineTo(x + 21, baseY - 17);
-  c.closePath();
-  c.fill();
-  var wg = c.createRadialGradient(x - 4, baseY - 9, 1, x - 4, baseY - 9, 12);
-  wg.addColorStop(0, "rgba(254, 240, 138, 0.95)");
-  wg.addColorStop(0.5, "rgba(251, 191, 36, 0.35)");
-  wg.addColorStop(1, "rgba(251, 191, 36, 0)");
-  c.fillStyle = wg;
-  c.beginPath();
-  c.arc(x - 4, baseY - 9, 12, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#fef08a";
-  c.fillRect(x - 7, baseY - 12, 6, 5);
-  c.restore();
-}
-
-function drawAurora(c, w, h, tSec, liftPx) {
-  c.save();
-  c.globalCompositeOperation = "screen";
-  for (var b = 0; b < 3; b++) {
-    var baseY = h * (0.14 + b * 0.08) + liftPx * 0.08;
-    var wave = Math.sin(tSec * (0.55 + b * 0.14) + b * 1.9) * 14;
-    var grad = c.createLinearGradient(0, baseY - 46, 0, baseY + 54);
-    grad.addColorStop(0, "rgba(16, 185, 129, 0)");
-    grad.addColorStop(0.45, b === 1 ? "rgba(45, 212, 191, 0.24)" : "rgba(52, 211, 153, 0.22)");
-    grad.addColorStop(0.75, "rgba(16, 185, 129, 0.08)");
-    grad.addColorStop(1, "rgba(16, 185, 129, 0)");
-    c.fillStyle = grad;
-    c.beginPath();
-    c.moveTo(-20, baseY + 46);
-    c.bezierCurveTo(
-      w * 0.25, baseY - 38 + wave,
-      w * 0.62, baseY + 26 - wave,
-      w + 20, baseY - 26 + wave * 0.6
-    );
-    c.lineTo(w + 20, baseY + 56);
-    c.lineTo(-20, baseY + 56);
-    c.closePath();
-    c.fill();
-  }
-  c.restore();
-}
-
-function drawStarBurst(c, x, y, prog) {
-  var p = Math.max(0, Math.min(1, prog));
-  var alpha = p < 0.78 ? 1 : (1 - (p - 0.78) / 0.22);
-  var outerR = 36 + Math.sin(Math.min(1, p * 1.45) * Math.PI * 0.5) * 46;
-  var innerR = outerR * 0.27;
-  var rays = 12;
-
-  c.save();
-  c.translate(x, y);
-  c.rotate(p * 0.3);
-  c.globalAlpha = Math.max(0, alpha);
-  c.fillStyle = "#fbbf24";
-  c.strokeStyle = "#92400e";
-  c.lineWidth = 2;
-  c.beginPath();
-  for (var i = 0; i < rays * 2; i++) {
-    var r = (i % 2 === 0) ? outerR : innerR;
-    var a = (i * Math.PI) / rays;
-    if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  c.closePath();
-  c.fill();
-  c.stroke();
-
-  c.strokeStyle = "#fde68a";
-  c.lineWidth = 2.4;
-  for (var k = 0; k < 4; k++) {
-    var ang = k * 1.45 + 0.3;
-    var d1 = outerR * 0.85;
-    var d2 = outerR * (1.28 + p * 0.2);
-    c.beginPath();
-    c.moveTo(Math.cos(ang) * d1, Math.sin(ang) * d1);
-    c.lineTo(Math.cos(ang) * d2, Math.sin(ang) * d2);
-    c.stroke();
-  }
-  c.restore();
-}
-
-function readBetLeftMs() {
-  try {
-    if (typeof crSched !== "undefined" && Array.isArray(crSched) && typeof serverMs === "function") {
-      var ms = serverMs();
-      var dur = (typeof BET_MS !== "undefined" && Number(BET_MS) > 0) ? Number(BET_MS) : 10000;
-      for (var i = 0; i < crSched.length; i++) {
-        var s = crSched[i];
-        if (ms >= s.start && ms < s.start + dur) {
-          return Math.max(0, dur - (ms - s.start));
-        }
-      }
-    }
-  } catch (e) {}
-  var node = document.getElementById("cr-timer");
-  var match = node ? (node.textContent || "").match(/(\d+)\s*с/) : null;
-  return match ? parseInt(match[1], 10) * 1000 : 0;
-}
-
-var wasBoomed = false;
-var boomAt = 0;
-var prevLabel = "";
-var swapAt = 0;
-var lastChipPaint = 0;
-
-window.drawCrash = function() {
-  var c = (typeof cctx !== "undefined") ? cctx : null;
-  if (!c) return;
-  var wrap = document.getElementById("cr-cvwrap");
-  var w = (wrap && wrap.clientWidth) || (typeof cW !== "undefined" && cW) || 340;
-  var h = (wrap && wrap.clientHeight) || (typeof cH !== "undefined" && cH) || 260;
-  var now = Date.now();
-  var tSec = performance.now() / 1000;
-
-  var active = (typeof isCrash !== "undefined" && isCrash);
-  var isBet = (typeof crPhase !== "undefined" && crPhase === "bet");
-  var boomed = (typeof crBoomAnim !== "undefined" && crBoomAnim > 0);
-  var flying = (typeof crPhase !== "undefined" && crPhase === "fly" && !boomed);
-  var mVal = Math.max(1.01, Number(boomed ? crBoomX : (flying ? crMult : 1.01)) || 1.01);
-
-  /* Точная центральная позиция и угол ракеты из видео */
-  var rx = w * 0.5 + (flying ? Math.sin(tSec * 2.2) * 3.5 : 0);
-  var ry = h * 0.58 + (flying ? Math.cos(tSec * 2.6) * 3.0 : 0);
-  var angle = flying ? (-0.06 + Math.sin(tSec * 3.1) * 0.02) : -0.06;
-
-  window.crRocketX = rx;
-  window.crRocketY = ry;
-
-  if (boomed && !wasBoomed) {
-    boomAt = now;
-  }
-  wasBoomed = boomed;
-
-  var lift = flying
-    ? Math.min(130, (typeof crFlyT !== "undefined" ? crFlyT : 0) * 62)
-    : (boomed ? 130 : 0);
-
-  c.save();
-  if (typeof crShake !== "undefined" && crShake > 0.4) {
-    c.translate((Math.random() - 0.5) * crShake, (Math.random() - 0.5) * crShake);
-  }
-
-  /* 1. Фон ночного неба */
-  var sky = c.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#050b12");
-  sky.addColorStop(0.55, "#091716");
-  sky.addColorStop(1, "#070c0d");
-  c.fillStyle = sky;
-  c.fillRect(-10, -10, w + 20, h + 20);
-
-  /* 2. Северное сияние */
-  drawAurora(c, w, h, tSec, lift);
-
-  /* 3. Звёзды */
-  for (var si = 0; si < STARS.length; si++) {
-    var st = STARS[si];
-    var sx = st.x * w;
-    var sy = st.y * h + ((lift * 0.14) % (h * 0.5));
-    var al = 0.25 + 0.65 * Math.abs(Math.sin(tSec * 1.8 + st.ph));
-    c.fillStyle = "rgba(226, 252, 240, " + al.toFixed(2) + ")";
-    if (st.cross) {
-      c.fillRect(sx - 3, sy - 0.6, 6, 1.2);
-      c.fillRect(sx - 0.6, sy - 3, 1.2, 6);
-    } else {
-      c.beginPath();
-      c.arc(sx, sy, st.r, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
-
-  /* 4. Ёлки и домик с тёплым окном */
-  var horizonY = h - 4 + lift;
-  if (horizonY < h + 115) {
-    for (var b = 0; b < TREES_BACK.length; b++) {
-      var bt = TREES_BACK[b];
-      drawPine(c, bt.u * w, horizonY - 4, bt.w, bt.h, "#0c1714");
-    }
-    for (var f = 0; f < TREES_FRONT.length; f++) {
-      var ft = TREES_FRONT[f];
-      drawPine(c, ft.u * w, horizonY + 4, ft.w, ft.h, "#070d0c");
-    }
-    drawCabin(c, w * 0.72, horizonY - 2);
-  }
-
-  /* 5. Тонкая цветная дуга из левого нижнего угла строго в сопло ракеты */
-  var pal = tierColor(mVal, boomed);
-  var pxSize = Math.round(BASE_SIZE * Math.max(0.86, Math.min(1.18, w / 350)));
-  var nozzleX = rx - Math.cos(angle) * (pxSize * 0.24);
-  var nozzleY = ry - Math.sin(angle) * (pxSize * 0.24) + pxSize * 0.17;
-  var ctrlX = nozzleX * 0.56;
-  var ctrlY = nozzleY + (h - nozzleY) * 0.28;
-
-  if (flying || (boomed && now - (boomAt || now) < 420)) {
-    c.save();
-    c.lineCap = "round";
-    c.strokeStyle = pal.fg;
-    c.lineWidth = 2.6;
-    c.beginPath();
-    c.moveTo(-10, h + 8);
-    c.quadraticCurveTo(ctrlX, ctrlY, nozzleX, nozzleY);
-    c.stroke();
-    c.restore();
-  }
-
-  /* 6. NFT-ракета в центре полёта (скрывается на отсчёте и в момент взрыва) */
-  var giftLayer = document.getElementById("m314-gift-layer");
-  if (giftLayer) {
-    if (active && flying) {
-      giftLayer.style.width = pxSize + "px";
-      giftLayer.style.height = pxSize + "px";
-      giftLayer.style.visibility = "visible";
-      giftLayer.style.opacity = "1";
-      giftLayer.style.transform =
-        "translate3d(" + (rx - pxSize / 2).toFixed(1) + "px," +
-        (ry - pxSize / 2).toFixed(1) + "px,0) rotate(" +
-        (angle + TILT).toFixed(4) + "rad)";
-    } else {
-      giftLayer.style.opacity = "0";
-      giftLayer.style.visibility = "hidden";
-    }
-  }
-
-  /* 7. Отсчёт 10..1 и GO, множитель над ракетой, 12-лучевая звезда и красный финал */
-  if (isBet && !boomed) {
-    var leftMs = readBetLeftMs();
-    var secLeft = leftMs > 0 ? Math.min(10, Math.ceil(leftMs / 1000)) : 0;
-    if (secLeft >= 1) {
-      var label = leftMs <= 850 ? "GO" : String(secLeft);
-      if (label !== prevLabel) {
-        prevLabel = label;
-        swapAt = now;
-      }
-      var swapP = Math.min(1, (now - swapAt) / 220);
-      c.save();
-      c.font = "900 " + Math.round(h * 0.34) + "px Segoe UI, sans-serif";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.shadowColor = "rgba(255, 255, 255, 0.82)";
-      c.shadowBlur = 24;
-      c.globalAlpha = 0.4 + 0.6 * swapP;
-      c.fillStyle = "#ffffff";
-      c.fillText(label, w * 0.5, h * 0.44);
-      c.restore();
-    }
-  } else if (flying) {
-    var numStr = mVal.toFixed(2);
-    c.save();
-    c.font = "800 34px Segoe UI, sans-serif";
-    c.textBaseline = "middle";
-    var numW = c.measureText(numStr).width;
-    var xW = c.measureText("x").width;
-    var bx = w * 0.5 - (numW + xW) / 2;
-    var by = h * 0.21;
-    c.textAlign = "left";
-    c.shadowColor = "rgba(0, 0, 0, 0.55)";
-    c.shadowBlur = 12;
-    c.fillStyle = "#ffffff";
-    c.fillText(numStr, bx, by);
-    c.fillStyle = pal.fg;
-    c.fillText("x", bx + numW + 1, by);
-    c.restore();
-  } else if (boomed) {
-    var elapsedBoom = Math.max(0, now - (boomAt || now));
-    if (elapsedBoom < 420) {
-      drawStarBurst(c, rx, ry, elapsedBoom / 420);
-    } else {
-      c.save();
-      c.font = "900 42px Segoe UI, sans-serif";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = "#ef4444";
-      c.shadowColor = "rgba(239, 68, 68, 0.45)";
-      c.shadowBlur = 16;
-      c.fillText(mVal.toFixed(2) + "x", w * 0.5, h * 0.48);
-      c.restore();
-    }
-  }
-
-  c.restore();
-
-  if (now - lastChipPaint >= 90) {
-    lastChipPaint = now;
-    renderChips320(null);
-  }
-};
-})();
-</script>
-<!-- ===== /ПАКЕТ 320 ===== -->
 <script>
 (function () {
   function fixImgs() {
@@ -4954,7 +4170,7 @@ window.drawCrash = function() {
     }
     if (!layer.querySelector("svg")) {
       layer.innerHTML =
-        '<svg viewBox="0 0 160 160" xmlns="http://w3.org">' +
+        '<svg viewBox="0 0 160 160" xmlns="http://w3.org/2000/svg">' +
         '<defs>' +
         '<linearGradient id="p5Body" x1="0" y1="0" x2="1" y2="1">' +
         '<stop offset="0%" stop-color="#f8fbff"/>' +
@@ -6934,14 +6150,16 @@ window.drawCrash = function() {
     return Math.max(1.0, Math.round(100 * raw) / 100);
   }
 
-  function paintFeedMults() {
-    if (fsm !== "FLYING" || !liveRows.length) return;
-    const cells = document.querySelectorAll(".cb-mult");
-    if (!cells.length) return;
-    const txt = "x" + liveMult.toFixed(2);    const n = Math.min(cells.length, liveRows.length);
+  function paintFeedMults() { // v807: c8-list live mults
+    if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;
+    const rows = document.querySelectorAll("#c8-list .c8-row");
+    if (!rows.length) return;
+    const txt = liveMult.toFixed(2) + "×";
+    const n = Math.min(rows.length, liveRows.length);
     for (let i = 0; i < n; i++) {
       if (liveRows[i].cash) continue;
-      if (cells[i].textContent !== txt) cells[i].textContent = txt;
+      const span = rows[i].querySelector("span:last-child");
+      if (span && span.textContent !== txt) span.textContent = txt;
     }
   }
 
@@ -7487,8 +6705,7 @@ window.drawCrash = function() {
         curCommit = r.commit || curCommit;
         lastProof = r.lastProof || lastProof;
         lastIdx = r.lastIdx != null ? Number(r.lastIdx) : lastIdx;
-        if (r.lastMult != null) rLastServerMult = Number(r.lastMult);
-        if (fsm === 'CRASHED' && r.lastMult != null && Number(r.lastIdx) === crashedRoundIdx) crashDisplayMult = Number(r.lastMult);
+        if (r.lastMult != null) rLastServerMult = Number(r.lastMult); // v807: dedupe
         if (Array.isArray(r.historyItems)) histItems = r.historyItems;
         else if (Array.isArray(r.hist)) {
           histItems = r.hist.map((m, k) => ({
@@ -7625,9 +6842,7 @@ window.drawCrash = function() {
         camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);
         ensureHum();
         paintFeedMults();
-      }
-      camScale += (Math.min(2.6, 1 + (liveMult - 1) * 0.14) - camScale) * Math.min(1, dt * 4);
-      ensureHum();
+      } // v807: no post-boom hum
       [2, 5, 10].forEach((mMark) => {
         if (liveMult >= mMark && lastMilestone < mMark) {
           lastMilestone = mMark;
@@ -7854,7 +7069,7 @@ window.drawCrash = function() {
 
   const NFT_ROCKETS = [
     /* 0: Золотая капсула с пилотом (без фона) */
-    '<svg viewBox="0 0 110 100" xmlns="http://w3.org">' +
+    '<svg viewBox="0 0 110 100" xmlns="http://w3.org/2000/svg">' +
       '<defs>' +
         '<linearGradient id="c8Gold" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0%" stop-color="#fff59d"/>' +
@@ -7878,7 +7093,7 @@ window.drawCrash = function() {
       '</g>' +
     '</svg>',
     /* 1: Серебристая ракета-рыбка с котиком (без фона) */
-    '<svg viewBox="0 0 110 100" xmlns="http://w3.org">' +
+    '<svg viewBox="0 0 110 100" xmlns="http://w3.org/2000/svg">' +
       '<defs>' +
         '<linearGradient id="c8Fish" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0%" stop-color="#f1f5f9"/>' +
@@ -7904,7 +7119,7 @@ window.drawCrash = function() {
       '</g>' +
     '</svg>',
     /* 2: Рубиновая стеклянная ракета (без фона) */
-    '<svg viewBox="0 0 110 100" xmlns="http://w3.org">' +
+    '<svg viewBox="0 0 110 100" xmlns="http://w3.org/2000/svg">' +
       '<defs>' +
         '<linearGradient id="c8Ruby" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0%" stop-color="#ff85a2"/>' +

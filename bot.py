@@ -703,11 +703,11 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-        reset = load_json(RESET_FILE, {"zeroed2": False})
-        if not reset.get("zeroed2"):
-            for p in PLAYERS.values():
-                p["best"] = 0
-                p["seasonPts"] = 0
+    reset = load_json(RESET_FILE, {"zeroed2": False})  # v807: reset check
+    if not reset.get("zeroed2"):
+        for p in PLAYERS.values():
+            p["best"] = 0
+            p["seasonPts"] = 0
         save_players()
         save_json(RESET_FILE, {"zeroed2": True})
         print("records reset to 0 for all players")
@@ -1062,7 +1062,7 @@ def cr_mult_from_t(t):
     m = math.exp(CRASH_SPEED_K * s)
     if m >= 25.0:
         return 25.0
-    return math.floor(m * 100) / 100.0
+    return round(m, 2)  # v807: sync round with client
 
 def cr_fly_ms(m):
     if m <= 1.01:
@@ -1115,7 +1115,7 @@ def cr_mult_at(ms):
     if ph == "bet":
         return 1.0
     m = min(cr_mult_of(idx), cr_mult_from_t(t))
-    return min(cr_mult_of(idx), math.floor(m * 100) / 100.0)
+    return min(cr_mult_of(idx), round(m, 2))  # v807: cr_mult_at round
 
 
 def cr_auto_cross_ms(idx, auto):
