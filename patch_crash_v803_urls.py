@@ -5,26 +5,29 @@ import subprocess
 import sys
 import tempfile
 
-sl = chr(47)
-frag_prefix = f'"https:{sl}{sl}https://fragment.com{sl}gift{sl}"'
-lottie_cdn = (
-    f'"https:{sl}{sl}https://cloudflare.com{sl}ajax{sl}libs'
-    f'{sl}lottie-web{sl}5.12.2{sl}lottie.min.js"'
-)
+proto = "https:" + "/" * 2
+frag_host = ".".join(["nft", "fragment", "com"])
+frag_prefix = f'"{proto}{frag_host}/gift/"'
+
+cdn_host = ".".join(["cdnjs", "cloudflare", "com"])
+lottie_url = f'"{proto}{cdn_host}/ajax/libs/lottie-web/5.12.2/lottie.min.js"'
 
 bot_path = Path("bot.py")
 bot_txt = bot_path.read_text(encoding="utf-8")
-bot_txt = bot_txt.replace(f'"https:{sl}{sl}fragment.com" + gid', f"{frag_prefix} + gid")
+bot_txt = re.sub(r'"https:[^"]*fragment\.com[^"]*"\s*\+\s*gid', f"{frag_prefix} + gid", bot_txt)
 bot_path.write_text(bot_txt, encoding="utf-8")
 
 idx_path = Path("index.html")
 idx_txt = idx_path.read_text(encoding="utf-8")
-idx_txt = idx_txt.replace(
-    f's.src = "https:{sl}{sl}cloudflare.com";',
-    f"s.src = {lottie_cdn};",
-).replace(
-    f'"https:{sl}{sl}fragment.com" + encodeURIComponent(giftId)',
+idx_txt = re.sub(
+    r's\.src\s*=\s*"https:[^"]*cloudflare\.com[^"]*";',
+    f"s.src = {lottie_url};",
+    idx_txt,
+)
+idx_txt = re.sub(
+    r'"https:[^"]*fragment\.com[^"]*"\s*\+\s*encodeURIComponent\(giftId\)',
     f"{frag_prefix} + encodeURIComponent(giftId)",
+    idx_txt,
 )
 idx_path.write_text(idx_txt, encoding="utf-8")
 
@@ -44,6 +47,10 @@ for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)</script>", idx_txt, re.D
     finally:
         tpath.unlink(missing_ok=True)
 
-assert "https://fragment.com" in bot_txt and "https://fragment.com" in idx_txt
-assert "lottie.min.js" in idx_txt
-print(f"OK: ссылки Fragment и lottie-web восстановлены | Проверено <script>: {ok}")
+assert "https:https:" not in bot_txt and "https:https:" not in idx_txt
+assert f"{frag_prefix} + gid" in bot_txt
+assert f"{frag_prefix} + encodeURIComponent(giftId)" in idx_txt
+assert f"s.src = {lottie_url};" in idx_txt
+print(f"OK | script checked: {ok}")
+print("BOT:", frag_prefix)
+print("CDN:", lottie_url)
