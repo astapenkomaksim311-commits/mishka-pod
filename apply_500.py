@@ -765,18 +765,26 @@ def build_registry() -> list[dict]:
 
 def run_checks() -> None:
     html = INDEX_PATH.read_text(encoding="utf-8")
-    scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.DOTALL | re.IGNORECASE)
-    if len(scripts) != 1:
-        raise RuntimeError(f"В index.html должен быть ровно 1 тег <script>, сейчас: {len(scripts)}")
+    tags = re.findall(r"<script(\s[^>]*)?>(.*?)</script>", html, re.DOTALL | re.IGNORECASE)
+    checked = 0
+    for attrs, body in tags:
+        attrs_s = attrs or ""
+        if re.search(r"\bsrc\s*=", attrs_s, re.IGNORECASE):
+            continue
+        if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs_s, re.IGNORECASE):
+            continue
+        if not body.strip():
+            continue
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+            tmp.write(body)
+            tmp_js = Path(tmp.name)
+        try:
+            subprocess.run(["node", "--check", str(tmp_js)], check=True)
+            checked += 1
+        finally:
+            tmp_js.unlink(missing_ok=True)
 
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
-        tmp.write(scripts[0])
-        tmp_js = Path(tmp.name)
-    try:
-        subprocess.run(["node", "--check", str(tmp_js)], check=True)
-    finally:
-        tmp_js.unlink(missing_ok=True)
-
+    print(f"Проверено встроенных <script>: {checked} (всего тегов: {len(tags)})")
     subprocess.run([sys.executable, "-m", "py_compile", str(BOT_PATH), str(RUNTIME_PATH)], check=True)
 
 
