@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Add --new flag to /sendall broadcast in bot.py
+      - name: Prevent duplicate /sendall broadcasts across overlapping instances
         run: |
           python - <<'PY'
           import py_compile
@@ -39,88 +39,52 @@ jobs:
 
           b = must_replace(
               b,
-              "_BC_LOCK = threading.Lock()\n_BC_RUNNING = False",
-              '_BC_LOCK = threading.Lock()\n_BC_RUNNING = False\nBC_SENT_FILE = "/data/bc_sent.json"',
-              "bot.py BC_SENT_FILE",
+              'BC_SENT_FILE = "/data/bc_sent.json"',
+              'BC_SENT_FILE = "/data/bc_sent.json"\nBC_DEDUP_FILE = "/data/bc_dedup.json"',
+              "bot.py BC_DEDUP_FILE",
           )
 
-          b = must_replace(
-              b,
-              '    text_body = parts[1].strip() if len(parts) > 1 else ""',
-              '    text_body = parts[1].strip() if len(parts) > 1 else ""\n'
-              "    only_new = False\n"
-              '    if text_body == "--new":\n'
-              "        only_new = True\n"
-              '        text_body = ""\n'
-              '    elif text_body.startswith("--new "):\n'
-              "        only_new = True\n"
-              '        text_body = text_body[6:].strip()',
-              "bot.py parse --new flag",
+          old_check = (
+              "    if not src_msg_id and not text_body:\n"
+              "        with _BC_LOCK:\n"
+              "            _BC_RUNNING = False\n"
+              "        bot.send_message(\n"
+              "            message.chat.id,\n"
+              '            "Использование:\\n"\n'
+              '            "• /sendall Текст сообщения\\n"\n'
+              '            "• Или ответь /sendall на любой пост (фото, видео, кружок, стикер).",\n'
+              "        )\n"
+              "        return"
           )
-
-          b = must_replace(
-              b,
-              "    _load_all_users()\n"
-              "    with _ALL_USERS_LOCK:\n"
-              "        uids = sorted(ALL_USERS)",
-              "    _load_all_users()\n"
-              "    with _ALL_USERS_LOCK:\n"
-              "        uids = sorted(ALL_USERS)\n"
-              "    if only_new:\n"
-              "        already_sent = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))\n"
-              "        uids = [u for u in uids if u not in already_sent]",
-              "bot.py filter already sent IDs",
+          new_check = (
+              old_check
+              + "\n\n"
+              "    _sig_raw = f\"{message.message_id}:{src_chat_id}:{src_msg_id}:{text_body}:{only_new}\"\n"
+              "    _sig = hashlib.sha256(_sig_raw.encode('utf-8')).hexdigest()\n"
+              "    _now_bc = time.time()\n"
+              "    _prev_bc = load_json(BC_DEDUP_FILE, {})\n"
+              "    if not isinstance(_prev_bc, dict):\n"
+              "        _prev_bc = {}\n"
+              "    _last_ts = float(_prev_bc.get(_sig, 0) or 0)\n"
+              "    if _now_bc - _last_ts < 60.0:\n"
+              "        with _BC_LOCK:\n"
+              "            _BC_RUNNING = False\n"
+              "        return\n"
+              "    _prev_bc = {k: v for k, v in _prev_bc.items() if _now_bc - float(v or 0) < 300.0}\n"
+              "    _prev_bc[_sig] = _now_bc\n"
+              "    save_json(BC_DEDUP_FILE, _prev_bc)"
           )
-
-          b = must_replace(
-              b,
-              "        sent_ok = 0\n"
-              "        blocked = 0\n"
-              "        failed = 0",
-              "        sent_ok = 0\n"
-              "        blocked = 0\n"
-              "        failed = 0\n"
-              "        delivered_ids = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))",
-              "bot.py init delivered_ids",
-          )
-
-          b = must_replace(
-              b,
-              "                for f in as_completed(futs):\n"
-              "                    res = f.result()\n"
-              '                    if res == "ok":\n'
-              "                        sent_ok += 1",
-              "                fut_map = {pool.submit(_task, u): u for u in uids}\n"
-              "                for f in as_completed(fut_map):\n"
-              "                    res = f.result()\n"
-              '                    if res == "ok":\n'
-              "                        sent_ok += 1\n"
-              "                        delivered_ids.add(fut_map[f])",
-              "bot.py collect delivered IDs",
-          )
-
-          b = must_replace(
-              b,
-              "        finally:\n"
-              "            with _BC_LOCK:\n"
-              "                _BC_RUNNING = False",
-              "        finally:\n"
-              "            if delivered_ids:\n"
-              "                save_json(BC_SENT_FILE, sorted(delivered_ids))\n"
-              "            with _BC_LOCK:\n"
-              "                _BC_RUNNING = False",
-              "bot.py save BC_SENT_FILE",
-          )
+          b = must_replace(b, old_check, new_check, "bot.py dedup guard in cmd_sendall")
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print("OK | /sendall --new compiled")
+          print("OK | /sendall duplicate guard compiled")
           PY
 
-      - name: Commit --new broadcast flag
+      - name: Commit duplicate broadcast guard
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py
-          git diff --cached --quiet || git commit -m "feat(bot): add --new flag to /sendall using /data/bc_sent.json"
+          git diff --cached --quiet || git commit -m "fix(bot): deduplicate /sendall within 60s window"
           git push
