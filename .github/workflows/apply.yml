@@ -16,137 +16,108 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Apply frontend wave 3 cleanup and fixes to index.html
+      - name: Fix _claim_req_once, qprog save indent, and gft_no refund order
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
-          import subprocess
-          import tempfile
+          import py_compile
 
-          idx_path = Path("index.html")
-          h = idx_path.read_text(encoding="utf-8")
-          before_len = len(h)
+          def must_replace(text, old, new, label):
+              if new in text and old not in text:
+                  return text
+              if old not in text:
+                  raise RuntimeError(f"Pattern not found: {label}")
+              return text.replace(old, new)
 
-          # 1. Удаляем отключённые старые пакеты раннера (v816, v818, v819, v820, v821, v822)
-          dead_blocks = [
-              r'<style id="v816-runner-css">.*?</style>\s*',
-              r'<button id="v816-pause-btn"[^>]*>.*?</button><div id="v816-cd"></div>\s*',
-              r'<script>\s*/\* @V816:RUNNER32:START \*/.*?/\* @V816:RUNNER32:END \*/\s*</script>\s*',
-              r'<style id="v818-clean-css">.*?</style>\s*',
-              r'<div id="v818-hud">.*?<div id="v818-pause-card">.*?</div></div>\s*',
-              r'<script>\s*/\* @V818:CLEAN_RUNNER:START \*/.*?/\* @V818:CLEAN_RUNNER:END \*/\s*</script>\s*',
-              r'<style id="v819-polish-css">.*?</style>\s*',
-              r'<script>\s*/\* @V819:POLISH:START \*/.*?/\* @V819:POLISH:END \*/\s*</script>\s*',
-              r'<style id="v820-css">.*?</style>\s*',
-              r'<div id="v820-root">.*?<div id="v820-over-ov"[^>]*>.*?</div></div></div>\s*',
-              r'<script>\s*/\* @V820:ALPINE_RUSH:START \*/.*?/\* @V820:ALPINE_RUSH:END \*/\s*</script>\s*',
-              r'<style id="v821-css">.*?</style>\s*',
-              r'<div id="v821-root">.*?<div id="v821-over-ov"[^>]*>.*?</div></div></div>\s*',
-              r'<script>\s*/\* @V821:SUBWAY_BEAR:START \*/.*?/\* @V821:SUBWAY_BEAR:END \*/\s*</script>\s*',
-              r'<style id="v822-css">.*?</style>\s*',
-              r'<div id="v822-shell">.*?<div id="v822-over-ov"[^>]*>.*?</div></div></div></div>\s*',
-              r'<script>\s*/\* @V822:PURE_SUBWAY:START \*/.*?/\* @V822:PURE_SUBWAY:END \*/\s*</script>\s*',
-          ]
-          for pat in dead_blocks:
-              h = re.sub(pat, "", h, flags=re.DOTALL)
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
 
-          # 2. Переводим dailyBonus() на серверный /api/bonus/daily
-          new_daily = (
-              "async function dailyBonus(){"
-              "sfx('click');"
-              "const r=await apiPost('/api/bonus/daily',{initData:(tg&&tg.initData)||''});"
-              "if(r&&r.ok){"
-              "if(r.stars!=null)state.stars=Number(r.stars);"
-              "state.dailyClaimed=mskDay();"
-              "state.streak=Number(r.streak||state.streak||1);"
-              "toast(state.streak===7?`🎁 Бонус: +${r.reward} ⭐! Серия 7 дней — максимум!`:`🎁 Бонус дня: +${r.reward} ⭐ · серия ${state.streak}/7 дней`);"
-              "sfx('cash');haptic('success');saveState();updateHUD();"
-              "}else if(r&&r.error==='claimed'){"
-              "toast('🎁 Бонус уже получен, приходи завтра!',true);"
-              "}else{"
-              "toast('Не удалось забрать бонус — попробуй позже',true);"
-              "}}"
-          )
-          h, n_daily = re.subn(
-              r"function dailyBonus\(\)\{.*?syncToServer\(\)\}",
-              new_daily,
-              h,
-              count=1,
-              flags=re.DOTALL,
-          )
-          if n_daily == 0 and "async function dailyBonus()" not in h:
-              raise RuntimeError("Pattern not found: dailyBonus")
-
-          # 3. Убираем локальное начисление звёзд в bumpQuestLocal (только серверный баланс)
-          h = h.replace(
-              'if (gained > 0) {\n        setStarsNow((state.stars || 0) + gained);',
-              'if (gained > 0) {\n        if (typeof syncToServer === "function") syncToServer();',
+          # 1. Включаем _claim_id_json без зависимости от LEDGER_500
+          b = must_replace(
+              b,
+              "def _claim_req_once(uid, data, scope):  # v807: idempotent reqId\n"
+              "    if LEDGER_500 is None or not isinstance(data, dict):\n"
+              "        return True",
+              "def _claim_req_once(uid, data, scope):  # v807: idempotent reqId\n"
+              "    if not isinstance(data, dict):\n"
+              "        return True",
+              "_claim_req_once without LEDGER_500",
           )
 
-          # 4. Сбрасываем флаги раунда при повторном входе в Краш (v800)
-          h = h.replace(
-              "    active = true;\n    isCrash = false;\n    lastFrame = performance.now();",
-              "    active = true;\n    isCrash = false;\n    boomLocalIdx = -1;\n    crashedRoundIdx = -1;\n    queuedBet = null;\n    lastFrame = performance.now();",
+          # 2. Выносим _quests_save и save_players обратно на уровень if changed:
+          b = must_replace(
+              b,
+              '        if changed:\n'
+              '            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
+              '                st["bonus"] = True\n'
+              '                p = PLAYERS.get(uid)\n'
+              '                if p:\n'
+              '                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
+              '                _quests_save(uid, st)\n'
+              '                save_players()',
+              '        if changed:\n'
+              '            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
+              '                st["bonus"] = True\n'
+              '                p = PLAYERS.get(uid)\n'
+              '                if p:\n'
+              '                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
+              '            _quests_save(uid, st)\n'
+              '            save_players()',
+              "qprog save indent",
           )
 
-          # 5. Не глотаем уведомление о реальном взрыве на 25.00x
-          h = h.replace(
-              'if (s.includes("Ракета взорвалась на x25.00") || s.includes("Ракета взорвалась на x24.9")) {\n      return;\n    }',
-              "",
+          # 3. Сохраняем удаляемые заявки подарков до remove_request(rid) для возврата в gft_no_
+          b = must_replace(
+              b,
+              '            with LOCK:\n'
+              '                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]\n'
+              '            for rid in rids:\n'
+              '                with LOCK:\n'
+              '                    _greq = next((r for r in REQUESTS if r.get("id") == rid), None)\n'
+              '                if _greq:\n'
+              '                    log_withdraw(uid, _greq.get("name") or "", int(_greq.get("stars", 0) or 0))\n'
+              '                remove_request(rid)',
+              '            with LOCK:\n'
+              '                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]\n'
+              '                rids = [r["id"] for r in _removed_gifts]\n'
+              '            for rid in rids:\n'
+              '                _greq = next((r for r in _removed_gifts if r.get("id") == rid), None)\n'
+              '                if _greq and d.startswith("gft_ok_"):\n'
+              '                    log_withdraw(uid, _greq.get("name") or "", int(_greq.get("stars", 0) or 0))\n'
+              '                remove_request(rid)',
+              "cb_requests snapshot removed gifts",
+          )
+          b = must_replace(
+              b,
+              '                try:\n'
+              '                    for _r_back in list(REQUESTS):\n'
+              '                        if _r_back.get("uid") == uid and _r_back.get("type") == "gift":\n'
+              '                            _gid_back = _r_back.get("id_gift") or _r_back.get("gid")\n'
+              '                            if _gid_back:\n'
+              '                                grant_to(uid, "gift", _gid_back)',
+              '                try:\n'
+              '                    for _r_back in _removed_gifts:\n'
+              '                        if _r_back.get("type") == "gift":\n'
+              '                            _gid_back = _r_back.get("id_gift") or _r_back.get("gid")\n'
+              '                            if _gid_back:\n'
+              '                                grant_to(uid, "gift", _gid_back)',
+              "cb_requests refund from snapshot",
           )
 
-          # 6. Мгновенный syncToServer() при завершении заезда в раннере v824
-          h = h.replace(
-              '    const pts = Math.floor(G.score);\n    saveBest(pts);',
-              '    const pts = Math.floor(G.score);\n    saveBest(pts);\n    if (typeof syncToServer === "function") syncToServer();',
-          )
-
-          # Проверка синтаксиса всех inline <script>
-          script_close = "<" + "/script>"
-          js_checked = 0
-          for attrs, body in re.findall(
-              r"<script(\s[^>]*)?>(.*?)" + script_close,
-              h,
-              re.DOTALL | re.IGNORECASE,
-          ):
-              if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
-                  continue
-              if re.search(
-                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
-                  attrs or "",
-                  re.IGNORECASE,
-              ):
-                  continue
-              with tempfile.NamedTemporaryFile(
-                  "w", suffix=".js", delete=False, encoding="utf-8"
-              ) as tmp:
-                  tmp.write(body)
-                  tpath = Path(tmp.name)
-              try:
-                  subprocess.run(["node", "--check", str(tpath)], check=True)
-                  js_checked += 1
-              finally:
-                  tpath.unlink(missing_ok=True)
-
-          idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | index.html {before_len} -> {len(h)} bytes | js blocks checked: {js_checked}")
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+          print("OK | all 3 fixes applied and compiled")
           PY
 
-      - name: Commit updated index.html
+      - name: Commit updated bot.py
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "chore: apply frontend wave 3 cleanup and fixes to index.html"
+          git add bot.py
+          git diff --cached --quiet || git commit -m "fix: enable json reqId dedupe, fix qprog save indent and gft_no refund"
           git push
