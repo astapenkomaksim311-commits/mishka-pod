@@ -4463,6 +4463,7 @@ _ALL_USERS_LOCK = threading.Lock()
 _BC_LOCK = threading.Lock()
 _BC_RUNNING = False
 BC_SENT_FILE = "/data/bc_sent.json"
+BC_DEDUP_FILE = "/data/bc_dedup.json"
 
 
 def _load_all_users():
@@ -4623,6 +4624,21 @@ def cmd_sendall(message):
             "• Или ответь /sendall на любой пост (фото, видео, кружок, стикер).",
         )
         return
+
+    _sig_raw = f"{message.message_id}:{src_chat_id}:{src_msg_id}:{text_body}:{only_new}"
+    _sig = hashlib.sha256(_sig_raw.encode('utf-8')).hexdigest()
+    _now_bc = time.time()
+    _prev_bc = load_json(BC_DEDUP_FILE, {})
+    if not isinstance(_prev_bc, dict):
+        _prev_bc = {}
+    _last_ts = float(_prev_bc.get(_sig, 0) or 0)
+    if _now_bc - _last_ts < 60.0:
+        with _BC_LOCK:
+            _BC_RUNNING = False
+        return
+    _prev_bc = {k: v for k, v in _prev_bc.items() if _now_bc - float(v or 0) < 300.0}
+    _prev_bc[_sig] = _now_bc
+    save_json(BC_DEDUP_FILE, _prev_bc)
 
     _load_all_users()
     with _ALL_USERS_LOCK:
