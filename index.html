@@ -1698,7 +1698,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="topup" class="modal">
   <button class="close-modal" onclick="closeModal('topup')">✕</button>
   <div class="modal-header" style="color:#f1c40f">⭐ Пополнить звёзды</div>
-  <div class="modal-sub">От 10 до 200 ⭐ за раз. После оплаты звёзды зачислятся автоматически.</div>
+  <div class="modal-sub">От 1 до 500 ⭐ за раз. После оплаты звёзды зачислятся автоматически.</div>
   <div id="topup-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
 </div>
 
@@ -4189,7 +4189,7 @@ maskAllBalancesNow();
     }
     if (!layer.querySelector("svg")) {
       layer.innerHTML =
-        '<svg viewBox="0 0 160 160" xmlns="http://w3.org/2000/svg">' +
+        '<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">' +
         '<defs>' +
         '<linearGradient id="p5Body" x1="0" y1="0" x2="1" y2="1">' +
         '<stop offset="0%" stop-color="#f8fbff"/>' +
@@ -7095,7 +7095,7 @@ maskAllBalancesNow();
 
   const NFT_ROCKETS = [
     /* 0: Золотая капсула с пилотом (без фона) */
-    '<svg viewBox="0 0 110 100" xmlns="http://w3.org/2000/svg">' +
+    '<svg viewBox="0 0 110 100" xmlns="http://www.w3.org/2000/svg">' +
       '<defs>' +
         '<linearGradient id="c8Gold" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0%" stop-color="#fff59d"/>' +
@@ -7119,7 +7119,7 @@ maskAllBalancesNow();
       '</g>' +
     '</svg>',
     /* 1: Серебристая ракета-рыбка с котиком (без фона) */
-    '<svg viewBox="0 0 110 100" xmlns="http://w3.org/2000/svg">' +
+    '<svg viewBox="0 0 110 100" xmlns="http://www.w3.org/2000/svg">' +
       '<defs>' +
         '<linearGradient id="c8Fish" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0%" stop-color="#f1f5f9"/>' +
@@ -7145,7 +7145,7 @@ maskAllBalancesNow();
       '</g>' +
     '</svg>',
     /* 2: Рубиновая стеклянная ракета (без фона) */
-    '<svg viewBox="0 0 110 100" xmlns="http://w3.org/2000/svg">' +
+    '<svg viewBox="0 0 110 100" xmlns="http://www.w3.org/2000/svg">' +
       '<defs>' +
         '<linearGradient id="c8Ruby" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0%" stop-color="#ff85a2"/>' +
@@ -10893,7 +10893,6 @@ maskAllBalancesNow();
 })();
 /* @V824:WINTER_SUBWAY:END */
 </script>
-<div id="v825-meta"></div><input id="v825-input" type="number" min="1" max="100" value="1" inputmode="numeric"><div id="v825-stake-row"><button class="v825-chip" data-s="1" type="button">1 ⭐</button><button class="v825-chip" data-s="25" type="button">25 ⭐</button><button class="v825-chip" data-s="50" type="button">50 ⭐</button><button class="v825-chip" data-s="max" type="button">MAX</button></div><button id="v825-roll" type="button">Крутить</button><div id="v825-msg"></div><div id="v825-fair"></div><div id="v825-grid"></div></div><div id="v825-pane-inv" style="display:none"></div></div></div>
 <style id="v827-upg-css">
 body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important; visibility: hidden !important; }
 .v827-legacy-hidden { display: none !important; }
@@ -11070,6 +11069,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       return (
         (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) ||
         (typeof tg !== "undefined" && tg && tg.initData) ||
+        new URLSearchParams((location.hash || "").replace(/^#/, "")).get("tgWebAppData") ||
         ""
       );
     } catch (_) {
@@ -11193,7 +11193,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         try {
           const r = await fetch("/api/inv/sell", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
             body: JSON.stringify({
               initData: initData(),
               item_uid: item.uid,
@@ -11224,7 +11224,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         try {
           const r = await fetch("/api/request", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
             body: JSON.stringify({
               initData: initData(),
               type: "gift",
@@ -11303,7 +11303,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     try {
       const r = await fetch("/api/upgrade/roll", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
         body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId })
       });
       const d = await r.json().catch(() => ({}));
@@ -11315,9 +11315,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           "Ошибка сервера: " + ((d && (d.error || d.message)) || r.status);
         return;
       }
+      const srvChance = d.chance != null
+        ? (Number(d.chance) > 1 ? Number(d.chance) / 100 : Number(d.chance))
+        : stake / g.price;
       const chance = Math.min(
         MAX_CHANCE,
-        Math.max(MIN_CHANCE, Number(d.chance || stake / g.price))
+        Math.max(MIN_CHANCE, srvChance)
       );
       const rollVal =
         typeof d.roll === "number"

@@ -9,13 +9,17 @@ import telebot
 import json
 import os
 import math
+from decimal import Decimal, ROUND_FLOOR
 import time
 import random
+import secrets
 import hmac
 import hashlib
 import threading
 import html
 import traceback
+import tempfile
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 import urllib.request
@@ -275,14 +279,24 @@ def load_json(path, default):
 
 
 def save_json(path, obj):
+    tmp = ""
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False)
+        d = os.path.dirname(path) or "."
+        os.makedirs(d, exist_ok=True)
+        raw = json.dumps(obj, ensure_ascii=False)
+        fd, tmp = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=d)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
     except Exception as e:
         print("save error:", path, e)
+        if tmp and os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
         
 
 # ===== ПРЯМОЙ ЭФИР · ГЕНЕРАТОР КАРТОЧЕК ВЫИГРЫШЕЙ (MISHKA LIVE ULTRA HD) =====
@@ -737,8 +751,23 @@ def _players_flush_loop():
         if _PLAYERS_DIRTY:
             with LOCK:
                 _PLAYERS_DIRTY = False
-                snap = dict(PLAYERS)
-            save_json(PLAYERS_FILE, snap)
+                raw = json.dumps(PLAYERS, ensure_ascii=False)
+            tmp = ""
+            try:
+                os.makedirs(os.path.dirname(PLAYERS_FILE), exist_ok=True)
+                fd, tmp = tempfile.mkstemp(prefix=".pl_", suffix=".json", dir=os.path.dirname(PLAYERS_FILE))
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(raw)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp, PLAYERS_FILE)
+            except Exception as e:
+                print("players flush error:", e)
+                if tmp and os.path.exists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except Exception:
+                        pass
 
 
 def _build_backup_bytes():
@@ -787,6 +816,9 @@ def _apply_backup_dict(snap, overwrite=False):
                             cur["dailyDay"] = rec.get("dailyDay") or ""
                             cur["dailyStreak"] = int(rec.get("dailyStreak", 0) or 0)
                             cur["passXp"] = round(float(rec.get("passXp", 0) or 0), 2)
+                            for _fk in ("hideNick", "hideBal", "theme", "refBy", "refCount", "refEarned", "passClaimFree", "passClaimRoyal"):
+                                if _fk in rec:
+                                    cur[_fk] = rec[_fk]
         if isinstance(snap.get("requests"), list) and (overwrite or not REQUESTS):
             REQUESTS = list(snap["requests"])
         if isinstance(snap.get("season"), dict) and snap["season"].get("num"):
@@ -1012,6 +1044,43 @@ def cr_proof_of(idx):
         "crash_point": cr_mult_of(idx),
     }
 
+
+SEEN_IDS_FILE = "/data/seen_ids.json"
+SEEN_IDS = set(load_json(SEEN_IDS_FILE, []))
+RATE_MEM = {}
+TOWER_MAX_WIN = 250000
+
+
+def _money_mul(amount, mult):
+    return int((Decimal(str(int(amount))) * Decimal(str(mult))).quantize(Decimal("1"), rounding=ROUND_FLOOR))
+
+
+def _rate_ok(key, min_interval=0.25):
+    now = time.monotonic()
+    prev = RATE_MEM.get(key, 0.0)
+    if now - prev < min_interval:
+        return False
+    RATE_MEM[key] = now
+    if len(RATE_MEM) > 5000:
+        RATE_MEM.clear()
+    return True
+
+
+def _claim_id_json(key):
+    k = str(key or "").strip()[:120]
+    if not k:
+        return True
+    with LOCK:
+        if k in SEEN_IDS:
+            return False
+        SEEN_IDS.add(k)
+        if len(SEEN_IDS) > 4000:
+            tail = sorted(SEEN_IDS)[-2500:]
+            SEEN_IDS.clear()
+            SEEN_IDS.update(tail)
+        save_json(SEEN_IDS_FILE, list(SEEN_IDS))
+        return True
+
 def _claim_req_once(uid, data, scope):  # v807: idempotent reqId
     if LEDGER_500 is None or not isinstance(data, dict):
         return True
@@ -1019,7 +1088,7 @@ def _claim_req_once(uid, data, scope):  # v807: idempotent reqId
     if not raw:
         return True
     try:
-        return bool(LEDGER_500.claim_once(int(uid), f"req:{scope}:{raw}"))
+        return _claim_id_json(f"req:{uid}:{scope}:{raw}")
     except Exception as e:
         print("claim_req_once error:", e)
         return True
@@ -1159,7 +1228,7 @@ def cr_settle_auto(idx, ms):
                 continue
             if t_fly >= cross:
                 mx = round(auto, 2)
-                win = int(b["amt"] * mx)
+                win = _money_mul(b["amt"], mx)
                 p = PLAYERS.get(uid)
                 if p:
                     p["stars"] = int(p.get("stars", 0) or 0) + win
@@ -1319,10 +1388,7 @@ def tw_load_state():
                 continue
             TOWER_GAMES[u] = g
     save_players()
-    try:
-        os.remove(TOWER_STATE_FILE)
-    except Exception:
-        pass
+    tw_save_state()
 
 
 def player_level(p):
@@ -1366,7 +1432,7 @@ def validate_init_data(init_data):
     try:
         if _runtime_500 is not None:
             pairs = _runtime_500.verify_telegram_init_data(
-                init_data, BOT_TOKEN, max_age_sec=86400 * 7
+                init_data, BOT_TOKEN, max_age_sec=86400
             )
             if not pairs:
                 return None
@@ -1381,7 +1447,7 @@ def validate_init_data(init_data):
         if not hmac.compare_digest(calc, given_hash):
             return None
         auth_ts = int(pairs.get("auth_date", 0) or 0)
-        if auth_ts <= 0 or abs(time.time() - auth_ts) > 86400 * 7:
+        if auth_ts <= 0 or abs(time.time() - auth_ts) > 86400:
             return None
         return json.loads(pairs.get("user", "{}"))
     except Exception:
@@ -1669,6 +1735,8 @@ def cmd_promocode(message):
         reward = int(parts[3]) if len(parts) > 3 else 50
     except Exception:
         reward = 50
+    uses = max(1, min(100000, int(uses)))
+    reward = max(1, min(10000, int(reward)))
     with LOCK:
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
@@ -1709,6 +1777,9 @@ def _ref_reward_deposit(uid, stars_amount, friend_name):
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
     payload = message.successful_payment.invoice_payload
+    cid_pay = str(getattr(message.successful_payment, 'telegram_payment_charge_id', '') or '')
+    if cid_pay and not _claim_id_json(f'tgpay:{cid_pay}'):
+        return
     amount = message.successful_payment.total_amount
     uid = str(message.from_user.id)
     name = display_name(message.from_user)
@@ -2520,7 +2591,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                 rid = add_request(req)
                 if rid:
                     notify_admin_request(req)
-                self._reply(200, json.dumps({"ok": True, "id": rid}, ensure_ascii=False).encode("utf-8"))
+                with LOCK:
+                    _me_req = PLAYERS.get(str(user.get("id", ""))) or {}
+                    _st_req = int(_me_req.get("stars", 0) or 0)
+                    _inv_req = list(_me_req.get("inv", []) or [])
+                self._reply(200, json.dumps({"ok": True, "id": rid, "stars": _st_req, "inv": _inv_req}, ensure_ascii=False).encode("utf-8"))
 
             elif self.path.startswith("/api/tower/start"):
                 user = validate_init_data(data.get("initData", ""))
@@ -2609,7 +2684,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     tw_save_state()
                     tw_log("pick", uid, door=door, floor=floor, mult=mult)
                     if floor >= TOWER_FLOORS:
-                        win = int(g["bet"] * mult)
+                        win = min(TOWER_MAX_WIN, _money_mul(g["bet"], mult))
                         seed, ghash, tbet = g["seed"], g["hash"], g["bet"]
                         me = PLAYERS.get(uid)
                         if me:
@@ -2648,7 +2723,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nopick"}')
                         return
                     mult = TOWER_MULTS[int(g["floor"]) - 1]
-                    win = int(g["bet"] * mult)
+                    win = min(TOWER_MAX_WIN, _money_mul(g["bet"], mult))
                     seed, ghash, tbet = g["seed"], g["hash"], g["bet"]
                     tfloor = int(g["floor"])
                     me = PLAYERS.get(uid)
@@ -3437,7 +3512,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         mx = min(seen, m)
                     else:
                         mx = m
-                    win = int(b["amt"] * mx)
+                    win = _money_mul(b["amt"], mx)
                     me["stars"] = int(me.get("stars", 0) or 0) + win
                     me["ts"] = time.time()
                     b["cash"] = mx
@@ -3520,7 +3595,7 @@ def run_api():
             ports.append(env_port)
     except Exception:
         pass
-    ports += [8080, 5000, 80]
+    ports += [8080]
     for port in ports:
         try:
             ThreadingHTTPServer(("0.0.0.0", port), ApiHandler).serve_forever()
@@ -3641,13 +3716,14 @@ CASE_PRIZE_TABLE = {
 
 
 def _case_roll(tier):
-    r = random.random()
+    table = CASE_PRIZE_TABLE[tier]
+    r = secrets.SystemRandom().random()
     acc = 0.0
-    for w, v in CASE_PRIZE_TABLE[tier]:
+    for w, v in table:
         acc += w
         if r <= acc:
             return v
-    return 0
+    return table[-1][1]
 # ===== /MISHKA UPGRADES · КЕЙСЫ =====
 # ===== MISHKA UPGRADES · ВОЛНА 2 (ЕЖЕДНЕВНЫЕ ЗАДАНИЯ) =====
 QUESTS_FILE = "/data/quests.json"
@@ -3882,7 +3958,21 @@ def cmd_maint_off(message):
         message.chat.id,
         "✅ Режим обновления выключен. Бот снова открыт для всех игроков.",
     )
+def _handle_sigterm(_signum, _frame):
+    try:
+        save_players(immediate=True)
+        tw_save_state()
+    except Exception:
+        pass
+    raise SystemExit(0)
+
+
 if __name__ == "__main__":
+    for _sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(_sig, _handle_sigterm)
+        except Exception:
+            pass
     threading.Thread(target=_players_flush_loop, daemon=True).start()
     load_all()
     if not PLAYERS:
@@ -3897,33 +3987,3 @@ if __name__ == "__main__":
     threading.Thread(target=arena_loop, daemon=True).start()
     threading.Thread(target=run_api, daemon=True).start()
     run_bot()
-# @V825:UPGRADE_SERVER
-import hashlib as _v825_hl
-import hmac as _v825_hm
-import uuid as _v825_uuid
-
-def _v825_norm_inv(raw_inv, gifts_map):
-    out = []
-    for entry in (raw_inv or []):
-        if isinstance(entry, dict) and entry.get("uid"):
-            out.append(entry)
-        else:
-            gid = str(entry)
-            meta = gifts_map.get(gid, {})
-            out.append({
-                "uid": _v825_uuid.uuid4().hex[:12],
-                "gid": gid,
-                "name": meta.get("name", gid),
-                "price": int(meta.get("price", 18)),
-                "wonAt": int(time.time()) if "time" in globals() else 0,
-                "status": "owned",
-            })
-    return out
-
-def _v825_roll(server_seed, uid, nonce, gid, stake):
-    msg = f"{uid}:{nonce}:{gid}:{stake}".encode("utf-8")
-    digest = _v825_hm.new(str(server_seed).encode("utf-8"), msg, _v825_hl.sha256).hexdigest()
-    roll = int(digest[:12], 16) / float(0x1000000000000)
-    commit = _v825_hl.sha256(str(server_seed).encode("utf-8")).hexdigest()
-    return roll, digest, commit
-

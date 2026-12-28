@@ -1,2 +1,2 @@
-pyTelegramBotAPI
-Pillow
+pyTelegramBotAPI==4.26.0
+Pillow==11.1.0
