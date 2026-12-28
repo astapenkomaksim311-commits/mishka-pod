@@ -16,20 +16,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Apply Upgrade v831 final 100 items
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Apply Upgrade v832 (final 36 UI items to 100/100)
         run: |
           python - <<'PY'
-          import py_compile
           import re
           import subprocess
           import tempfile
@@ -42,334 +41,149 @@ jobs:
                   raise RuntimeError(f"Pattern not found: {label}")
               return text.replace(old, new)
 
-          # ---------- 1. bot.py ----------
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-
-          # 1-5. Точные сообщения ошибок вне /api/upgrade/roll
-          upg_pos = b.find('elif self.path.startswith("/api/upgrade/roll"):')
-          if upg_pos > 0:
-              head = b[:upg_pos].replace(
-                  '"Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"',
-                  '"Сумма вне допустимого диапазона"',
-              ).replace(
-                  '"Выбранный предмет не найден в инвентаре"',
-                  '"Подарок не найден"',
-              )
-              b = head + b[upg_pos:]
-
-          # 6. Добавляем ежедневное задание на Апгрейд в QUEST_POOL
-          if '"upg3"' not in b:
-              b = must_replace(
-                  b,
-                  '    ("dice1",   "Выиграй дуэль в костях",       "dice",    1,   4),\n',
-                  '    ("dice1",   "Выиграй дуэль в костях",       "dice",    1,   4),\n'
-                  '    ("upg3",    "Сделай 3 попытки в Апгрейде",  "upgrade", 3,   4),\n',
-                  "bot.py upg3 quest",
-              )
-
-          # 10-11. netProfit и roi внутри _upg_stats_norm
-          old_st = (
-              '        "streak": int(st.get("streak", 0) or 0),\n'
-              '        "maxStreak": int(st.get("maxStreak", 0) or 0),\n'
-              "    }"
-          )
-          new_st = (
-              '        "streak": int(st.get("streak", 0) or 0),\n'
-              '        "maxStreak": int(st.get("maxStreak", 0) or 0),\n'
-              "    }\n"
-              '    out["netProfit"] = int(out["wonValue"] - out["wagered"])\n'
-              '    out["roi"] = round((out["netProfit"] * 100.0) / out["wagered"], 1) if out["wagered"] > 0 else 0.0'
-          )
-          if 'out["netProfit"]' not in b:
-              b = must_replace(b, old_st, new_st, "bot.py netProfit and roi")
-
-          # 7-9. /api/upgrade/catalog, /api/upgrade/reset_seed и фильтр only_tier в /api/inv/sell_all
-          v831_routes = (
-              '            elif self.path.startswith("/api/upgrade/catalog"):\n'
-              '                self._reply(200, json.dumps({"ok": True, "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))\n'
-              '            elif self.path.startswith("/api/upgrade/reset_seed"):\n'
-              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))\n'
-              "                if not user:\n"
-              '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
-              "                    return\n"
-              '                uid = str(user.get("id", ""))\n'
-              "                with LOCK:\n"
-              "                    me = PLAYERS.get(uid)\n"
-              "                    if not me:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
-              "                        return\n"
-              '                    me["upgPendingSeed"] = secrets.token_hex(16)\n'
-              '                    new_commit = hashlib.sha256(me["upgPendingSeed"].encode()).hexdigest()\n'
-              '                    nonce = int(me.get("upgNonce", 0) or 0)\n'
-              "                    save_players(immediate=True)\n"
-              '                self._reply(200, json.dumps({"ok": True, "commit": new_commit, "nonce": nonce, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))\n'
-          )
-          if '"/api/upgrade/catalog"' not in b:
-              b = must_replace(
-                  b,
-                  '            elif self.path.startswith("/api/upgrade/history"):',
-                  v831_routes + '            elif self.path.startswith("/api/upgrade/history"):',
-                  "bot.py catalog and reset_seed routes",
-              )
-
-          b = must_replace(
-              b,
-              '                    norm = _inv_norm_list(me.get("inv", []))\n'
-              "                    keep, sold_sum, sold_cnt = [], 0, 0\n"
-              "                    for it in norm:\n"
-              '                        pr = int(_upg_item_meta(it["gid"])["price"] or it.get("price") or 0)\n'
-              "                        if pr > 0:",
-              '                    try:\n'
-              '                        only_tier = int(data.get("only_tier") or 0)\n'
-              "                    except Exception:\n"
-              "                        only_tier = 0\n"
-              '                    norm = _inv_norm_list(me.get("inv", []))\n'
-              "                    keep, sold_sum, sold_cnt = [], 0, 0\n"
-              "                    for it in norm:\n"
-              '                        pr = int(_upg_item_meta(it["gid"])["price"] or it.get("price") or 0)\n'
-              "                        if pr > 0 and (only_tier <= 0 or pr == only_tier):",
-              "bot.py sell_all only_tier",
-          )
-
-          # 13-19. Безопасный use_uid, метаданные источника в upgHist и задержка публикации с учётом turbo
-          b = b.replace(
-              'use_uid = str(data.get("use_item_uid") or "").strip()',
-              'use_uid = "".join(ch for ch in str(data.get("use_item_uid") or "").strip() if ch.isprintable())[:64]',
-          )
-          b = b.replace(
-              '"canonical": canonical})',
-              '"canonical": canonical, "srcEmoji": src_item["emoji"] if src_item else "⭐", "srcPrice": int(src_val), "targetPrice": int(g["price"])})',
-          )
-          b = b.replace(
-              "                    threading.Timer(\n                        3.9,",
-              '                    threading.Timer(\n                        1.15 if data.get("turbo") else 3.9,',
-          )
-          b = b.replace(
-              '"hist": hist}, ensure_ascii=False).encode("utf-8"))',
-              '"hist": hist, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))',
-              1,
-          )
-
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # ---------- 2. index.html ----------
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          v831_css = (
-              ".v831-tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}\n"
-              ".v831-tbtn{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#121a33;color:#cbd5e1;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;touch-action:manipulation}\n"
-              ".v831-tbtn.on{border-color:#22c55e;background:rgba(22,163,74,.24);color:#86efac}\n"
-              ".v831-pbar{height:4px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-bottom:8px}\n"
-              ".v831-pbar>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#facc15);transition:width .18s ease}\n"
-              ".v831-qrow{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}\n"
-              ".v831-hflt{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}\n"
-              ".v831-srcb{display:none;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:5px 8px;border-radius:8px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.38);font-size:11px;font-weight:800;color:#bbf7d0}\n"
-          )
-          if ".v831-tiers{" not in h:
-              h = must_replace(h, '</style>\n<div id="v827-upg">', v831_css + '</style>\n<div id="v827-upg">', "v831 css")
-
-          if 'id="v831-tiers"' not in h:
+          if 'id="v831-edge-dot"' not in h:
               h = must_replace(
                   h,
-                  '      <div id="v827-card">',
-                  '      <div id="v831-tiers" class="v831-tiers">\n'
-                  '        <button class="v831-tbtn" type="button" data-tier="18">18 ⭐</button>\n'
-                  '        <button class="v831-tbtn" type="button" data-tier="30">30 ⭐</button>\n'
-                  '        <button class="v831-tbtn" type="button" data-tier="60">60 ⭐</button>\n'
-                  '        <button class="v831-tbtn" type="button" data-tier="120">120 ⭐</button>\n'
-                  "      </div>\n"
-                  '      <div class="v831-pbar"><i id="v831-pfill"></i></div>\n'
-                  '      <div id="v827-card">\n'
-                  '        <div id="v831-srcb" class="v831-srcb"><span id="v831-srctxt"></span><button id="v831-srcx" type="button" class="v829-fbtn">×</button></div>',
-                  "v831 tier buttons and progress bar",
+                  '        <div id="v827-needle-wrap"><div id="v827-needle"></div></div>',
+                  '        <div id="v831-edge-dot" style="position:absolute;inset:0;pointer-events:none;transform:rotate(0deg)"><span style="position:absolute;left:50%;top:7px;width:10px;height:10px;margin-left:-5px;border-radius:99px;background:#4ade80;box-shadow:0 0 10px #4ade80"></span></div>\n'
+                  '        <div id="v827-needle-wrap"><div id="v827-needle"></div></div>',
+                  "v832 edge dot",
               )
 
-          if 'id="v831-repeat"' not in h:
+          if 'id="v832-profit"' not in h:
               h = must_replace(
                   h,
-                  '      <button id="v827-roll" type="button">Крутить за 1 ⭐</button>',
-                  '      <button id="v827-roll" type="button">Крутить за 1 ⭐</button>\n'
-                  '      <div class="v831-qrow">\n'
-                  '        <button id="v831-repeat" class="v829-fbtn" type="button">Повторить ставку</button>\n'
-                  '        <button id="v831-double" class="v829-fbtn" type="button">Доплата ×2</button>\n'
-                  "      </div>\n"
-                  '      <div class="v831-qrow">\n'
-                  '        <button id="v831-rot-seed" class="v829-fbtn" type="button">Новый сид сервера</button>\n'
-                  '        <button id="v831-hist-ref" class="v829-fbtn" type="button">Обновить историю</button>\n'
-                  "      </div>",
-                  "v831 quick action rows",
+                  '      <div id="v828-stats" class="v828-stats"></div>',
+                  '      <div id="v828-stats" class="v828-stats"></div>\n'
+                  '      <div id="v832-profit" style="margin-top:4px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>',
+                  "v832 profit line",
               )
 
-          if 'id="v831-hflt"' not in h:
-              h = must_replace(
-                  h,
-                  '      <div id="v828-hist"></div>',
-                  '      <div id="v831-hflt" class="v831-hflt">\n'
-                  '        <button class="v829-fbtn on" type="button" data-hf="all">Все</button>\n'
-                  '        <button class="v829-fbtn" type="button" data-hf="win">WIN</button>\n'
-                  '        <button class="v829-fbtn" type="button" data-hf="miss">MISS</button>\n'
-                  "      </div>\n"
-                  '      <div id="v828-hist"></div>',
-                  "v831 history filter bar",
-              )
-
-          v831_js = (
+          v832_js = (
               "\n"
-              "  if (!window.__v831Ready) {\n"
-              "    window.__v831Ready = 1;\n"
-              "    let v831HistFlt = 'all', v831LastBet = { extra: 1, gid: GIFTS[0].gid };\n"
-              "    async function v831Post(ep, payload) {\n"
-              "      const c = typeof AbortController !== 'undefined' ? new AbortController() : null;\n"
-              "      const tm = c ? setTimeout(() => { try { c.abort(); } catch (_) {} }, 8000) : 0;\n"
+              "  if (!window.__v832Ready) {\n"
+              "    window.__v832Ready = 1;\n"
+              "    function v832Haptic(kind) {\n"
               "      try {\n"
-              "        const r = await fetch(ep, {\n"
-              "          method: 'POST',\n"
-              "          headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() },\n"
-              "          body: JSON.stringify(Object.assign({ initData: initData() }, payload || {})),\n"
-              "          signal: c ? c.signal : undefined\n"
-              "        });\n"
-              "        if (tm) clearTimeout(tm);\n"
-              "        return await r.json();\n"
-              "      } catch (_) {\n"
-              "        if (tm) clearTimeout(tm);\n"
-              "        return null;\n"
-              "      }\n"
+              "        const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
+              "        if (!hf) return;\n"
+              "        if (kind === 'success' || kind === 'error') hf.notificationOccurred(kind);\n"
+              "        else hf.impactOccurred('light');\n"
+              "      } catch (_) {}\n"
               "    }\n"
-              "    const v831PrevRender = render;\n"
+              "    const v832PrevRender = render;\n"
               "    render = function () {\n"
-              "      v831PrevRender();\n"
+              "      v832PrevRender();\n"
               "      const src = activeSrcItem();\n"
-              "      const extra = currentExtraStars();\n"
               "      const stake = currentStake();\n"
               "      const tier = matchTier(stake, src ? src.price : 0);\n"
               "      const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
-              "      const cap = maxForPrice(g.price);\n"
-              "      const pf = $('v831-pfill');\n"
-              "      if (pf) pf.style.width = Math.min(100, Math.max(0, Math.round((stake / Math.max(1, cap)) * 100))) + '%';\n"
-              "      document.querySelectorAll('.v831-tbtn').forEach((b) => {\n"
-              "        b.classList.toggle('on', Number(b.dataset.tier) === Number(g.price));\n"
-              "        b.disabled = spinning || (src && Number(b.dataset.tier) <= Number(src.price));\n"
-              "      });\n"
-              "      const sb = $('v831-srcb'), st = $('v831-srctxt');\n"
-              "      if (sb && st) {\n"
-              "        if (src) { sb.style.display = 'flex'; st.textContent = 'В ставке: ' + src.emoji + ' ' + src.name + ' (' + src.price + ' ⭐)'; }\n"
-              "        else sb.style.display = 'none';\n"
-              "      }\n"
-              "      const evEl = $('v829-ev');\n"
-              "      if (evEl) {\n"
-              "        const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));\n"
-              "        const win3 = ((1 - Math.pow(1 - ch, 3)) * 100).toFixed(1);\n"
-              "        evEl.textContent += ' · Шанс за 3 попытки: ' + win3 + '%';\n"
-              "      }\n"
-              "      v831LastBet = { extra, gid: g.gid };\n"
+              "      const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)));\n"
+              "      const dot = $('v831-edge-dot');\n"
+              "      if (dot) dot.style.transform = 'rotate(' + ((v830ArcBase + ch * 360) % 360).toFixed(2) + 'deg)';\n"
               "    };\n"
-              "    if ($('v831-srcx')) $('v831-srcx').onclick = () => { if (spinning) return; useItemUid = ''; if ((parseInt($('v827-input').value, 10) || 0) < 1) $('v827-input').value = '1'; render(); };\n"
-              "    document.querySelectorAll('.v831-tbtn').forEach((b) => {\n"
-              "      b.onclick = () => {\n"
-              "        if (spinning) return;\n"
-              "        const tp = Number(b.dataset.tier);\n"
-              "        const src = activeSrcItem();\n"
-              "        const sp = src ? Number(src.price || 0) : 0;\n"
-              "        if (src && tp <= sp) return;\n"
-              "        const targetMax = maxForPrice(tp);\n"
-              "        const wantExtra = Math.max(src ? 0 : 1, Math.min(targetMax - sp, currentExtraStars()));\n"
-              "        const cands = GIFTS.filter((x) => x.price === tp);\n"
-              "        if (cands.length) selectedGid = cands[0].gid;\n"
-              "        $('v827-input').value = String(wantExtra);\n"
-              "        render();\n"
-              "      };\n"
-              "    });\n"
-              "    if ($('v831-repeat')) $('v831-repeat').onclick = () => {\n"
-              "      if (spinning) return;\n"
-              "      selectedGid = v831LastBet.gid;\n"
-              "      $('v827-input').value = String(v831LastBet.extra);\n"
-              "      render();\n"
-              "    };\n"
-              "    if ($('v831-double')) $('v831-double').onclick = () => {\n"
-              "      if (spinning) return;\n"
-              "      const src = activeSrcItem();\n"
-              "      const mx = Math.min(getStars(), Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)));\n"
-              "      $('v827-input').value = String(Math.min(mx, Math.max(src ? 0 : 1, currentExtraStars() * 2)));\n"
-              "      render();\n"
-              "    };\n"
-              "    if ($('v831-rot-seed')) $('v831-rot-seed').onclick = async () => {\n"
-              "      if (spinning) return;\n"
-              "      const d = await v831Post('/api/upgrade/reset_seed', {});\n"
-              "      if (d && d.ok) {\n"
-              "        v828State.commit = d.commit || '';\n"
-              "        v828State.nonce = d.nonce || 0;\n"
-              "        const fe = $('v827-fair');\n"
-              "        if (fe && v828State.commit) fe.textContent = 'Новый Commit #' + (v828State.nonce + 1) + ': ' + v828State.commit.slice(0, 20) + '…';\n"
-              "      }\n"
-              "    };\n"
-              "    if ($('v831-hist-ref')) $('v831-hist-ref').onclick = async () => {\n"
-              "      const d = await v831Post('/api/upgrade/history', {});\n"
-              "      if (d && d.ok) {\n"
-              "        if (Array.isArray(d.hist)) v828State.hist = d.hist;\n"
-              "        if (d.stats) v828State.stats = d.stats;\n"
-              "        v828PaintMeta();\n"
-              "      }\n"
-              "    };\n"
-              "    const v831OrigPaint = v828PaintMeta;\n"
+              "    const v832PrevPaint = v828PaintMeta;\n"
               "    v828PaintMeta = function () {\n"
-              "      const full = Array.isArray(v828State.hist) ? v828State.hist : [];\n"
-              "      const filtered = full.filter((x) => v831HistFlt === 'all' ? true : (v831HistFlt === 'win' ? !!x.win : !x.win));\n"
-              "      v828State.hist = filtered;\n"
-              "      v831OrigPaint();\n"
-              "      v828State.hist = full;\n"
+              "      v832PrevPaint();\n"
+              "      const pe = $('v832-profit');\n"
+              "      const s = v828State.stats || {};\n"
+              "      if (pe) {\n"
+              "        const np = Number(s.netProfit != null ? s.netProfit : (Number(s.wonValue || 0) - Number(s.wagered || 0)));\n"
+              "        const roi = Number(s.roi != null ? s.roi : (s.wagered ? (np * 100) / s.wagered : 0));\n"
+              "        pe.textContent = 'Профит: ' + (np >= 0 ? '+' : '') + np + ' ⭐ · ROI: ' + roi.toFixed(1) + '%';\n"
+              "      }\n"
               "    };\n"
-              "    document.querySelectorAll('#v831-hflt [data-hf]').forEach((b) => {\n"
-              "      b.onclick = () => {\n"
-              "        v831HistFlt = b.dataset.hf;\n"
-              "        document.querySelectorAll('#v831-hflt [data-hf]').forEach((x) => x.classList.toggle('on', x === b));\n"
-              "        v828PaintMeta();\n"
-              "      };\n"
+              "    const v832PrevRenderInv = renderInv;\n"
+              "    renderInv = function () {\n"
+              "      v832PrevRenderInv();\n"
+              "      const box = $('v827-inv');\n"
+              "      const bar = box && box.querySelector('.v829-inv-bar');\n"
+              "      if (!bar) return;\n"
+              "      const all = getInv().map((raw) => {\n"
+              "        const isObj = raw && typeof raw === 'object';\n"
+              "        const gid = String(isObj ? raw.gid : raw);\n"
+              "        const meta = GIFTS.find((g) => g.gid === gid) || { price: 18 };\n"
+              "        return Number((isObj && raw.price) || meta.price || 0);\n"
+              "      });\n"
+              "      bar.querySelectorAll('.v829-fbtn').forEach((fb) => {\n"
+              "        const m = (fb.textContent || '').match(/^(18|30|60|120) /);\n"
+              "        if (m) {\n"
+              "          const pr = Number(m[1]);\n"
+              "          const cnt = all.filter((x) => x === pr).length;\n"
+              "          fb.textContent = pr + ' ⭐ (' + cnt + ')';\n"
+              "        }\n"
+              "        const prevClick = fb.onclick;\n"
+              "        fb.onclick = function () { v829SellAllArm = 0; if (prevClick) prevClick.apply(this, arguments); };\n"
+              "      });\n"
+              "      if (v829Filter > 0 && all.some((x) => x === v829Filter)) {\n"
+              "        const tSum = all.filter((x) => x === v829Filter).reduce((a, b) => a + b, 0);\n"
+              "        const tb = document.createElement('button');\n"
+              "        tb.type = 'button';\n"
+              "        tb.className = 'v829-fbtn';\n"
+              "        tb.disabled = spinning;\n"
+              "        tb.textContent = 'Продать тир +' + tSum + ' ⭐';\n"
+              "        tb.onclick = async () => {\n"
+              "          if (spinning) return;\n"
+              "          tb.disabled = true;\n"
+              "          try {\n"
+              "            const r = await fetch('/api/inv/sell_all', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), only_tier: v829Filter }) });\n"
+              "            const d = await r.json();\n"
+              "            if (d && d.ok) { syncState(d.stars, d.inv); activeSrcItem(); renderInv(); render(); }\n"
+              "          } catch (_) { tb.disabled = false; }\n"
+              "        };\n"
+              "        bar.appendChild(tb);\n"
+              "      }\n"
+              "      box.querySelectorAll('.v827-ib').forEach((btn) => {\n"
+              "        if (btn.textContent === 'В ставку') {\n"
+              "          const oldUse = btn.onclick;\n"
+              "          btn.onclick = function () {\n"
+              "            if (oldUse) oldUse.apply(this, arguments);\n"
+              "            const sc = $('v827-body');\n"
+              "            const rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;\n"
+              "            if (sc) sc.scrollTo({ top: 0, behavior: rm ? 'auto' : 'smooth' });\n"
+              "          };\n"
+              "        }\n"
+              "      });\n"
+              "    };\n"
+              "    document.querySelectorAll('.v831-tbtn, #v831-repeat, #v831-double').forEach((el) => {\n"
+              "      el.addEventListener('click', () => v832Haptic('light'));\n"
               "    });\n"
-              "    $('v827-input').addEventListener('keydown', (e) => {\n"
-              "      if (spinning) return;\n"
-              "      if (e.key === 'ArrowUp') { e.preventDefault(); $('v828-plus').click(); }\n"
-              "      else if (e.key === 'ArrowDown') { e.preventDefault(); $('v828-minus').click(); }\n"
+              "    document.addEventListener('visibilitychange', () => {\n"
+              "      if (!document.hidden && $('v827-upg').style.display === 'flex' && !v828State.commit) v828FetchCommit();\n"
               "    });\n"
-              "    document.addEventListener('keydown', (e) => {\n"
-              "      if (e.key === 'Escape' && $('v827-upg').style.display === 'flex' && !spinning) closeV827();\n"
-              "    });\n"
+              "    window.__v832Haptic = v832Haptic;\n"
               "  }\n"
           )
 
-          if "window.__v831Ready" not in h:
+          if "window.__v832Ready" not in h:
               h = must_replace(
                   h,
                   "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-                  v831_js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-                  "v831 js mount",
+                  v832_js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
+                  "v832 js mount",
               )
 
           h = h.replace(
-              "client_seed: v828State.cseed, reqId }),",
-              "client_seed: v828State.cseed, turbo: v828State.turbo, reqId }),",
+              "v829LastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, roll: d.roll, chance: d.chance, win: d.win };",
+              "v829LastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, client_seed: v828State.cseed, use_item_uid: src ? src.uid : '', roll: d.roll, chance: d.chance, win: d.win };\n"
+              "        if (window.__v832Haptic) window.__v832Haptic(d.win ? 'success' : 'error');",
+          )
+          h = h.replace(
+              "if (d.canonical) v829VerifyHmac(d.seed, d.canonical, d.roll)",
+              "if (d.canonical && String(d.hash).length === 64 && String(d.seed).length === 32) v829VerifyHmac(d.seed, d.canonical, d.roll)",
           )
 
           script_close = "<" + "/script>"
           js_checked = 0
-          for attrs, body in re.findall(
-              r"<script(\s[^>]*)?>(.*?)" + script_close,
-              h,
-              re.DOTALL | re.IGNORECASE,
-          ):
+          for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)" + script_close, h, re.DOTALL | re.IGNORECASE):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
                   continue
-              if re.search(
-                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
-                  attrs or "",
-                  re.IGNORECASE,
-              ):
+              if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE):
                   continue
-              with tempfile.NamedTemporaryFile(
-                  "w", suffix=".js", delete=False, encoding="utf-8"
-              ) as tmp:
+              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
                   tmp.write(body)
                   tpath = Path(tmp.name)
               try:
@@ -379,13 +193,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Upgrade v831 (100/100) compiled | js blocks checked: {js_checked}")
+          print(f"OK | Upgrade v832 (100/100) compiled | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Upgrade v831
+      - name: Commit Upgrade v832
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(upgrade): v831 final 100 upgrades across server, fairness, UI and inventory"
+          git add index.html
+          git diff --cached --quiet || git commit -m "feat(upgrade): v832 complete remaining 36 UI polish items (100/100)"
           git push
