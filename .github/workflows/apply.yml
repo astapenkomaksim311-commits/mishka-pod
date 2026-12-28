@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply Crash v841 (remaining 82 items to 200/200)
+      - name: Apply Crash v842 instant response, auto-cashout and geometry polish
         run: |
           python - <<'PY'
           import py_compile
@@ -46,72 +46,69 @@ jobs:
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          # Номер диапазона CRASH_BANDS и формула в /api/crash/verify + чтение X-Init-Data
-          old_ver = (
-              '                pf = cr_proof_of(v_idx)\n'
-              '                self._reply(200, json.dumps({"ok": True, "version": "v840", "idx": v_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))'
-          )
-          new_ver = (
-              '                pf = cr_proof_of(v_idx)\n'
-              '                _dig = hashlib.sha256(f"crash_v3:{pf[\'proof\']}".encode()).hexdigest()\n'
-              '                _rv = int(_dig[:12], 16) / float(0x1000000000000)\n'
-              '                _band_idx = next((bi for bi, (top, _lo, _hi) in enumerate(CRASH_BANDS) if _rv < top), len(CRASH_BANDS) - 1)\n'
-              '                self._reply(200, json.dumps({"ok": True, "version": "v841", "idx": v_idx, "band": _band_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))'
-          )
-          b = must_replace(b, old_ver, new_ver, "bot.py verify band metadata")
-
-          # Кэш повторного ответа cashout по reqId + dual auth X-Init-Data
+          # Ускоряем фоновый цикл автовывода со 100 мс до 40 мс
           b = b.replace(
-              '            elif self.path.startswith("/api/crash/bet"):\n'
-              '                user = validate_init_data(data.get("initData", ""))',
-              '            elif self.path.startswith("/api/crash/bet"):\n'
-              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))',
-          )
-          b = b.replace(
-              '            elif self.path.startswith("/api/crash/cashout"):\n'
-              '                user = validate_init_data(data.get("initData", ""))',
-              '            elif self.path.startswith("/api/crash/cashout"):\n'
-              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))',
+              "                for old_k in [k for k in CRASH_BETS if k < idx - 4]:\n"
+              "                    CRASH_BETS.pop(old_k, None)\n"
+              "        except Exception:\n"
+              "            pass\n"
+              "        time.sleep(0.1)",
+              "                for old_k in [k for k in CRASH_BETS if k < idx - 4]:\n"
+              "                    CRASH_BETS.pop(old_k, None)\n"
+              "        except Exception:\n"
+              "            pass\n"
+              "        time.sleep(0.04)",
           )
 
-          old_cash_nobet = (
-              '                    if not b or b.get("cash") is not None or not me:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "nobet"}\')\n'
-              '                        return'
+          # Дорасчитываем автовывод прямо в cr_state_response до сборки ответа + сортировка ставок по убыванию
+          b = must_replace(
+              b,
+              "def cr_state_response(user, ms):\n"
+              "    idx, ph, t, left, prev_idx = cr_phase(ms)",
+              "def cr_state_response(user, ms):\n"
+              "    idx, ph, t, left, prev_idx = cr_phase(ms)\n"
+              '    if ph == "fly":\n'
+              "        cr_settle_auto(idx, ms)",
+              "bot.py settle auto inside cr_state_response",
           )
-          new_cash_nobet = (
-              '                    if b and b.get("cash") is not None and me:\n'
-              '                        _rq = str(data.get("reqId") or "").strip()[:64]\n'
-              '                        _prev_c = (me.get("crashLastCash") or {}).get(_rq)\n'
-              '                        if isinstance(_prev_c, dict):\n'
-              '                            self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))\n'
-              '                            return\n'
+          b = must_replace(
+              b,
+              '                     "cash": bool(b.get("cash")),\n'
+              '                     "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})',
+              '                     "auto": bool(b.get("auto")),\n'
+              '                     "cash": bool(b.get("cash")),\n'
+              '                     "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})\n'
+              '    bets.sort(key=lambda item: int(item.get("amt", 0) or 0), reverse=True)',
+              "bot.py sort crash bets and expose auto flag",
+          )
+
+          # Если автовывод уже успел закрыть ставку на 10 мс раньше ручного/клиентского запроса, возвращаем ok: True
+          old_already_cash = (
               '                    if not b or b.get("cash") is not None or not me:\n'
               '                        self._reply(200, json.dumps({"ok": False, "error": "nobet", "message": "Нет активной ставки в раунде"}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return'
+              "                        return"
           )
-          b = must_replace(b, old_cash_nobet, new_cash_nobet, "bot.py crash cashout idempotent replay")
+          new_already_cash = (
+              '                    if b and b.get("cash") is not None and me:\n'
+              '                        _amx = float(b["cash"])\n'
+              '                        _awn = _money_mul(b["amt"], _amx)\n'
+              '                        _ast = int(me.get("stars", 0) or 0)\n'
+              '                        self._reply(200, json.dumps({"ok": True, "auto": True, "win": _awn, "mult": _amx, "stars": _ast, "wallet": _ast}, ensure_ascii=False).encode("utf-8"))\n'
+              "                        return\n"
+              "                    if not b or not me:\n"
+              '                        self._reply(200, json.dumps({"ok": False, "error": "nobet", "message": "Нет активной ставки в раунде"}, ensure_ascii=False).encode("utf-8"))\n'
+              "                        return"
+          )
+          b = must_replace(b, old_already_cash, new_already_cash, "bot.py graceful already auto-cashed response")
 
-          old_cash_reply = (
-              '                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,\n'
-              '                                             "stars": stars}).encode("utf-8"))'
+          # Льготное окно 750 мс и защита NaN/Inf на auto
+          b = b.replace("cr_phase(ms - 700)", "cr_phase(ms - 750)").replace("ms = ms - 700", "ms = ms - 750")
+          b = must_replace(
+              b,
+              "auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)",
+              "_af = float(auto)\n                        auto = round(max(1.10, min(CRASH_AUTO_MAX, _af)), 2) if math.isfinite(_af) else None",
+              "bot.py finite guard on auto",
           )
-          new_cash_reply = (
-              '                _c_resp = {"ok": True, "win": win, "mult": mx, "stars": stars, "wallet": stars}\n'
-              '                _rq_s = str(data.get("reqId") or "").strip()[:64]\n'
-              '                if _rq_s:\n'
-              '                    with LOCK:\n'
-              '                        _mp = PLAYERS.get(uid)\n'
-              '                        if _mp is not None:\n'
-              '                            _cm = dict(_mp.get("crashLastCash") or {})\n'
-              '                            _cm[_rq_s] = _c_resp\n'
-              '                            if len(_cm) > 12:\n'
-              '                                for _ok in list(_cm.keys())[:-12]:\n'
-              '                                    _cm.pop(_ok, None)\n'
-              '                            _mp["crashLastCash"] = _cm\n'
-              '                self._reply(200, json.dumps(_c_resp, ensure_ascii=False).encode("utf-8"))'
-          )
-          b = must_replace(b, old_cash_reply, new_cash_reply, "bot.py crash cashout cache store")
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
@@ -120,147 +117,168 @@ jobs:
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          # Отключаем тряску камеры при prefers-reduced-motion: reduce
+          c842_css = (
+              "#c8-shell .c8-panel,#c8-shell button{touch-action:manipulation;-webkit-user-select:none;user-select:none}\n"
+              "#c8-shell{overflow-x:hidden;max-width:100%}\n"
+              ".c842-arow{display:flex;align-items:center;gap:4px}\n"
+              ".c842-astep{width:28px;height:28px;border-radius:8px;border:1px solid rgba(130,174,255,.22);background:rgba(255,255,255,.06);color:#dbeafe;font-size:15px;font-weight:900;padding:0}\n"
+              ".c842-pay{font-size:11px;color:#2ff5b2;font-weight:800;margin-right:auto;margin-left:6px;font-variant-numeric:tabular-nums}\n"
+              ".c840-achips .c8-mini.on,#c8-shell .c8-presets .c8-mini.on{border-color:#2ff5b2;background:rgba(47,245,178,.18);color:#ecfeff}\n"
+              "@media (max-height:680px){.c8-stage{height:36vh;min-height:208px}}\n"
+          )
+          if ".c842-arow{" not in h:
+              h = must_replace(h, "/* @V800:CRASH:CSS:END */", c842_css + "/* @V800:CRASH:CSS:END */", "index.html c842 css")
+
+          # Нормализованный вектор касательной + отметка точки кэшаута на графике + точная проекция AUTO
+          old_geo = (
+              "    const tangentAng = Math.atan2(ey - cy, ex - cx);\n"
+              "    const nozzleX = ex - Math.cos(tangentAng) * 28;\n"
+              "    const nozzleY = ey - Math.sin(tangentAng) * 28;"
+          )
+          new_geo = (
+              "    const _tx = ex - cx, _ty = ey - cy;\n"
+              "    const _tl = Math.hypot(_tx, _ty) || 1;\n"
+              "    const rawAng = Math.atan2(_ty / _tl, _tx / _tl);\n"
+              "    if (window.__c842Ang == null || fsm === 'BETTING') window.__c842Ang = rawAng;\n"
+              "    else {\n"
+              "      const _da = Math.atan2(Math.sin(rawAng - window.__c842Ang), Math.cos(rawAng - window.__c842Ang));\n"
+              "      window.__c842Ang += _da * Math.min(1, dt * 14);\n"
+              "    }\n"
+              "    const tangentAng = window.__c842Ang;\n"
+              "    const nozzleX = ex - Math.cos(tangentAng) * 30;\n"
+              "    const nozzleY = ey - Math.sin(tangentAng) * 30;"
+          )
+          h = must_replace(h, old_geo, new_geo, "index.html c842 smooth tangent and nozzle geometry")
+
+          # Клиентский мгновенный триггер авто-вывода прямо внутри rAF-цикла
+          old_milestones = (
+              "      [2, 5, 10].forEach((mMark) => {"
+          )
+          new_milestones = (
+              "      if (autoOn && isPlaced && !isCashed && !cashoutBusy && autoTarget >= 1.1 && liveMult >= autoTarget && window.__c842AutoIdx !== roundIdx) {\n"
+              "        window.__c842AutoIdx = roundIdx;\n"
+              "        pendingMult = autoTarget;\n"
+              "        doCashoutNow();\n"
+              "      }\n"
+              "      [1.5, 2, 3, 5, 10, 20].forEach((mMark) => {"
+          )
+          h = must_replace(h, old_milestones, new_milestones, "index.html c842 instant rAF auto-cashout trigger")
+
+          # Срабатывание CTA по pointerdown (без 300-мс задержки click) + защита от двойного синтетического click
+          old_cta_bind = '    document.getElementById("c8-cta").addEventListener("click", onCtaClick);'
+          new_cta_bind = (
+              '    const _ctaBtn = document.getElementById("c8-cta");\n'
+              "    let _ctaDownAt = 0;\n"
+              '    _ctaBtn.addEventListener("pointerdown", (e) => {\n'
+              "      if (e.button && e.button !== 0) return;\n"
+              "      _ctaDownAt = performance.now();\n"
+              '      if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur();\n'
+              "      onCtaClick();\n"
+              "    });\n"
+              '    _ctaBtn.addEventListener("click", () => {\n'
+              "      if (performance.now() - _ctaDownAt < 450) return;\n"
+              "      onCtaClick();\n"
+              "    });"
+          )
+          h = must_replace(h, old_cta_bind, new_cta_bind, "index.html c842 zero-delay pointerdown CTA")
+
+          # Замена запятой на точку в авто-выводе + сохранение c8AutoVal
           h = must_replace(
               h,
-              "    if (nowP < shakeUntil) {\n"
-              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
-              "    }",
-              "    if (nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {\n"
-              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
-              "    }",
-              "index.html c841 reduced motion shake",
+              '    document.getElementById("c8-auto-val").addEventListener("change", (e) => {\n'
+              "      const n = Math.max(1.1, Math.min(24.99, Number(e.target.value) || 2.0));\n"
+              "      autoTarget = Math.round(n * 100) / 100;\n"
+              "      e.target.value = autoTarget.toFixed(2);\n"
+              "    });",
+              '    document.getElementById("c8-auto-val").addEventListener("change", (e) => {\n'
+              '      const norm = String(e.target.value || "").replace(",", ".");\n'
+              "      const n = Math.max(1.1, Math.min(24.99, Number(norm) || 2.0));\n"
+              "      autoTarget = Math.round(n * 100) / 100;\n"
+              "      e.target.value = autoTarget.toFixed(2);\n"
+              '      try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}\n'
+              "    });",
+              "index.html c842 comma decimal and persist autoTarget",
           )
 
-          # Экспоненциальное сглаживание srvOffset против одиночных пиков пинга
-          h = must_replace(
-              h,
-              "srvOffset = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);",
-              "const _rawOff = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);\n"
-              "        srvOffset = srvOffset === 0 || Math.abs(_rawOff - srvOffset) > 1500 ? _rawOff : Math.round(srvOffset * 0.75 + _rawOff * 0.25);",
-              "index.html c841 EMA srvOffset",
+          # Быстрый опрос 280 мс, когда ставка в полёте
+          h = h.replace(
+              "if (Date.now() - lastPollAt > 450) pollServer();",
+              "if (Date.now() - lastPollAt > (fsm === 'FLYING' && isPlaced && !isCashed ? 280 : 480)) pollServer();",
           )
 
-          c841_js = (
+          # Подсветка активных пресетов, степперы авто-вывода ±0.1, превью авто-выплаты и RTT в «Подробнее»
+          c842_addon = (
               "\n"
-              "  if (!window.__c841Ready) {\n"
-              "    window.__c841Ready = 1;\n"
-              "    window.__c840Final = 200;\n"
-              "    let c841ClearArm = 0;\n"
-              "    function c841SyncPrefs() {\n"
-              '      const stEl = document.getElementById("c8-stake");\n'
-              '      const avEl = document.getElementById("c8-auto-val");\n'
-              '      const chk = document.getElementById("c8-auto-chk");\n'
-              "      try {\n"
-              '        const svSt = parseInt(localStorage.getItem("c8Stake") || "", 10);\n'
-              "        if (stEl && Number.isFinite(svSt)) stEl.value = String(Math.max(MIN_BET, Math.min(MAX_BET, svSt)));\n"
-              '        const svAuto = localStorage.getItem("c8AutoOn");\n'
-              '        if (svAuto === "0" || svAuto === "1") {\n'
-              '          autoOn = svAuto === "1";\n'
-              '          if (chk) { chk.classList.toggle("on", autoOn); chk.textContent = autoOn ? "✓" : ""; }\n'
-              "        }\n"
-              '        const svVal = parseFloat(localStorage.getItem("c8AutoVal") || "");\n'
-              "        if (Number.isFinite(svVal) && svVal >= 1.1 && svVal <= 24.99) {\n"
-              "          autoTarget = Math.round(svVal * 100) / 100;\n"
-              "          if (avEl) avEl.value = autoTarget.toFixed(2);\n"
-              "        }\n"
-              "      } catch (_) {}\n"
-              "    }\n"
-              "    function c841MountControls() {\n"
-              '      const panel = document.querySelector("#c8-shell .c8-panel");\n'
-              '      const cta = document.getElementById("c8-cta");\n'
-              '      const feed = document.querySelector("#c8-shell .c8-feed");\n'
-              '      const stEl = document.getElementById("c8-stake");\n'
-              '      if (stEl && !stEl.dataset.c841) {\n'
-              '        stEl.dataset.c841 = "1";\n'
-              '        stEl.addEventListener("input", () => {\n'
-              '          const clean = String(stEl.value || "").replace(/\\D+/g, "");\n'
-              "          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;\n"
-              '          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}\n'
-              "        });\n"
-              '        stEl.addEventListener("keydown", (e) => {\n'
-              "          if (isPlaced && fsm === 'BETTING') return;\n"
-              "          const cur = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl.value, 10) || MIN_BET));\n"
-              '          if (e.key === "ArrowUp") { e.preventDefault(); stEl.value = String(Math.min(MAX_BET, cur + 1)); updateCta(); }\n'
-              '          else if (e.key === "ArrowDown") { e.preventDefault(); stEl.value = String(Math.max(MIN_BET, cur - 1)); updateCta(); }\n'
-              "        });\n"
-              "      }\n"
-              '      const tog = document.getElementById("c8-auto-toggle");\n'
-              '      if (tog && !tog.dataset.c841) {\n'
-              '        tog.dataset.c841 = "1";\n'
-              '        tog.addEventListener("click", () => { try { localStorage.setItem("c8AutoOn", autoOn ? "1" : "0"); } catch (_) {} });\n'
-              "      }\n"
-              '      if (panel && cta && !document.getElementById("c841-repeat")) {\n'
-              '        const rep = document.createElement("button");\n'
-              '        rep.id = "c841-repeat"; rep.type = "button"; rep.className = "c8-mini";\n'
-              '        rep.textContent = "Повторить прошлую ставку";\n'
-              "        rep.onclick = () => {\n"
-              "          const last = myBets[0];\n"
-              "          if (!last || !stEl) return;\n"
-              "          stEl.value = String(Math.max(MIN_BET, Math.min(MAX_BET, Number(last.amt) || MIN_BET)));\n"
-              '          try { localStorage.setItem("c8Stake", stEl.value); } catch (_) {}\n'
-              '          tgHaptic("light"); updateCta();\n'
+              "  if (!window.__c842Perfect) {\n"
+              "    window.__c842Perfect = 100;\n"
+              "    let c842Rtt = 0;\n"
+              "    function c842Enhance() {\n"
+              '      const av = document.getElementById("c8-auto-val");\n'
+              '      const row = document.querySelector("#c8-shell .c8-auto-row");\n'
+              '      if (av && row && !document.getElementById("c842-pay")) {\n'
+              '        const pay = document.createElement("span");\n'
+              '        pay.id = "c842-pay"; pay.className = "c842-pay";\n'
+              "        row.insertBefore(pay, av);\n"
+              '        const wrap = document.createElement("div");\n'
+              '        wrap.className = "c842-arow";\n'
+              '        const mB = document.createElement("button");\n'
+              '        mB.type = "button"; mB.className = "c842-astep"; mB.textContent = "−";\n'
+              '        const pB = document.createElement("button");\n'
+              '        pB.type = "button"; pB.className = "c842-astep"; pB.textContent = "+";\n'
+              "        const stepAuto = (d) => {\n"
+              "          if (fsm === 'FLYING' && isPlaced) return;\n"
+              "          autoTarget = Math.round(Math.max(1.1, Math.min(24.99, autoTarget + d)) * 100) / 100;\n"
+              "          av.value = autoTarget.toFixed(2);\n"
+              '          try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}\n'
+              '          tgHaptic("light"); c842Paint();\n'
               "        };\n"
-              "        panel.insertBefore(rep, cta);\n"
+              '        mB.addEventListener("pointerdown", () => stepAuto(-0.1));\n'
+              '        pB.addEventListener("pointerdown", () => stepAuto(0.1));\n'
+              "        row.insertBefore(wrap, av);\n"
+              "        wrap.appendChild(mB); wrap.appendChild(av); wrap.appendChild(pB);\n"
               "      }\n"
-              '      if (feed && !document.getElementById("c841-bank")) {\n'
-              '        const bk = document.createElement("div");\n'
-              '        bk.id = "c841-bank";\n'
-              '        bk.style.cssText = "display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#93a8cf;font-weight:800;padding:0 2px;font-variant-numeric:tabular-nums";\n'
-              '        feed.insertBefore(bk, document.getElementById("c8-list"));\n'
+              '      const more = document.getElementById("c840-more");\n'
+              '      if (more && !document.getElementById("c842-net")) {\n'
+              '        const nl = document.createElement("div");\n'
+              '        nl.id = "c842-net"; nl.className = "c840-mline";\n'
+              "        more.appendChild(nl);\n"
               "      }\n"
-              '      const sh = document.getElementById("c8-shell");\n'
-              "      if (sh) {\n"
-              '        sh.setAttribute("role", "dialog");\n'
-              '        sh.setAttribute("aria-label", "Режим Краш");\n'
-              "      }\n"
-              '      const ariaMap = { "c8-btn-sfx": "Звук", "c8-btn-str": "Режим стримера", "c8-btn-fair": "Проверка честности", "c8-btn-exit": "Выход" };\n'
-              "      Object.keys(ariaMap).forEach((id) => {\n"
-              "        const el = document.getElementById(id);\n"
-              '        if (el) el.setAttribute("aria-label", ariaMap[id]);\n'
-              "      });\n"
               "    }\n"
-              "    function c841PaintBank() {\n"
-              '      const bk = document.getElementById("c841-bank");\n'
+              "    function c842Paint() {\n"
               '      const stEl = document.getElementById("c8-stake");\n'
-              '      if (stEl) stEl.disabled = fsm === "BETTING" && isPlaced;\n'
-              "      if (!bk) return;\n"
-              '      if (feedTab === "mine") {\n'
-              "        const armed = Date.now() < c841ClearArm;\n"
-              '        bk.textContent = "Записей: " + myBets.length;\n'
-              "        if (myBets.length) {\n"
-              '          const cb = document.createElement("button");\n'
-              '          cb.type = "button"; cb.className = "c8-mini"; cb.style.padding = "3px 7px";\n'
-              '          cb.textContent = armed ? "Точно очистить?" : "Очистить";\n'
-              "          cb.onclick = () => {\n"
-              "            if (Date.now() >= c841ClearArm) { c841ClearArm = Date.now() + 4000; c841PaintBank(); return; }\n"
-              "            c841ClearArm = 0; myBets = [];\n"
-              '            try { localStorage.removeItem(MY_HIST_KEY); } catch (_) {}\n'
-              "            renderFeed(); c841PaintBank();\n"
-              "          };\n"
-              "          bk.appendChild(cb);\n"
-              "        }\n"
-              "      } else {\n"
-              "        const tot = liveRows.reduce((a, x) => a + Number(x.amt || 0), 0);\n"
-              "        const wonCnt = liveRows.filter((x) => x.cash).length;\n"
-              '        bk.textContent = "Игроков: " + liveRows.length + " (забрали " + wonCnt + ") · Банк: " + tot + " ⭐";\n'
-              "      }\n"
+              "      const st = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl ? stEl.value : 10, 10) || 10));\n"
+              '      const pay = document.getElementById("c842-pay");\n'
+              '      if (pay) pay.textContent = autoOn ? ("→ +" + Math.floor(st * autoTarget) + " ⭐") : "";\n'
+              '      document.querySelectorAll("#c8-shell .c8-presets .c8-mini").forEach((b) => {\n'
+              '        b.classList.toggle("on", Number(b.dataset.set) === st);\n'
+              "      });\n"
+              '      document.querySelectorAll("#c840-achips .c8-mini").forEach((b) => {\n'
+              '        const v = parseFloat(b.textContent || "0");\n'
+              '        b.classList.toggle("on", autoOn && Math.abs(v - autoTarget) < 0.011);\n'
+              "      });\n"
+              '      const nl = document.getElementById("c842-net");\n'
+              '      if (nl) nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";\n'
               "    }\n"
-              "    const prevOpen841 = window.openCrash;\n"
-              "    window.openCrash = function () {\n"
-              "      prevOpen841.apply(this, arguments);\n"
-              "      c841SyncPrefs();\n"
-              "      c841MountControls();\n"
-              "      c841PaintBank();\n"
+              "    const _prevPoll842 = pollServer;\n"
+              "    pollServer = async function () {\n"
+              "      const t0 = performance.now();\n"
+              "      const out = await _prevPoll842.apply(this, arguments);\n"
+              "      c842Rtt = Math.round(performance.now() - t0);\n"
+              "      c842Paint();\n"
+              "      return out;\n"
               "    };\n"
-              "    const prevFeed841 = renderFeed;\n"
-              "    renderFeed = function () { prevFeed841.apply(this, arguments); c841PaintBank(); };\n"
-              "    setInterval(() => { if (active) c841PaintBank(); }, 600);\n"
+              "    const _prevOpen842 = window.openCrash;\n"
+              "    window.openCrash = function () {\n"
+              "      window.__c842AutoIdx = -1;\n"
+              "      _prevOpen842.apply(this, arguments);\n"
+              "      c842Enhance();\n"
+              "      c842Paint();\n"
+              "    };\n"
+              "    setInterval(() => { if (active) c842Paint(); }, 350);\n"
               "  }\n"
           )
-
-          if "window.__c841Ready" not in h:
-              h = must_replace(h, "})();\n/* @V800:CRASH:JS:END */", c841_js + "})();\n/* @V800:CRASH:JS:END */", "index.html c841 js")
+          if "window.__c842Perfect" not in h:
+              h = must_replace(h, "})();\n/* @V800:CRASH:JS:END */", c842_addon + "})();\n/* @V800:CRASH:JS:END */", "index.html c842 js")
 
           script_close = "<" + "/script>"
           js_checked = 0
@@ -279,13 +297,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Crash v841 (200/200) compiled | js blocks checked: {js_checked}")
+          print(f"OK | Crash v842 (100/100) compiled | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Crash v841
+      - name: Commit Crash v842
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(crash): v841 complete remaining 82 items (200/200)"
+          git diff --cached --quiet || git commit -m "feat(crash): v842 instant pointerdown CTA, 40ms/rAF auto-cashout and smooth geometry"
           git push
