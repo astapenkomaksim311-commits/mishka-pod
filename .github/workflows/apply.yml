@@ -21,12 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Fix Cases x5 visibility, center pin alignment and add 10 upgrades
+      - name: Prevent flex shrink on Cases open button
         run: |
           python - <<'PY'
           import re
@@ -34,149 +29,37 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          def must_replace(text, old, new, label):
-              if new in text and old not in text:
-                  return text
-              if old not in text:
-                  raise RuntimeError(f"Pattern not found: {label}")
-              return text.replace(old, new)
-
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          v851_css = (
-              ".v850-box-stage{overflow:visible!important}\n"
-              ".v850-reels{gap:5px}\n"
-              ".v850-rwrap.ultra{height:46px;border-radius:10px}\n"
-              ".v850-rwrap.ultra .v850-cell{height:38px;font-size:11px;border-radius:8px}\n"
-              ".v851-rnum{position:absolute;left:5px;top:50%;transform:translateY(-50%);z-index:5;font-size:9px;font-weight:900;color:#93c5fd;background:rgba(6,10,24,.82);padding:1px 4px;border-radius:5px;pointer-events:none}\n"
-              ".v850-pin.hit{background:linear-gradient(180deg,#2ff5b2,#10b981,#2ff5b2);box-shadow:0 0 14px #2ff5b2}\n"
-              "#v850-open.low{background:#1e293b;color:#94a3b8;box-shadow:none}\n"
+          fix_css = (
+              "#v850-body>*{flex-shrink:0}\n"
+              "#v850-open{flex:0 0 48px;min-height:48px;height:48px;display:flex;align-items:center;justify-content:center}\n"
           )
-          if ".v850-rwrap.ultra{" not in h:
-              h = must_replace(
-                  h,
-                  "@media (prefers-reduced-motion:reduce){.v850-chest,.v850-spark{animation:none!important}}",
-                  v851_css + "@media (prefers-reduced-motion:reduce){.v850-chest,.v850-spark{animation:none!important}}",
-                  "v851 ultra css",
-              )
-
-          # Сохраняем tier и cnt в localStorage
-          h = must_replace(
-              h,
-              '    tier: "basic", cnt: 1, busy: false, commit: "", nonce: 0, pity: {},',
-              '    tier: (() => { try { const v = localStorage.getItem("v850Tier"); return v === "rare" || v === "legend" ? v : "basic"; } catch (_) { return "basic"; } })(),\n'
-              '    cnt: (() => { try { const n = Number(localStorage.getItem("v850Cnt")); return n === 3 || n === 5 ? n : 1; } catch (_) { return 1; } })(),\n'
-              '    busy: false, commit: "", nonce: 0, pity: {},',
-              "v851 persist tier and cnt",
-          )
-
-          # Все 5 лент компактного размера .ultra на x5 + бейджи #1..#5
-          h = must_replace(
-              h,
-              '      box.className = "v850-rwrap" + (st.cnt > 1 ? " compact" : "");\n'
-              '      box.innerHTML = \'<div class="v850-pin"></div><div class="v850-track"></div>\';',
-              '      box.className = "v850-rwrap" + (st.cnt === 5 ? " ultra" : (st.cnt > 1 ? " compact" : ""));\n'
-              '      box.innerHTML = (st.cnt > 1 ? \'<span class="v851-rnum">#\' + (r + 1) + \'</span>\' : "") + \'<div class="v850-pin"></div><div class="v850-track"></div>\';',
-              "v851 idle reels ultra class and row numbers",
-          )
-
-          h = must_replace(
-              h,
-              '        box.className = "v850-rwrap" + (strips.length > 1 ? " compact" : "");\n'
-              '        box.innerHTML = \'<div class="v850-pin"></div><div class="v850-track"></div>\';',
-              '        box.className = "v850-rwrap" + (strips.length === 5 ? " ultra" : (strips.length > 1 ? " compact" : ""));\n'
-              '        box.innerHTML = (strips.length > 1 ? \'<span class="v851-rnum">#\' + (rIdx + 1) + \'</span>\' : "") + \'<div class="v850-pin"></div><div class="v850-track"></div>\';',
-              "v851 spin reels ultra class and row numbers",
-          )
-
-          # Точная остановка стрелки строго по центру ячейки winIdx по реальному offsetLeft + offsetWidth / 2
-          h = must_replace(
-              h,
-              "        const viewW = box.clientWidth || 320;\n"
-              "        const targetX = -(winIdx * 80 + 37 - viewW / 2);",
-              "        const viewW = box.clientWidth || 320;\n"
-              "        const winCell = tr.children[winIdx];\n"
-              "        const cellCenter = winCell ? (winCell.offsetLeft + winCell.offsetWidth / 2) : (6 + winIdx * 80 + 37);\n"
-              "        const targetX = -(cellCenter - viewW / 2);",
-              "v851 exact center alignment for pin",
-          )
-
-          # Подсветка нехватки баланса на кнопке открытия
-          h = must_replace(
-              h,
-              '    $("v850-open").textContent = "Открыть ×" + st.cnt + " за " + (m.price * st.cnt) + " ⭐";',
-              '    const needCost = m.price * st.cnt;\n'
-              '    const openBtn = $("v850-open");\n'
-              '    if (bal < needCost) { openBtn.classList.add("low"); openBtn.textContent = "Не хватает " + (needCost - bal) + " ⭐"; }\n'
-              '    else { openBtn.classList.remove("low"); openBtn.textContent = "Открыть ×" + st.cnt + " за " + needCost + " ⭐"; }',
-              "v851 insufficient balance button state",
-          )
-
-          # Проверка SHA-256(seed) == hash по тапу на строку истории
-          h = must_replace(
-              h,
-              "        row.onclick = () => {\n"
-              '          $("v850-fair").textContent = "SHA-256: " + String(it.hash || "").slice(0, 16) + "… · seed: " + String(it.seed || "").slice(0, 14) + "…";\n'
-              "        };",
-              "        row.onclick = async () => {\n"
-              '          const fe = $("v850-fair");\n'
-              "          if (!fe) return;\n"
-              "          if (window.crypto && crypto.subtle && it.seed && it.hash) {\n"
-              '            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(it.seed));\n'
-              '            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
-              '            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал · " : "❌ Несовпадение · ") + "nonce #" + (it.nonce || 0);\n'
-              "          } else {\n"
-              '            fe.textContent = "SHA-256: " + String(it.hash || "").slice(0, 16) + "… · seed: " + String(it.seed || "").slice(0, 14) + "…";\n'
-              "          }\n"
-              "        };",
-              "v851 verify SHA-256 on history row click",
-          )
-
-          # Чистый профит раунда и зелёная подсветка центральной линии при выигрыше
-          h = must_replace(
-              h,
-              '          $("v850-res").style.color = "#2ff5b2";\n'
-              '          $("v850-res").textContent = "Выигрыш: +" + d.win + " ⭐ (" + (d.drops || [d.win]).join(" + ") + ")";',
-              '          const delta = Number(d.win) - cost;\n'
-              '          wrap.querySelectorAll(".v850-pin").forEach((p) => p.classList.add("hit"));\n'
-              '          $("v850-res").style.color = delta >= 0 ? "#2ff5b2" : "#fde047";\n'
-              '          $("v850-res").textContent = "Выигрыш: +" + d.win + " ⭐ · итог " + (delta >= 0 ? "+" : "") + delta + " ⭐";',
-              "v851 net delta readout and pin hit glow",
-          )
-
-          # Сброс старого текста результата, сохранение выбора, хаптика и клавиши Space/Escape
-          h = must_replace(
-              h,
-              '  document.querySelectorAll(".v850-tier").forEach((b) => {\n'
-              "    b.onclick = () => { if (st.busy) return; st.tier = b.dataset.ct; buildIdleReels(); paint(); };\n"
-              "  });\n"
-              '  document.querySelectorAll(".v850-cbtn").forEach((b) => {\n'
-              "    b.onclick = () => { if (st.busy) return; st.cnt = Number(b.dataset.cc); buildIdleReels(); paint(); };\n"
-              "  });",
-              '  document.querySelectorAll(".v850-tier").forEach((b) => {\n'
-              '    b.onclick = () => { if (st.busy) return; st.tier = b.dataset.ct; try { localStorage.setItem("v850Tier", st.tier); } catch (_) {} $("v850-res").textContent = ""; if (typeof haptic === "function") haptic("light"); buildIdleReels(); paint(); };\n'
-              "  });\n"
-              '  document.querySelectorAll(".v850-cbtn").forEach((b) => {\n'
-              '    b.onclick = () => { if (st.busy) return; st.cnt = Number(b.dataset.cc); try { localStorage.setItem("v850Cnt", String(st.cnt)); } catch (_) {} $("v850-res").textContent = ""; if (typeof haptic === "function") haptic("light"); buildIdleReels(); paint(); };\n'
-              "  });\n"
-              '  document.addEventListener("keydown", (e) => {\n'
-              '    const modal = $("v850-cases");\n'
-              '    if (!modal || modal.style.display !== "flex") return;\n'
-              '    if (e.key === "Escape" && !st.busy) modal.style.display = "none";\n'
-              '    else if (e.code === "Space" && !st.busy) { e.preventDefault(); spin(); }\n'
-              "  });",
-              "v851 clear result, haptics, storage and keyboard shortcuts",
-          )
+          marker = "@media (prefers-reduced-motion:reduce){.v850-chest,.v850-spark{animation:none!important}}"
+          if marker not in h:
+              raise RuntimeError("Marker not found: v850 reduced-motion")
+          if "#v850-body>*{flex-shrink:0}" not in h:
+              h = h.replace(marker, fix_css + marker, 1)
 
           script_close = "<" + "/script>"
           js_checked = 0
-          for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)" + script_close, h, re.DOTALL | re.IGNORECASE):
+          for attrs, body in re.findall(
+              r"<script(\s[^>]*)?>(.*?)" + script_close,
+              h,
+              re.DOTALL | re.IGNORECASE,
+          ):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
                   continue
-              if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE):
+              if re.search(
+                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
+                  attrs or "",
+                  re.IGNORECASE,
+              ):
                   continue
-              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+              with tempfile.NamedTemporaryFile(
+                  "w", suffix=".js", delete=False, encoding="utf-8"
+              ) as tmp:
                   tmp.write(body)
                   tpath = Path(tmp.name)
               try:
@@ -186,13 +69,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Cases v851 compiled | js blocks checked: {js_checked}")
+          print(f"OK | Cases button height locked to 48px | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Cases v851
+      - name: Commit Cases button fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(cases): v851 show all 5 reels on x5, center stop pin and add 10 UX upgrades"
+          git diff --cached --quiet || git commit -m "fix(cases): lock open button height to 48px on x5"
           git push
