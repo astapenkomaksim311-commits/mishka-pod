@@ -4462,6 +4462,7 @@ ALL_USERS = set()
 _ALL_USERS_LOCK = threading.Lock()
 _BC_LOCK = threading.Lock()
 _BC_RUNNING = False
+BC_SENT_FILE = "/data/bc_sent.json"
 
 
 def _load_all_users():
@@ -4604,6 +4605,13 @@ def cmd_sendall(message):
     src_chat_id = reply.chat.id if reply else None
     src_msg_id = reply.message_id if reply else None
     text_body = parts[1].strip() if len(parts) > 1 else ""
+    only_new = False
+    if text_body == "--new":
+        only_new = True
+        text_body = ""
+    elif text_body.startswith("--new "):
+        only_new = True
+        text_body = text_body[6:].strip()
 
     if not src_msg_id and not text_body:
         with _BC_LOCK:
@@ -4619,6 +4627,9 @@ def cmd_sendall(message):
     _load_all_users()
     with _ALL_USERS_LOCK:
         uids = sorted(ALL_USERS)
+    if only_new:
+        already_sent = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))
+        uids = [u for u in uids if u not in already_sent]
 
     total = len(uids)
     if total == 0:
@@ -4635,6 +4646,7 @@ def cmd_sendall(message):
         sent_ok = 0
         blocked = 0
         failed = 0
+        delivered_ids = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))
         t0 = time.time()
         rate_lock = threading.Lock()
         next_slot = [time.monotonic()]
@@ -4653,15 +4665,19 @@ def cmd_sendall(message):
         try:
             with ThreadPoolExecutor(max_workers=24) as pool:
                 futs = [pool.submit(_task, u) for u in uids]
-                for f in as_completed(futs):
+                fut_map = {pool.submit(_task, u): u for u in uids}
+                for f in as_completed(fut_map):
                     res = f.result()
                     if res == "ok":
                         sent_ok += 1
+                        delivered_ids.add(fut_map[f])
                     elif res == "blocked":
                         blocked += 1
                     else:
                         failed += 1
         finally:
+            if delivered_ids:
+                save_json(BC_SENT_FILE, sorted(delivered_ids))
             with _BC_LOCK:
                 _BC_RUNNING = False
 
