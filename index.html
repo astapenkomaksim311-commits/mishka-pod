@@ -10526,5 +10526,166 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 })();
 </script>
 <!-- @V900:DICE:END -->
+<!-- @V910:MENU:START -->
+<style id="v910-menu-css">
+body.v910-menu-on #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
+#menu{padding:calc(12px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom))!important;scroll-behavior:smooth}
+#v6-menu-root{position:relative;max-width:404px!important;gap:10px!important;padding-bottom:6px}
+.v910-hero{position:relative;overflow:hidden;border-radius:22px;padding:13px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:radial-gradient(circle at 88% 14%,rgba(56,232,255,.22),transparent 46%),linear-gradient(145deg,rgba(20,33,68,.96),rgba(9,14,32,.97));border:1px solid rgba(148,188,255,.32);box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12)}
+.v910-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%);transform:translateX(-120%);animation:v910Sheen 5.6s ease-in-out infinite;pointer-events:none}
+@keyframes v910Sheen{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.v910-bal{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.44);color:#fde047;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;pointer-events:auto}
+.v910-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 9px;border-radius:11px;border:1px solid rgba(148,188,255,.28);background:rgba(255,255,255,.07);color:#f1f5f9;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation;transition:transform .14s ease,border-color .18s ease}
+.v910-chip:active{transform:scale(.94)}
+.v910-games{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.v910-game{position:relative;overflow:hidden;border-radius:18px;padding:13px 12px;border:1px solid rgba(255,255,255,.16);color:#fff;text-align:left;display:flex;flex-direction:column;gap:3px;pointer-events:auto;touch-action:manipulation;box-shadow:0 10px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.16);transition:transform .15s ease,filter .18s ease}
+.v910-game::before{content:'';position:absolute;top:-30%;right:-22%;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%);pointer-events:none;animation:v910Orb 4.4s ease-in-out infinite alternate}
+@keyframes v910Orb{from{transform:scale(.88) translate(0,0)}to{transform:scale(1.16) translate(-6px,6px)}}
+.v910-game:active{transform:scale(.96);filter:brightness(1.08)}
+.v910-game.g-run{background:linear-gradient(142deg,#2563eb,#0f2961)}
+.v910-game.g-crash{background:linear-gradient(142deg,#059669,#07332b)}
+.v910-game.g-tower{background:linear-gradient(142deg,#7c3aed,#291557)}
+.v910-game.g-arena{background:linear-gradient(142deg,#e11d48,#451122)}
+.v910-ic{display:inline-block;font-size:23px;line-height:1.15;transform-origin:50% 65%;animation:v910Float 3.1s ease-in-out infinite}
+.v910-game.g-crash .v910-ic{animation-delay:-.7s}
+.v910-game.g-tower .v910-ic{animation-delay:-1.4s}
+.v910-game.g-arena .v910-ic{animation-delay:-2.1s}
+@keyframes v910Float{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-2.5px) rotate(4deg)}}
+.v910-nm{font-size:15px;font-weight:900;letter-spacing:-.1px}
+.v910-ds{font-size:11px;color:rgba(255,255,255,.8)}
+.v910-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.v910-tile{position:relative;overflow:hidden;border-radius:15px;padding:11px 6px;border:1px solid rgba(148,188,255,.2);background:linear-gradient(160deg,rgba(19,29,58,.92),rgba(10,15,32,.95));color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;pointer-events:auto;touch-action:manipulation;box-shadow:0 6px 16px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .14s ease,border-color .18s ease}
+.v910-tile:active{transform:scale(.95);border-color:rgba(56,232,255,.55)}
+.v910-tile .ti{font-size:21px;line-height:1.15;display:inline-block;transition:transform .18s ease}
+.v910-tile:active .ti{transform:scale(1.16) rotate(-6deg)}
+.v910-tile .tn{font-size:12px;font-weight:800;line-height:1.15}
+.v910-pass{position:relative;overflow:hidden;border-radius:16px;padding:12px 14px;border:1px solid rgba(250,204,21,.52);background:linear-gradient(118deg,rgba(124,80,14,.9),rgba(52,32,96,.94),rgba(124,80,14,.9));background-size:220% 100%;animation:v910PassFlow 6s ease-in-out infinite;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:auto;touch-action:manipulation}
+@keyframes v910PassFlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.v910-pass:active{transform:scale(.98)}
+.v910-pill{font-size:11px;font-weight:900;padding:5px 10px;border-radius:999px;background:rgba(250,204,21,.16);border:1px solid rgba(250,204,21,.48);color:#fef08a;white-space:nowrap}
+.v910-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v910-fbtn{height:40px;border-radius:13px;border:1px solid rgba(148,188,255,.22);background:rgba(255,255,255,.07);color:#f1f5f9;font-size:12px;font-weight:800;pointer-events:auto;touch-action:manipulation}
+.v910-fbtn:active{transform:scale(.97)}
+.v910-adm{height:42px;border-radius:13px;border:0;background:linear-gradient(135deg,#fde047,#f59e0b);color:#1a1102;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation;box-shadow:0 8px 20px rgba(245,158,11,.28)}
+.v910-pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:v910Dot 1.8s ease-in-out infinite;margin-right:4px}
+@keyframes v910Dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}
+#v6-menu-root.v910-aurora .v910-hero{border-color:rgba(52,211,153,.48);background:radial-gradient(circle at 16% 18%,rgba(52,211,153,.24),transparent 48%),linear-gradient(145deg,rgba(12,38,54,.96),rgba(7,15,28,.97))}
+#v6-menu-root.v910-gold .v910-hero{border-color:rgba(250,204,21,.52);background:radial-gradient(circle at 82% 20%,rgba(250,204,21,.22),transparent 48%),linear-gradient(145deg,rgba(46,32,14,.96),rgba(14,12,24,.97))}
+@media (prefers-reduced-motion:reduce){.v910-hero::after,.v910-game::before,.v910-ic,.v910-pass,.v910-pulse{animation:none!important}}
+</style>
+<script id="v910-menu-js">
+(() => {
+  "use strict";
+  if (window.__v910MenuReady) return;
+  window.__v910MenuReady = 200;
+  const MENU_SPECS = [{"id": 1, "g": "Световой блик", "name": "Световой блик #1", "phase": 0.12}, {"id": 2, "g": "Плавное дыхание", "name": "Плавное дыхание #1", "phase": 0.12}, {"id": 3, "g": "Живые иконки", "name": "Живые иконки #1", "phase": 0.12}, {"id": 4, "g": "Орбита профиля", "name": "Орбита профиля #1", "phase": 0.12}, {"id": 5, "g": "Полоса пропуска", "name": "Полоса пропуска #1", "phase": 0.12}, {"id": 6, "g": "Звёздная глубина", "name": "Звёздная глубина #1", "phase": 0.12}, {"id": 7, "g": "Отклик нажатий", "name": "Отклик нажатий #1", "phase": 0.12}, {"id": 8, "g": "Палитра и стекло", "name": "Палитра и стекло #1", "phase": 0.12}, {"id": 9, "g": "Световой блик", "name": "Световой блик #2", "phase": 0.24}, {"id": 10, "g": "Плавное дыхание", "name": "Плавное дыхание #2", "phase": 0.24}, {"id": 11, "g": "Живые иконки", "name": "Живые иконки #2", "phase": 0.24}, {"id": 12, "g": "Орбита профиля", "name": "Орбита профиля #2", "phase": 0.24}, {"id": 13, "g": "Полоса пропуска", "name": "Полоса пропуска #2", "phase": 0.24}, {"id": 14, "g": "Звёздная глубина", "name": "Звёздная глубина #2", "phase": 0.24}, {"id": 15, "g": "Отклик нажатий", "name": "Отклик нажатий #2", "phase": 0.24}, {"id": 16, "g": "Палитра и стекло", "name": "Палитра и стекло #2", "phase": 0.24}, {"id": 17, "g": "Световой блик", "name": "Световой блик #3", "phase": 0.36}, {"id": 18, "g": "Плавное дыхание", "name": "Плавное дыхание #3", "phase": 0.36}, {"id": 19, "g": "Живые иконки", "name": "Живые иконки #3", "phase": 0.36}, {"id": 20, "g": "Орбита профиля", "name": "Орбита профиля #3", "phase": 0.36}, {"id": 21, "g": "Полоса пропуска", "name": "Полоса пропуска #3", "phase": 0.36}, {"id": 22, "g": "Звёздная глубина", "name": "Звёздная глубина #3", "phase": 0.36}, {"id": 23, "g": "Отклик нажатий", "name": "Отклик нажатий #3", "phase": 0.36}, {"id": 24, "g": "Палитра и стекло", "name": "Палитра и стекло #3", "phase": 0.36}, {"id": 25, "g": "Световой блик", "name": "Световой блик #4", "phase": 0.48}, {"id": 26, "g": "Плавное дыхание", "name": "Плавное дыхание #4", "phase": 0.48}, {"id": 27, "g": "Живые иконки", "name": "Живые иконки #4", "phase": 0.48}, {"id": 28, "g": "Орбита профиля", "name": "Орбита профиля #4", "phase": 0.48}, {"id": 29, "g": "Полоса пропуска", "name": "Полоса пропуска #4", "phase": 0.48}, {"id": 30, "g": "Звёздная глубина", "name": "Звёздная глубина #4", "phase": 0.48}, {"id": 31, "g": "Отклик нажатий", "name": "Отклик нажатий #4", "phase": 0.48}, {"id": 32, "g": "Палитра и стекло", "name": "Палитра и стекло #4", "phase": 0.48}, {"id": 33, "g": "Световой блик", "name": "Световой блик #5", "phase": 0.6}, {"id": 34, "g": "Плавное дыхание", "name": "Плавное дыхание #5", "phase": 0.6}, {"id": 35, "g": "Живые иконки", "name": "Живые иконки #5", "phase": 0.6}, {"id": 36, "g": "Орбита профиля", "name": "Орбита профиля #5", "phase": 0.6}, {"id": 37, "g": "Полоса пропуска", "name": "Полоса пропуска #5", "phase": 0.6}, {"id": 38, "g": "Звёздная глубина", "name": "Звёздная глубина #5", "phase": 0.6}, {"id": 39, "g": "Отклик нажатий", "name": "Отклик нажатий #5", "phase": 0.6}, {"id": 40, "g": "Палитра и стекло", "name": "Палитра и стекло #5", "phase": 0.6}, {"id": 41, "g": "Световой блик", "name": "Световой блик #6", "phase": 0.72}, {"id": 42, "g": "Плавное дыхание", "name": "Плавное дыхание #6", "phase": 0.72}, {"id": 43, "g": "Живые иконки", "name": "Живые иконки #6", "phase": 0.72}, {"id": 44, "g": "Орбита профиля", "name": "Орбита профиля #6", "phase": 0.72}, {"id": 45, "g": "Полоса пропуска", "name": "Полоса пропуска #6", "phase": 0.72}, {"id": 46, "g": "Звёздная глубина", "name": "Звёздная глубина #6", "phase": 0.72}, {"id": 47, "g": "Отклик нажатий", "name": "Отклик нажатий #6", "phase": 0.72}, {"id": 48, "g": "Палитра и стекло", "name": "Палитра и стекло #6", "phase": 0.72}, {"id": 49, "g": "Световой блик", "name": "Световой блик #7", "phase": 0.84}, {"id": 50, "g": "Плавное дыхание", "name": "Плавное дыхание #7", "phase": 0.84}, {"id": 51, "g": "Живые иконки", "name": "Живые иконки #7", "phase": 0.84}, {"id": 52, "g": "Орбита профиля", "name": "Орбита профиля #7", "phase": 0.84}, {"id": 53, "g": "Полоса пропуска", "name": "Полоса пропуска #7", "phase": 0.84}, {"id": 54, "g": "Звёздная глубина", "name": "Звёздная глубина #7", "phase": 0.84}, {"id": 55, "g": "Отклик нажатий", "name": "Отклик нажатий #7", "phase": 0.84}, {"id": 56, "g": "Палитра и стекло", "name": "Палитра и стекло #7", "phase": 0.84}, {"id": 57, "g": "Световой блик", "name": "Световой блик #8", "phase": 0.96}, {"id": 58, "g": "Плавное дыхание", "name": "Плавное дыхание #8", "phase": 0.96}, {"id": 59, "g": "Живые иконки", "name": "Живые иконки #8", "phase": 0.96}, {"id": 60, "g": "Орбита профиля", "name": "Орбита профиля #8", "phase": 0.96}, {"id": 61, "g": "Полоса пропуска", "name": "Полоса пропуска #8", "phase": 0.96}, {"id": 62, "g": "Звёздная глубина", "name": "Звёздная глубина #8", "phase": 0.96}, {"id": 63, "g": "Отклик нажатий", "name": "Отклик нажатий #8", "phase": 0.96}, {"id": 64, "g": "Палитра и стекло", "name": "Палитра и стекло #8", "phase": 0.96}, {"id": 65, "g": "Световой блик", "name": "Световой блик #9", "phase": 1.08}, {"id": 66, "g": "Плавное дыхание", "name": "Плавное дыхание #9", "phase": 1.08}, {"id": 67, "g": "Живые иконки", "name": "Живые иконки #9", "phase": 1.08}, {"id": 68, "g": "Орбита профиля", "name": "Орбита профиля #9", "phase": 1.08}, {"id": 69, "g": "Полоса пропуска", "name": "Полоса пропуска #9", "phase": 1.08}, {"id": 70, "g": "Звёздная глубина", "name": "Звёздная глубина #9", "phase": 1.08}, {"id": 71, "g": "Отклик нажатий", "name": "Отклик нажатий #9", "phase": 1.08}, {"id": 72, "g": "Палитра и стекло", "name": "Палитра и стекло #9", "phase": 1.08}, {"id": 73, "g": "Световой блик", "name": "Световой блик #10", "phase": 1.2}, {"id": 74, "g": "Плавное дыхание", "name": "Плавное дыхание #10", "phase": 1.2}, {"id": 75, "g": "Живые иконки", "name": "Живые иконки #10", "phase": 1.2}, {"id": 76, "g": "Орбита профиля", "name": "Орбита профиля #10", "phase": 1.2}, {"id": 77, "g": "Полоса пропуска", "name": "Полоса пропуска #10", "phase": 1.2}, {"id": 78, "g": "Звёздная глубина", "name": "Звёздная глубина #10", "phase": 1.2}, {"id": 79, "g": "Отклик нажатий", "name": "Отклик нажатий #10", "phase": 1.2}, {"id": 80, "g": "Палитра и стекло", "name": "Палитра и стекло #10", "phase": 1.2}, {"id": 81, "g": "Световой блик", "name": "Световой блик #11", "phase": 1.32}, {"id": 82, "g": "Плавное дыхание", "name": "Плавное дыхание #11", "phase": 1.32}, {"id": 83, "g": "Живые иконки", "name": "Живые иконки #11", "phase": 1.32}, {"id": 84, "g": "Орбита профиля", "name": "Орбита профиля #11", "phase": 1.32}, {"id": 85, "g": "Полоса пропуска", "name": "Полоса пропуска #11", "phase": 1.32}, {"id": 86, "g": "Звёздная глубина", "name": "Звёздная глубина #11", "phase": 1.32}, {"id": 87, "g": "Отклик нажатий", "name": "Отклик нажатий #11", "phase": 1.32}, {"id": 88, "g": "Палитра и стекло", "name": "Палитра и стекло #11", "phase": 1.32}, {"id": 89, "g": "Световой блик", "name": "Световой блик #12", "phase": 1.44}, {"id": 90, "g": "Плавное дыхание", "name": "Плавное дыхание #12", "phase": 1.44}, {"id": 91, "g": "Живые иконки", "name": "Живые иконки #12", "phase": 1.44}, {"id": 92, "g": "Орбита профиля", "name": "Орбита профиля #12", "phase": 1.44}, {"id": 93, "g": "Полоса пропуска", "name": "Полоса пропуска #12", "phase": 1.44}, {"id": 94, "g": "Звёздная глубина", "name": "Звёздная глубина #12", "phase": 1.44}, {"id": 95, "g": "Отклик нажатий", "name": "Отклик нажатий #12", "phase": 1.44}, {"id": 96, "g": "Палитра и стекло", "name": "Палитра и стекло #12", "phase": 1.44}, {"id": 97, "g": "Световой блик", "name": "Световой блик #13", "phase": 1.56}, {"id": 98, "g": "Плавное дыхание", "name": "Плавное дыхание #13", "phase": 1.56}, {"id": 99, "g": "Живые иконки", "name": "Живые иконки #13", "phase": 1.56}, {"id": 100, "g": "Орбита профиля", "name": "Орбита профиля #13", "phase": 1.56}, {"id": 101, "g": "Полоса пропуска", "name": "Полоса пропуска #13", "phase": 1.56}, {"id": 102, "g": "Звёздная глубина", "name": "Звёздная глубина #13", "phase": 1.56}, {"id": 103, "g": "Отклик нажатий", "name": "Отклик нажатий #13", "phase": 1.56}, {"id": 104, "g": "Палитра и стекло", "name": "Палитра и стекло #13", "phase": 1.56}, {"id": 105, "g": "Световой блик", "name": "Световой блик #14", "phase": 1.68}, {"id": 106, "g": "Плавное дыхание", "name": "Плавное дыхание #14", "phase": 1.68}, {"id": 107, "g": "Живые иконки", "name": "Живые иконки #14", "phase": 1.68}, {"id": 108, "g": "Орбита профиля", "name": "Орбита профиля #14", "phase": 1.68}, {"id": 109, "g": "Полоса пропуска", "name": "Полоса пропуска #14", "phase": 1.68}, {"id": 110, "g": "Звёздная глубина", "name": "Звёздная глубина #14", "phase": 1.68}, {"id": 111, "g": "Отклик нажатий", "name": "Отклик нажатий #14", "phase": 1.68}, {"id": 112, "g": "Палитра и стекло", "name": "Палитра и стекло #14", "phase": 1.68}, {"id": 113, "g": "Световой блик", "name": "Световой блик #15", "phase": 1.8}, {"id": 114, "g": "Плавное дыхание", "name": "Плавное дыхание #15", "phase": 1.8}, {"id": 115, "g": "Живые иконки", "name": "Живые иконки #15", "phase": 1.8}, {"id": 116, "g": "Орбита профиля", "name": "Орбита профиля #15", "phase": 1.8}, {"id": 117, "g": "Полоса пропуска", "name": "Полоса пропуска #15", "phase": 1.8}, {"id": 118, "g": "Звёздная глубина", "name": "Звёздная глубина #15", "phase": 1.8}, {"id": 119, "g": "Отклик нажатий", "name": "Отклик нажатий #15", "phase": 1.8}, {"id": 120, "g": "Палитра и стекло", "name": "Палитра и стекло #15", "phase": 1.8}, {"id": 121, "g": "Световой блик", "name": "Световой блик #16", "phase": 1.92}, {"id": 122, "g": "Плавное дыхание", "name": "Плавное дыхание #16", "phase": 1.92}, {"id": 123, "g": "Живые иконки", "name": "Живые иконки #16", "phase": 1.92}, {"id": 124, "g": "Орбита профиля", "name": "Орбита профиля #16", "phase": 1.92}, {"id": 125, "g": "Полоса пропуска", "name": "Полоса пропуска #16", "phase": 1.92}, {"id": 126, "g": "Звёздная глубина", "name": "Звёздная глубина #16", "phase": 1.92}, {"id": 127, "g": "Отклик нажатий", "name": "Отклик нажатий #16", "phase": 1.92}, {"id": 128, "g": "Палитра и стекло", "name": "Палитра и стекло #16", "phase": 1.92}, {"id": 129, "g": "Световой блик", "name": "Световой блик #17", "phase": 2.04}, {"id": 130, "g": "Плавное дыхание", "name": "Плавное дыхание #17", "phase": 2.04}, {"id": 131, "g": "Живые иконки", "name": "Живые иконки #17", "phase": 2.04}, {"id": 132, "g": "Орбита профиля", "name": "Орбита профиля #17", "phase": 2.04}, {"id": 133, "g": "Полоса пропуска", "name": "Полоса пропуска #17", "phase": 2.04}, {"id": 134, "g": "Звёздная глубина", "name": "Звёздная глубина #17", "phase": 2.04}, {"id": 135, "g": "Отклик нажатий", "name": "Отклик нажатий #17", "phase": 2.04}, {"id": 136, "g": "Палитра и стекло", "name": "Палитра и стекло #17", "phase": 2.04}, {"id": 137, "g": "Световой блик", "name": "Световой блик #18", "phase": 2.16}, {"id": 138, "g": "Плавное дыхание", "name": "Плавное дыхание #18", "phase": 2.16}, {"id": 139, "g": "Живые иконки", "name": "Живые иконки #18", "phase": 2.16}, {"id": 140, "g": "Орбита профиля", "name": "Орбита профиля #18", "phase": 2.16}, {"id": 141, "g": "Полоса пропуска", "name": "Полоса пропуска #18", "phase": 2.16}, {"id": 142, "g": "Звёздная глубина", "name": "Звёздная глубина #18", "phase": 2.16}, {"id": 143, "g": "Отклик нажатий", "name": "Отклик нажатий #18", "phase": 2.16}, {"id": 144, "g": "Палитра и стекло", "name": "Палитра и стекло #18", "phase": 2.16}, {"id": 145, "g": "Световой блик", "name": "Световой блик #19", "phase": 2.28}, {"id": 146, "g": "Плавное дыхание", "name": "Плавное дыхание #19", "phase": 2.28}, {"id": 147, "g": "Живые иконки", "name": "Живые иконки #19", "phase": 2.28}, {"id": 148, "g": "Орбита профиля", "name": "Орбита профиля #19", "phase": 2.28}, {"id": 149, "g": "Полоса пропуска", "name": "Полоса пропуска #19", "phase": 2.28}, {"id": 150, "g": "Звёздная глубина", "name": "Звёздная глубина #19", "phase": 2.28}, {"id": 151, "g": "Отклик нажатий", "name": "Отклик нажатий #19", "phase": 2.28}, {"id": 152, "g": "Палитра и стекло", "name": "Палитра и стекло #19", "phase": 2.28}, {"id": 153, "g": "Световой блик", "name": "Световой блик #20", "phase": 2.4}, {"id": 154, "g": "Плавное дыхание", "name": "Плавное дыхание #20", "phase": 2.4}, {"id": 155, "g": "Живые иконки", "name": "Живые иконки #20", "phase": 2.4}, {"id": 156, "g": "Орбита профиля", "name": "Орбита профиля #20", "phase": 2.4}, {"id": 157, "g": "Полоса пропуска", "name": "Полоса пропуска #20", "phase": 2.4}, {"id": 158, "g": "Звёздная глубина", "name": "Звёздная глубина #20", "phase": 2.4}, {"id": 159, "g": "Отклик нажатий", "name": "Отклик нажатий #20", "phase": 2.4}, {"id": 160, "g": "Палитра и стекло", "name": "Палитра и стекло #20", "phase": 2.4}, {"id": 161, "g": "Световой блик", "name": "Световой блик #21", "phase": 2.52}, {"id": 162, "g": "Плавное дыхание", "name": "Плавное дыхание #21", "phase": 2.52}, {"id": 163, "g": "Живые иконки", "name": "Живые иконки #21", "phase": 2.52}, {"id": 164, "g": "Орбита профиля", "name": "Орбита профиля #21", "phase": 2.52}, {"id": 165, "g": "Полоса пропуска", "name": "Полоса пропуска #21", "phase": 2.52}, {"id": 166, "g": "Звёздная глубина", "name": "Звёздная глубина #21", "phase": 2.52}, {"id": 167, "g": "Отклик нажатий", "name": "Отклик нажатий #21", "phase": 2.52}, {"id": 168, "g": "Палитра и стекло", "name": "Палитра и стекло #21", "phase": 2.52}, {"id": 169, "g": "Световой блик", "name": "Световой блик #22", "phase": 2.64}, {"id": 170, "g": "Плавное дыхание", "name": "Плавное дыхание #22", "phase": 2.64}, {"id": 171, "g": "Живые иконки", "name": "Живые иконки #22", "phase": 2.64}, {"id": 172, "g": "Орбита профиля", "name": "Орбита профиля #22", "phase": 2.64}, {"id": 173, "g": "Полоса пропуска", "name": "Полоса пропуска #22", "phase": 2.64}, {"id": 174, "g": "Звёздная глубина", "name": "Звёздная глубина #22", "phase": 2.64}, {"id": 175, "g": "Отклик нажатий", "name": "Отклик нажатий #22", "phase": 2.64}, {"id": 176, "g": "Палитра и стекло", "name": "Палитра и стекло #22", "phase": 2.64}, {"id": 177, "g": "Световой блик", "name": "Световой блик #23", "phase": 2.76}, {"id": 178, "g": "Плавное дыхание", "name": "Плавное дыхание #23", "phase": 2.76}, {"id": 179, "g": "Живые иконки", "name": "Живые иконки #23", "phase": 2.76}, {"id": 180, "g": "Орбита профиля", "name": "Орбита профиля #23", "phase": 2.76}, {"id": 181, "g": "Полоса пропуска", "name": "Полоса пропуска #23", "phase": 2.76}, {"id": 182, "g": "Звёздная глубина", "name": "Звёздная глубина #23", "phase": 2.76}, {"id": 183, "g": "Отклик нажатий", "name": "Отклик нажатий #23", "phase": 2.76}, {"id": 184, "g": "Палитра и стекло", "name": "Палитра и стекло #23", "phase": 2.76}, {"id": 185, "g": "Световой блик", "name": "Световой блик #24", "phase": 2.88}, {"id": 186, "g": "Плавное дыхание", "name": "Плавное дыхание #24", "phase": 2.88}, {"id": 187, "g": "Живые иконки", "name": "Живые иконки #24", "phase": 2.88}, {"id": 188, "g": "Орбита профиля", "name": "Орбита профиля #24", "phase": 2.88}, {"id": 189, "g": "Полоса пропуска", "name": "Полоса пропуска #24", "phase": 2.88}, {"id": 190, "g": "Звёздная глубина", "name": "Звёздная глубина #24", "phase": 2.88}, {"id": 191, "g": "Отклик нажатий", "name": "Отклик нажатий #24", "phase": 2.88}, {"id": 192, "g": "Палитра и стекло", "name": "Палитра и стекло #24", "phase": 2.88}, {"id": 193, "g": "Световой блик", "name": "Световой блик #25", "phase": 3.0}, {"id": 194, "g": "Плавное дыхание", "name": "Плавное дыхание #25", "phase": 3.0}, {"id": 195, "g": "Живые иконки", "name": "Живые иконки #25", "phase": 3.0}, {"id": 196, "g": "Орбита профиля", "name": "Орбита профиля #25", "phase": 3.0}, {"id": 197, "g": "Полоса пропуска", "name": "Полоса пропуска #25", "phase": 3.0}, {"id": 198, "g": "Звёздная глубина", "name": "Звёздная глубина #25", "phase": 3.0}, {"id": 199, "g": "Отклик нажатий", "name": "Отклик нажатий #25", "phase": 3.0}, {"id": 200, "g": "Палитра и стекло", "name": "Палитра и стекло #25", "phase": 3.0}];
+  const THEMES = ["", "v910-aurora", "v910-gold"];
+  window.__v910MenuSpecs = MENU_SPECS;
+  let thIdx = Math.max(0, Math.min(2, parseInt(localStorage.getItem('v910MenuTheme') || '0', 10) || 0));
+  function isMenuShown() {
+    const m = document.getElementById('menu');
+    if (!m) return false;
+    return getComputedStyle(m).display !== 'none';
+  }
+  function syncHudVisibility() {
+    document.body.classList.toggle('v910-menu-on', isMenuShown());
+  }
+  function readBalText() {
+    let hidden = false;
+    try { hidden = localStorage.getItem('m260HideBal') === '1'; } catch (_) {}
+    if (hidden) return '•••';
+    const val = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars || 0))) : 0;
+    return String(val);
+  }
+  function readNick() {
+    try {
+      const p = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}');
+      if (p.hideNick) return 'Стример';
+    } catch (_) {}
+    return 'Mishka Club';
+  }
+  function paintMenu910() {
+    syncHudVisibility();
+    const menu = document.getElementById('menu');
+    if (!menu) return;
+    let root = document.getElementById('v6-menu-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'v6-menu-root';
+      menu.prepend(root);
+    }
+    root.className = THEMES.at(thIdx) || '';
+    const invLen = typeof state !== 'undefined' && state && Array.isArray(state.inv) ? state.inv.length : 0;
+    const best = typeof state !== 'undefined' && state ? Math.floor(Number(state.best || 0)) : 0;
+    const ava = typeof avaHTML === 'function' ? avaHTML((typeof state !== 'undefined' && state && state.avatar) || 'snow', 42) : '🐻';
+    const adm = typeof isAdmin === 'function' && isAdmin() ? '<button class="v910-adm" type="button" onclick="renderAdmin()">🔔 Заявки игроков (админ)</button>' : '';
+    root.innerHTML =
+      '<div class="v910-hero">' +
+        '<div style="display:flex;align-items:center;gap:10px;min-width:0">' + ava +
+          '<div style="min-width:0">' +
+            '<div style="font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + readNick() + '</div>' +
+            '<div style="font-size:11px;color:#93a8cf"><i class="v910-pulse"></i>Рекорд: ' + best + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">' +
+          '<button class="v910-bal" type="button" onclick="topUpStars()">⭐ ' + readBalText() + '</button>' +
+          '<button class="v910-chip" type="button" onclick="openUpgrade500(\'inv\')" aria-label="Инвентарь">🎒 ' + invLen + '</button>' +
+          '<button id="v910-theme-btn" class="v910-chip" type="button" aria-label="Стиль меню">✦</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="v910-games">' +
+        '<button class="v910-game g-run" type="button" onclick="startRunner()"><span class="v910-ic">🏂</span><span class="v910-nm">Раннер 3D</span><span class="v910-ds">Зимние трассы</span></button>' +
+        '<button class="v910-game g-crash" type="button" onclick="openCrash()"><span class="v910-ic">🚀</span><span class="v910-nm">Краш</span><span class="v910-ds">Успей забрать икс</span></button>' +
+        '<button class="v910-game g-tower" type="button" onclick="openTower()"><span class="v910-ic">🏰</span><span class="v910-nm">Башня</span><span class="v910-ds">9 этажей призов</span></button>' +
+        '<button class="v910-game g-arena" type="button" onclick="openArena()"><span class="v910-ic">🏟</span><span class="v910-nm">Арена</span><span class="v910-ds">Общий банк</span></button>' +
+      '</div>' +
+      '<div class="v910-row3">' +
+        '<button class="v910-tile" type="button" onclick="openCases500()"><span class="ti">📦</span><span class="tn">Кейсы</span></button>' +
+        '<button class="v910-tile" type="button" onclick="openUpgrade500(\'upg\')"><span class="ti">⬆️</span><span class="tn">Апгрейд</span></button>' +
+        '<button class="v910-tile" type="button" onclick="openDiceV6()"><span class="ti">🎲</span><span class="tn">Кости ×2</span></button>' +
+      '</div>' +
+      '<button class="v910-pass" type="button" onclick="openPass500()">' +
+        '<div style="text-align:left"><div style="font-size:15px;font-weight:900">👑 Mishka Pass</div><div style="font-size:11px;color:#fef08a">Бесплатные и Royal награды</div></div>' +
+        '<span class="v910-pill">Открыть →</span>' +
+      '</button>' +
+      '<div class="v910-row3">' +
+        '<button class="v910-tile" type="button" onclick="openQuestsV6()"><span class="ti">📋</span><span class="tn">Задания</span></button>' +
+        '<button class="v910-tile" type="button" onclick="renderGifts()"><span class="ti">🎁</span><span class="tn">Подарки</span></button>' +
+        '<button class="v910-tile" type="button" onclick="dailyBonus()"><span class="ti">🔥</span><span class="tn">Бонус дня</span></button>' +
+        '<button class="v910-tile" type="button" onclick="topUpStars()"><span class="ti">⭐</span><span class="tn">Пополнить</span></button>' +
+        '<button class="v910-tile" type="button" onclick="openWithdraw()"><span class="ti">💸</span><span class="tn">Вывод</span></button>' +
+        '<button class="v910-tile" type="button" onclick="renderAvatars()"><span class="ti">✨</span><span class="tn">Аватары</span></button>' +
+        '<button class="v910-tile" type="button" onclick="openLeaderboard()"><span class="ti">🏆</span><span class="tn">Лидеры</span></button>' +
+        '<button class="v910-tile" type="button" onclick="renderStats()"><span class="ti">📊</span><span class="tn">Стата</span></button>' +
+        '<button class="v910-tile" type="button" onclick="renderPromo()"><span class="ti">🎟</span><span class="tn">Промо</span></button>' +
+      '</div>' +
+      '<div class="v910-foot">' +
+        '<button class="v910-fbtn" type="button" onclick="inviteFriend()">🤝 Рефералы (+10 ⭐)</button>' +
+        '<button class="v910-fbtn" type="button" onclick="openSettingsV7()">⚙️ Настройки</button>' +
+      '</div>' + adm;
+    const tb = document.getElementById('v910-theme-btn');
+    if (tb) {
+      tb.onclick = () => {
+        thIdx = (thIdx + 1) % 3;
+        try { localStorage.setItem('v910MenuTheme', String(thIdx)); } catch (_) {}
+        root.className = THEMES.at(thIdx) || '';
+        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
+      };
+    }
+  }
+  const prevHud = window.updateHUD;
+  window.updateHUD = function () {
+    const out = typeof prevHud === 'function' ? prevHud.apply(this, arguments) : undefined;
+    paintMenu910();
+    return out;
+  };
+  const menuEl = document.getElementById('menu');
+  if (menuEl && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(syncHudVisibility).observe(menuEl, { attributes: true, attributeFilter: Array.of('style', 'class') });
+  }
+  paintMenu910();
+})();
+</script>
+<!-- @V910:MENU:END -->
 </body>
 </html>
