@@ -3072,7 +3072,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "odds": [{"v": v, "p": round(w * 100, 2)} for w, v in table],
                 }).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/catalog"):
-                self._reply(200, json.dumps({"ok": True, "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
+                self._reply(200, json.dumps({"ok": True, "version": "v833", "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "edge": UPG_EDGE, "houseEdge": round(1.0 - UPG_EDGE, 4), "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/reset_seed"):
                 user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user:
@@ -3215,7 +3215,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         nonce = int(me.get("upgNonce", 0) or 0) + 1
                         me["upgNonce"] = nonce
                         cseed = _upg_clean_cseed(data.get("client_seed"))
-                        canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"
+                        canonical = f"upg_v833:{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"
                         roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
                         win = roll < chance
                         mult_val = round(g["price"] / float(total_stake), 2)

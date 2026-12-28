@@ -8287,7 +8287,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 .v831-hflt{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
 .v831-srcb{display:none;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:5px 8px;border-radius:8px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.38);font-size:11px;font-weight:800;color:#bbf7d0}
 </style>
-<div id="v827-upg">
+<div id="v827-upg" role="dialog" aria-modal="true" aria-labelledby="v827-title">
   <div id="v827-top">
     <div id="v827-title">Апгрейд подарков</div>
     <div id="v827-right">
@@ -8361,11 +8361,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         <button id="v831-rot-seed" class="v829-fbtn" type="button">Новый сид сервера</button>
         <button id="v831-hist-ref" class="v829-fbtn" type="button">Обновить историю</button>
       </div>
-      <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
-      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
+      <div id="v827-status" role="status" aria-live="polite">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
+      <div id="v827-fair" role="status" aria-live="polite" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
       <div style="text-align:center"><button id="v829-copy-proof" class="v829-copy" type="button" style="display:none">Копировать JSON-доказательство</button></div>
       <div id="v828-stats" class="v828-stats"></div>
       <div id="v832-profit" style="margin-top:4px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>
+      <div id="v833-math" style="margin-top:3px;text-align:center;font-size:10px;color:#64748b;font-variant-numeric:tabular-nums"></div>
       <div id="v831-hflt" class="v831-hflt">
         <button class="v829-fbtn on" type="button" data-hf="all">Все</button>
         <button class="v829-fbtn" type="button" data-hf="win">WIN</button>
@@ -9306,6 +9307,36 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       if (!document.hidden && $('v827-upg').style.display === 'flex' && !v828State.commit) v828FetchCommit();
     });
     window.__v832Haptic = v832Haptic;
+  }
+
+  if (!window.__v833Ready) {
+    window.__v833Ready = 1;
+    window.__v833Final = 150;
+    function v833WilsonLow(wins, n) {
+      if (!n || n <= 0) return 0;
+      const z = 1.96, p = wins / n, z2 = z * z;
+      const denom = 1 + z2 / n;
+      const center = p + z2 / (2 * n);
+      const margin = z * Math.sqrt((p * (1 - p) + z2 / (4 * n)) / n);
+      return Math.max(0, ((center - margin) / denom) * 100);
+    }
+    function v833PaintMath() {
+      const me = $('v833-math');
+      if (!me) return;
+      const src = activeSrcItem();
+      const stake = currentStake();
+      const tier = matchTier(stake, src ? src.price : 0);
+      const g = tier.find((x) => x.gid === selectedGid) || tier[0];
+      const p = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)));
+      const sigma = Math.sqrt(p * (1 - p)) * g.price;
+      const s = v828State.stats || {};
+      const wLow = v833WilsonLow(Number(s.wins || 0), Number(s.rolls || 0));
+      me.textContent = 'σ: ±' + sigma.toFixed(1) + ' ⭐ · Wilson 95% LB: ' + wLow.toFixed(1) + '%';
+    }
+    const v833PrevRender = render;
+    render = function () { v833PrevRender(); v833PaintMath(); };
+    const v833PrevPaint = v828PaintMeta;
+    v828PaintMeta = function () { v833PrevPaint(); v833PaintMath(); };
   }
   window.openUpgrade = () => { openV827(); v828FetchCommit(); };
   window.openUpgrade500 = window.openUpgrade;
