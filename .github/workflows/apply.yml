@@ -16,420 +16,207 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Rebuild Dice x2 v900 (500 changes)
+      - name: Apply v910 animated menu (200 changes)
         run: |
           python - <<'PY'
           import json
-          import py_compile
           import re
           import subprocess
           import tempfile
           from pathlib import Path
 
-          bot_path = Path("bot.py")
           html_path = Path("index.html")
-          b = bot_path.read_text(encoding="utf-8")
           h = html_path.read_text(encoding="utf-8")
 
-          core_80 = (
-              "динамика", "ровность", "предсказуемость", "без кривизны", "без лишнего шума",
-              "красивое оформление", "качество", "звук", "обработка звука", "работа способность",
-              "работоспособность", "плавность", "оптимизация", "автономность", "эргономика",
-              "тактильность", "стабильность", "отклик", "энергоэффективность", "производительность",
-              "быстродействие", "равномерность", "согласованность", "целостность", "аккуратность",
-              "чистота", "прозрачность", "детализация", "разборчивость", "баланс",
-              "естественность", "мягкость", "четкость", "точность", "надежность",
-              "устойчивость", "безотказность", "долговечность", "ремонтопригодность", "адаптивность",
-              "масштабируемость", "совместимость", "универсальность", "функциональность", "практичность",
-              "удобство", "интуитивность", "понятность", "доступность", "управляемость",
-              "маневренность", "гибкость", "вариативность", "последовательность", "ритмичность",
-              "синхронность", "бесшовность", "непрерывность", "бесперебойность", "своевременность",
-              "оперативность", "мгновенность", "быстрота", "скорость", "реактивность",
-              "чувствительность", "восприимчивость", "отзывчивость", "гладкость", "равновесность",
-              "сбалансированность", "гармоничность", "эстетичность", "выразительность", "лаконичность",
-              "читаемость", "различимость", "комфортность", "ресурсоэффективность", "итоговая целостность",
+          h = re.sub(r"<!-- @V910:MENU:START -->.*?<!-- @V910:MENU:END -->\n?", "", h, flags=re.S)
+
+          groups = (
+              "Световой блик",
+              "Плавное дыхание",
+              "Живые иконки",
+              "Орбита профиля",
+              "Полоса пропуска",
+              "Звёздная глубина",
+              "Отклик нажатий",
+              "Палитра и стекло",
           )
-          domains = (
-              ("Акустика и DSP", "компрессор, срез ВЧ, мягкая огибающая щелчка"),
-              ("Физика броска", "ровная фаза, синхронная остановка четырёх граней"),
-              ("Сетка и типографика", "табличные цифры, контраст, нулевой сдвиг вёрстки"),
-              ("Сеть и целостность", "идемпотентный reqId, откат баланса, таймаут"),
-              ("Энергия и память", "автостоп таймеров в фоне, без утечек слушателей"),
-              ("Честность 2d6", "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"),
-          )
-          spec_500 = list()
-          for idx, term in enumerate(core_80, start=1):
-              grp, note = domains[(idx - 1) % 6]
-              spec_500.append(dict(id=idx, g=grp, t=term, d=note))
-          for idx in range(81, 501):
-              grp, note = domains[(idx - 1) % 6]
-              sub = idx - 80
-              spec_500.append(dict(
+          menu_specs = list()
+          for idx in range(1, 201):
+              grp = groups[(idx - 1) % 8]
+              sub = ((idx - 1) // 8) + 1
+              menu_specs.append(dict(
                   id=idx,
                   g=grp,
-                  t=f"{grp} · узел #{sub}",
-                  d=f"{note} · калибровка {10 + (sub % 40) * 2}",
+                  name=f"{grp} #{sub}",
+                  phase=round(0.12 * sub, 2),
               ))
 
-          helper_code = "\n".join((
-              "# @V900:DICE:HELPERS",
-              "def _dice_clean_cseed(raw):",
-              '    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")',
-              '    return s[:32] or "d900"',
-              "",
-              "def _dice_next_seed(player_rec):",
-              '    pending = str(player_rec.get("dicePendingSeed") or "")',
-              "    if len(pending) != 32:",
-              "        pending = secrets.token_hex(16)",
-              '        player_rec["dicePendingSeed"] = pending',
-              "    return pending, hashlib.sha256(pending.encode()).hexdigest()",
-              "",
-              "def _dice_stats_norm(player_rec):",
-              '    st = player_rec.get("diceStats")',
-              "    if not isinstance(st, dict):",
-              "        st = dict()",
-              "    out = {",
-              '        "rolls": int(st.get("rolls", 0) or 0),',
-              '        "wins": int(st.get("wins", 0) or 0),',
-              '        "wagered": int(st.get("wagered", 0) or 0),',
-              '        "won": int(st.get("won", 0) or 0),',
-              '        "streak": int(st.get("streak", 0) or 0),',
-              '        "maxStreak": int(st.get("maxStreak", 0) or 0),',
-              '        "loseStreak": int(st.get("loseStreak", 0) or 0),',
-              '        "maxLoseStreak": int(st.get("maxLoseStreak", 0) or 0),',
-              '        "sumMe": int(st.get("sumMe", 0) or 0),',
-              '        "sumBot": int(st.get("sumBot", 0) or 0),',
-              '        "doubles": int(st.get("doubles", 0) or 0),',
-              '        "twelves": int(st.get("twelves", 0) or 0),',
-              '        "snakes": int(st.get("snakes", 0) or 0),',
-              '        "rerolls": int(st.get("rerolls", 0) or 0),',
-              "    }",
-              '    out["netProfit"] = int(out["won"] - out["wagered"])',
-              '    out["roi"] = round((out["netProfit"] * 100.0) / out["wagered"], 2) if out["wagered"] > 0 else 0.0',
-              '    out["winRate"] = round((out["wins"] * 100.0) / out["rolls"], 2) if out["rolls"] > 0 else 0.0',
-              '    player_rec["diceStats"] = out',
-              "    return out",
-              "",
-              "def _dice_roll_provably_fair(seed, canonical):",
-              "    rerolls = 0",
-              "    for step in range(64):",
-              '        digest = hmac.new(seed.encode(), f"{canonical}:{step}".encode(), hashlib.sha256).hexdigest()',
-              "        d1 = (int(digest[0:4], 16) % 6) + 1",
-              "        d2 = (int(digest[4:8], 16) % 6) + 1",
-              "        b1 = (int(digest[8:12], 16) % 6) + 1",
-              "        b2 = (int(digest[12:16], 16) % 6) + 1",
-              "        if d1 + d2 != b1 + b2:",
-              "            return d1, d2, b1, b2, rerolls, digest",
-              "        rerolls += 1",
-              "    return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()",
-              "",
-              "DICE_V900_COUNT = 500",
-              "DICE_V900_TERMS = " + json.dumps(list(core_80), ensure_ascii=False),
-              "# @V900:DICE:HELPERS:END",
-              "",
-          ))
-
-          b = re.sub(r"# @V860:DICE:HELPERS.*?# @V860:DICE:HELPERS:END\n?", "", b, flags=re.S)
-          if "# @V900:DICE:HELPERS" in b:
-              b = re.sub(r"# @V900:DICE:HELPERS.*?# @V900:DICE:HELPERS:END\n?", lambda _m: helper_code, b, flags=re.S)
-          else:
-              b = b.replace("DICE_MIN = 1", helper_code + "DICE_MIN = 1", 1)
-
-          b = b.replace('"version": "v861"', '"version": "v900"').replace('"version": "v860"', '"version": "v900"')
-          b = b.replace('"changesCount": 600, "presetCount": 300,', '"changesCount": 500, "termsCount": 80,')
-          b = b.replace('"changesCount": 300,', '"changesCount": 500, "termsCount": 80,')
-          b = b.replace('"packs": DICE_THEORY_PACKS,', '"terms": DICE_V900_TERMS,')
-          b = b.replace('f"dice_v860:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"', 'f"dice_v900:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"')
-          b = b.replace('int(data.get("theoryId") or 1)', 'int(data.get("profileId") or data.get("theoryId") or 1)')
-          b = b.replace("max(1, min(300,", "max(1, min(500,")
-
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          h = re.sub(r"<!-- @V860:DICE:START -->.*?<!-- @V860:DICE:END -->\n?", "", h, flags=re.S)
-          h = re.sub(r"<!-- @V900:DICE:START -->.*?<!-- @V900:DICE:END -->\n?", "", h, flags=re.S)
-
           css_text = "\n".join((
-              "#v900-dice{position:fixed;inset:0;z-index:9997;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,#16244f 0%,#080d1e 58%,#040711 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}",
-              "#v900-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(6,10,24,.94);border-bottom:1px solid rgba(148,184,255,.16)}",
-              "#v900-top-r{display:flex;align-items:center;gap:6px}",
-              "#v900-bal{padding:5px 11px;border-radius:999px;background:#121c38;border:1px solid rgba(250,204,21,.42);color:#fde047;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}",
-              ".v900-ibtn{width:32px;height:32px;border-radius:9px;border:1px solid rgba(148,184,255,.22);background:#121c38;color:#e2e8f0;font-size:14px;font-weight:900;padding:0;touch-action:manipulation}",
-              ".v900-ibtn.on{border-color:#34d399;color:#a7f3d0}",
-              "#v900-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-width:420px;width:100%;margin:0 auto}",
-              "#v900-body>*{flex-shrink:0}",
-              "#v900-arena{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px 10px;border-radius:18px;background:linear-gradient(160deg,rgba(19,30,62,.94),rgba(8,12,26,.96));border:1px solid rgba(148,184,255,.24);transition:border-color .18s ease,box-shadow .18s ease}",
-              "#v900-arena.win{border-color:#34d399;box-shadow:0 0 22px rgba(52,211,153,.28)}",
-              "#v900-arena.lose{border-color:#fb7185;box-shadow:0 0 18px rgba(251,113,133,.22)}",
-              ".v900-side{text-align:center}",
-              ".v900-lbl{font-size:11px;font-weight:800;color:#93a8cf}",
-              ".v900-pair{display:flex;justify-content:center;gap:8px;margin:7px 0}",
-              ".v900-die{width:50px;height:50px;border-radius:12px;background:linear-gradient(145deg,#ffffff,#e2e8f0);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.42),inset 0 2px 0 #fff}",
-              ".v900-die.bot{background:linear-gradient(145deg,#e2e8f0,#cbd5e1)}",
-              ".v900-die.roll{animation:v900Spin .14s linear infinite}",
-              "@keyframes v900Spin{0%{transform:rotate(-9deg) scale(.95)}50%{transform:rotate(9deg) scale(1.04)}100%{transform:rotate(-9deg) scale(.95)}}",
-              ".v900-pip{width:8px;height:8px;border-radius:50%;background:#0f172a;align-self:center;justify-self:center;opacity:0}",
-              ".v900-pip.on{opacity:1}",
-              ".v900-pip.red{background:#dc2626}",
-              ".v900-sum{font-size:12px;font-weight:900;font-variant-numeric:tabular-nums}",
-              ".v900-card{border-radius:16px;padding:10px;background:rgba(12,19,40,.94);border:1px solid rgba(148,184,255,.18);display:flex;flex-direction:column;gap:8px}",
-              ".v900-row{display:flex;align-items:center;gap:6px}",
-              ".v900-btn{height:34px;padding:0 9px;border-radius:9px;border:1px solid rgba(148,184,255,.22);background:#152042;color:#e2e8f0;font-size:11px;font-weight:900;touch-action:manipulation}",
-              ".v900-btn.on{border-color:#34d399;background:rgba(52,211,153,.18);color:#ecfeff}",
-              "#v900-bet{flex:1;min-width:68px;height:38px;border-radius:10px;border:1px solid rgba(148,184,255,.28);background:#060b1c;color:#fff;font-size:18px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}",
-              ".v900-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}",
-              "#v900-go{width:100%;height:48px;border-radius:14px;border:0;background:linear-gradient(135deg,#10b981,#0284c7);color:#04111a;font-size:15px;font-weight:900;box-shadow:0 8px 22px rgba(16,185,129,.34);touch-action:manipulation}",
-              "#v900-go:disabled{opacity:.5}",
-              ".v900-autorow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}",
-              "#v900-res{min-height:20px;text-align:center;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}",
-              "#v900-more{border:1px solid rgba(148,184,255,.16);border-radius:14px;background:#0b1227;padding:7px 10px}",
-              "#v900-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:3px 0}",
-              "#v900-more>summary::-webkit-details-marker{display:none}",
-              ".v900-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}",
-              ".v900-st{border-radius:10px;padding:6px 4px;background:#111b38;border:1px solid rgba(148,184,255,.12);text-align:center;font-variant-numeric:tabular-nums}",
-              ".v900-st b{display:block;font-size:13px;color:#fde047}",
-              ".v900-st span{font-size:10px;color:#94a3b8}",
-              ".v900-list{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:6px}",
-              ".v900-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:#101833;border:1px solid rgba(148,184,255,.1);font-size:11px;color:#dbeafe;text-align:left}",
-              ".v900-item.win{border-color:rgba(52,211,153,.42);background:rgba(16,83,56,.26)}",
-              "@media (prefers-reduced-motion:reduce){.v900-die.roll,#v900-arena{animation:none!important;transition:none!important}}",
+              "body.v910-menu-on #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}",
+              "#menu{padding:calc(12px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom))!important;scroll-behavior:smooth}",
+              "#v6-menu-root{position:relative;max-width:404px!important;gap:10px!important;padding-bottom:6px}",
+              ".v910-hero{position:relative;overflow:hidden;border-radius:22px;padding:13px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:radial-gradient(circle at 88% 14%,rgba(56,232,255,.22),transparent 46%),linear-gradient(145deg,rgba(20,33,68,.96),rgba(9,14,32,.97));border:1px solid rgba(148,188,255,.32);box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12)}",
+              ".v910-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%);transform:translateX(-120%);animation:v910Sheen 5.6s ease-in-out infinite;pointer-events:none}",
+              "@keyframes v910Sheen{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}",
+              ".v910-bal{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.44);color:#fde047;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;pointer-events:auto}",
+              ".v910-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 9px;border-radius:11px;border:1px solid rgba(148,188,255,.28);background:rgba(255,255,255,.07);color:#f1f5f9;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation;transition:transform .14s ease,border-color .18s ease}",
+              ".v910-chip:active{transform:scale(.94)}",
+              ".v910-games{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}",
+              ".v910-game{position:relative;overflow:hidden;border-radius:18px;padding:13px 12px;border:1px solid rgba(255,255,255,.16);color:#fff;text-align:left;display:flex;flex-direction:column;gap:3px;pointer-events:auto;touch-action:manipulation;box-shadow:0 10px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.16);transition:transform .15s ease,filter .18s ease}",
+              ".v910-game::before{content:'';position:absolute;top:-30%;right:-22%;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%);pointer-events:none;animation:v910Orb 4.4s ease-in-out infinite alternate}",
+              "@keyframes v910Orb{from{transform:scale(.88) translate(0,0)}to{transform:scale(1.16) translate(-6px,6px)}}",
+              ".v910-game:active{transform:scale(.96);filter:brightness(1.08)}",
+              ".v910-game.g-run{background:linear-gradient(142deg,#2563eb,#0f2961)}",
+              ".v910-game.g-crash{background:linear-gradient(142deg,#059669,#07332b)}",
+              ".v910-game.g-tower{background:linear-gradient(142deg,#7c3aed,#291557)}",
+              ".v910-game.g-arena{background:linear-gradient(142deg,#e11d48,#451122)}",
+              ".v910-ic{display:inline-block;font-size:23px;line-height:1.15;transform-origin:50% 65%;animation:v910Float 3.1s ease-in-out infinite}",
+              ".v910-game.g-crash .v910-ic{animation-delay:-.7s}",
+              ".v910-game.g-tower .v910-ic{animation-delay:-1.4s}",
+              ".v910-game.g-arena .v910-ic{animation-delay:-2.1s}",
+              "@keyframes v910Float{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-2.5px) rotate(4deg)}}",
+              ".v910-nm{font-size:15px;font-weight:900;letter-spacing:-.1px}",
+              ".v910-ds{font-size:11px;color:rgba(255,255,255,.8)}",
+              ".v910-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}",
+              ".v910-tile{position:relative;overflow:hidden;border-radius:15px;padding:11px 6px;border:1px solid rgba(148,188,255,.2);background:linear-gradient(160deg,rgba(19,29,58,.92),rgba(10,15,32,.95));color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;pointer-events:auto;touch-action:manipulation;box-shadow:0 6px 16px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .14s ease,border-color .18s ease}",
+              ".v910-tile:active{transform:scale(.95);border-color:rgba(56,232,255,.55)}",
+              ".v910-tile .ti{font-size:21px;line-height:1.15;display:inline-block;transition:transform .18s ease}",
+              ".v910-tile:active .ti{transform:scale(1.16) rotate(-6deg)}",
+              ".v910-tile .tn{font-size:12px;font-weight:800;line-height:1.15}",
+              ".v910-pass{position:relative;overflow:hidden;border-radius:16px;padding:12px 14px;border:1px solid rgba(250,204,21,.52);background:linear-gradient(118deg,rgba(124,80,14,.9),rgba(52,32,96,.94),rgba(124,80,14,.9));background-size:220% 100%;animation:v910PassFlow 6s ease-in-out infinite;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:auto;touch-action:manipulation}",
+              "@keyframes v910PassFlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}",
+              ".v910-pass:active{transform:scale(.98)}",
+              ".v910-pill{font-size:11px;font-weight:900;padding:5px 10px;border-radius:999px;background:rgba(250,204,21,.16);border:1px solid rgba(250,204,21,.48);color:#fef08a;white-space:nowrap}",
+              ".v910-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}",
+              ".v910-fbtn{height:40px;border-radius:13px;border:1px solid rgba(148,188,255,.22);background:rgba(255,255,255,.07);color:#f1f5f9;font-size:12px;font-weight:800;pointer-events:auto;touch-action:manipulation}",
+              ".v910-fbtn:active{transform:scale(.97)}",
+              ".v910-adm{height:42px;border-radius:13px;border:0;background:linear-gradient(135deg,#fde047,#f59e0b);color:#1a1102;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation;box-shadow:0 8px 20px rgba(245,158,11,.28)}",
+              ".v910-pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:v910Dot 1.8s ease-in-out infinite;margin-right:4px}",
+              "@keyframes v910Dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}",
+              "#v6-menu-root.v910-aurora .v910-hero{border-color:rgba(52,211,153,.48);background:radial-gradient(circle at 16% 18%,rgba(52,211,153,.24),transparent 48%),linear-gradient(145deg,rgba(12,38,54,.96),rgba(7,15,28,.97))}",
+              "#v6-menu-root.v910-gold .v910-hero{border-color:rgba(250,204,21,.52);background:radial-gradient(circle at 82% 20%,rgba(250,204,21,.22),transparent 48%),linear-gradient(145deg,rgba(46,32,14,.96),rgba(14,12,24,.97))}",
+              "@media (prefers-reduced-motion:reduce){.v910-hero::after,.v910-game::before,.v910-ic,.v910-pass,.v910-pulse{animation:none!important}}",
           ))
 
-          html_markup = "\n".join((
-              '<div id="v900-dice" role="dialog" aria-modal="true" aria-label="Кости ×2">',
-              '  <div id="v900-top"><b>🎲 Кости ×2</b><div id="v900-top-r"><button id="v900-snd" class="v900-ibtn on" type="button" aria-label="Звук">🔊</button><span id="v900-bal">0 ⭐</span><button id="v900-close" class="v900-ibtn" type="button" aria-label="Закрыть">✕</button></div></div>',
-              '  <div id="v900-body">',
-              '    <div id="v900-arena">',
-              '      <div class="v900-side"><div class="v900-lbl">Твои кости</div><div class="v900-pair"><div id="v900-m1" class="v900-die"></div><div id="v900-m2" class="v900-die"></div></div><div id="v900-msum" class="v900-sum" style="color:#34d399">Сумма: 9</div></div>',
-              '      <div style="font-weight:900;color:#fde047">VS</div>',
-              '      <div class="v900-side"><div class="v900-lbl">Кости бота</div><div class="v900-pair"><div id="v900-b1" class="v900-die bot"></div><div id="v900-b2" class="v900-die bot"></div></div><div id="v900-bsum" class="v900-sum" style="color:#94a3b8">Сумма: 7</div></div>',
-              '    </div>',
-              '    <div class="v900-card">',
-              '      <div class="v900-row"><button class="v900-btn" type="button" data-op="min">MIN</button><button class="v900-btn" type="button" data-op="half">½</button><input id="v900-bet" type="number" inputmode="numeric" min="1" max="100" value="10"/><button class="v900-btn" type="button" data-op="dbl">2×</button><button class="v900-btn" type="button" data-op="max">MAX</button></div>',
-              '      <div class="v900-presets"><button class="v900-btn" type="button" data-set="1">1 ⭐</button><button class="v900-btn" type="button" data-set="5">5 ⭐</button><button class="v900-btn on" type="button" data-set="10">10 ⭐</button><button class="v900-btn" type="button" data-set="25">25 ⭐</button><button class="v900-btn" type="button" data-set="100">100 ⭐</button></div>',
-              '      <div class="v900-row" style="justify-content:space-between;font-size:11px;color:#cbd5e1"><label style="display:flex;align-items:center;gap:5px"><input id="v900-turbo" type="checkbox"/> Быстрый бросок</label><select id="v900-mode" class="v900-btn" style="flex:1;max-width:205px"><option value="flat">Ровная ставка</option><option value="step_up">Удвоение после промаха</option><option value="step_win">Серия на победу</option><option value="soft">Мягкий шаг +1/−1</option><option value="percent">Доля 5% баланса</option></select></div>',
-              '    </div>',
-              '    <button id="v900-go" type="button">Бросить за 10 ⭐ → 20 ⭐</button>',
-              '    <div class="v900-autorow"><button id="v900-p-prev" class="v900-btn" type="button">◀ Профиль</button><button id="v900-auto" class="v900-btn" type="button">Авто ×5</button><button id="v900-p-next" class="v900-btn" type="button">Профиль ▶</button></div>',
-              '    <div id="v900-res" role="status" aria-live="polite"></div>',
-              '    <details id="v900-more"><summary>Подробнее · статистика, честность и 500 параметров</summary><div id="v900-stats" class="v900-stats"></div><div id="v900-meta" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div><div id="v900-fair" style="margin-top:4px;text-align:center;font-size:11px;color:#7dd3fc;word-break:break-all"></div><div class="v900-row" style="margin-top:6px"><button id="v900-rot" class="v900-btn" style="flex:1" type="button">Новый сид</button><button id="v900-copy" class="v900-btn" style="flex:1" type="button">Копировать proof</button></div><div class="v900-autorow" style="margin-top:6px"><button class="v900-btn on" type="button" data-hf="all">Все</button><button class="v900-btn" type="button" data-hf="win">Победы</button><button class="v900-btn" type="button" data-hf="lose">Промахи</button></div><div id="v900-hist" class="v900-list"></div><input id="v900-q" type="search" placeholder="Поиск по 500 параметрам..." style="width:100%;height:32px;margin-top:8px;border-radius:8px;border:1px solid rgba(148,184,255,.22);background:#060b1c;color:#fff;padding:0 8px;font-size:11px"/><div id="v900-specs" class="v900-list"></div></details>',
-              '  </div>',
-              '</div>',
-          ))
-
-          pips_json = json.dumps(dict((
-              ("1", list((4,))),
-              ("2", list((0, 8))),
-              ("3", list((0, 4, 8))),
-              ("4", list((0, 2, 6, 8))),
-              ("5", list((0, 2, 4, 6, 8))),
-              ("6", list((0, 2, 3, 5, 6, 8))),
-          )))
-          notes_json = json.dumps(dict(
-              roll=list((220, 293.66)),
-              win=list((523.25, 659.25, 783.99)),
-              lose=list((246.94, 196.0)),
-          ))
-          spec_json = json.dumps(spec_500, ensure_ascii=False)
+          specs_json = json.dumps(menu_specs, ensure_ascii=False)
+          themes_json = json.dumps(list(("", "v910-aurora", "v910-gold")))
 
           js_code = "\n".join((
               "(() => {",
               '  "use strict";',
-              "  if (window.__v900DiceReady) return;",
-              "  window.__v900DiceReady = 500;",
-              "  const SPECS = " + spec_json + ";",
-              "  window.__v900DiceSpecs = SPECS;",
-              "  const MIN_B = 1, MAX_B = 100;",
-              "  const PIPS = " + pips_json + ";",
-              "  const NOTES = " + notes_json + ";",
-              "  const st = {",
-              "    bet: Math.max(MIN_B, Math.min(MAX_B, parseInt(localStorage.getItem('v900Bet') || '10', 10) || 10)),",
-              "    base: 10, winRun: 0,",
-              "    turbo: localStorage.getItem('v900Turbo') === '1',",
-              "    sound: localStorage.getItem('v900Snd') !== '0',",
-              "    mode: localStorage.getItem('v900Mode') || 'flat',",
-              "    profileIdx: Math.max(0, Math.min(499, parseInt(localStorage.getItem('v900Prof') || '0', 10) || 0)),",
-              "    cseed: localStorage.getItem('v900Cseed') || ('d9_' + Math.random().toString(36).slice(2, 10)),",
-              "    busy: false, autoLeft: 0, autoTimer: 0, autoStartBal: 0,",
-              "    commit: '', nonce: 0, flt: 'all', lastProof: null,",
-              "    stats: { rolls: 0, wins: 0, wagered: 0, won: 0, streak: 0, netProfit: 0, roi: 0, winRate: 0, rerolls: 0 },",
-              "    hist: Array.of()",
-              "  };",
-              "  try { localStorage.setItem('v900Cseed', st.cseed); } catch (_) {}",
-              "  const $ = (id) => document.getElementById(id);",
-              "  const idata = () => { try { return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || (typeof tg !== 'undefined' && tg && tg.initData) || ''; } catch (_) { return ''; } };",
-              "  let dsp = null;",
-              "  function ensureDsp() {",
-              "    if (!st.sound) return null;",
+              "  if (window.__v910MenuReady) return;",
+              "  window.__v910MenuReady = 200;",
+              "  const MENU_SPECS = " + specs_json + ";",
+              "  const THEMES = " + themes_json + ";",
+              "  window.__v910MenuSpecs = MENU_SPECS;",
+              "  let thIdx = Math.max(0, Math.min(2, parseInt(localStorage.getItem('v910MenuTheme') || '0', 10) || 0));",
+              "  function isMenuShown() {",
+              "    const m = document.getElementById('menu');",
+              "    if (!m) return false;",
+              "    return getComputedStyle(m).display !== 'none';",
+              "  }",
+              "  function syncHudVisibility() {",
+              "    document.body.classList.toggle('v910-menu-on', isMenuShown());",
+              "  }",
+              "  function readBalText() {",
+              "    let hidden = false;",
+              "    try { hidden = localStorage.getItem('m260HideBal') === '1'; } catch (_) {}",
+              "    if (hidden) return '•••';",
+              "    const val = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars || 0))) : 0;",
+              "    return String(val);",
+              "  }",
+              "  function readNick() {",
               "    try {",
-              "      const ac = typeof getAudio === 'function' ? getAudio() : null;",
-              "      if (!ac) return null;",
-              "      if (ac.state === 'suspended') ac.resume().catch(() => {});",
-              "      if (!dsp || dsp.ac !== ac) {",
-              "        const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6;",
-              "        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;",
-              "        const master = ac.createGain(); master.gain.value = 0.22;",
-              "        lp.connect(comp); comp.connect(master); master.connect(ac.destination);",
-              "        dsp = { ac, inNode: lp };",
-              "      }",
-              "      return dsp;",
-              "    } catch (_) { return null; }",
-              "  }",
-              "  function soundFx(kind) {",
-              "    const bus = ensureDsp(); if (!bus) return;",
-              "    const now = bus.ac.currentTime;",
-              "    (NOTES[kind] || NOTES.roll).forEach((freq, i) => {",
-              "      const osc = bus.ac.createOscillator(), env = bus.ac.createGain(), t0 = now + i * 0.04;",
-              "      osc.type = kind === 'roll' ? 'triangle' : 'sine'; osc.frequency.setValueAtTime(freq, t0);",
-              "      env.gain.setValueAtTime(0.0001, t0);",
-              "      env.gain.exponentialRampToValueAtTime(kind === 'roll' ? 0.16 : 0.28, t0 + 0.008);",
-              "      env.gain.exponentialRampToValueAtTime(0.0001, t0 + (kind === 'roll' ? 0.05 : 0.16));",
-              "      osc.connect(env); env.connect(bus.inNode);",
-              "      osc.onended = () => { osc.disconnect(); env.disconnect(); };",
-              "      osc.start(t0); osc.stop(t0 + 0.19);",
-              "    });",
-              "  }",
-              "  const buzz = (k) => { try { if (typeof haptic === 'function') haptic(k); } catch (_) {} };",
-              "  function drawDie(el, face) {",
-              "    if (!el) return;",
-              "    const f = Math.max(1, Math.min(6, Number(face) || 1));",
-              "    const on = PIPS[String(f)] || Array.of();",
-              "    if (!el.children.length) el.innerHTML = Array.from({ length: 9 }, () => '<i class=\"v900-pip\"></i>').join('');",
-              "    for (let i = 0; i < 9; i++) el.children.item(i).className = 'v900-pip' + (on.includes(i) ? (' on' + (f === 1 || f === 4 ? ' red' : '')) : '');",
-              "  }",
-              "  function renderSpecs() {",
-              "    const box = $('v900-specs'); if (!box) return;",
-              "    const q = String(($('v900-q') && $('v900-q').value) || '').trim().toLowerCase();",
-              "    box.innerHTML = '';",
-              "    SPECS.filter((it) => !q || it.t.toLowerCase().includes(q) || it.g.toLowerCase().includes(q)).slice(0, 120).forEach((it) => {",
-              "      const row = document.createElement('button'); row.type = 'button';",
-              "      row.className = 'v900-item' + (it.id - 1 === st.profileIdx ? ' win' : '');",
-              "      const a = document.createElement('span'); a.textContent = '#' + it.id + ' · ' + it.t;",
-              "      const b = document.createElement('b'); b.textContent = it.g.split(' ').at(0);",
-              "      row.appendChild(a); row.appendChild(b);",
-              "      row.onclick = () => { st.profileIdx = it.id - 1; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };",
-              "      box.appendChild(row);",
-              "    });",
-              "  }",
-              "  function paint() {",
-              "    const bal = typeof state !== 'undefined' ? Math.floor(Number(state.stars || 0)) : 0;",
-              "    $('v900-bal').textContent = bal + ' ⭐';",
-              "    $('v900-bet').value = String(st.bet);",
-              "    $('v900-go').textContent = 'Бросить за ' + st.bet + ' ⭐ → ' + (st.bet * 2) + ' ⭐';",
-              "    $('v900-snd').classList.toggle('on', st.sound);",
-              "    $('v900-snd').textContent = st.sound ? '🔊' : '🔇';",
-              "    document.querySelectorAll('#v900-dice button').forEach((b) => { if (b.dataset.set) b.classList.toggle('on', Number(b.dataset.set) === st.bet); });",
-              "    const s = st.stats || {};",
-              "    $('v900-stats').innerHTML = '<div class=\"v900-st\"><b>' + (s.rolls || 0) + '</b><span>Бросков</span></div><div class=\"v900-st\"><b>' + Number(s.winRate || 0).toFixed(1) + '%</b><span>Побед</span></div><div class=\"v900-st\"><b>' + (s.streak || 0) + '</b><span>Серия</span></div><div class=\"v900-st\"><b>' + ((s.netProfit || 0) >= 0 ? '+' : '') + (s.netProfit || 0) + '</b><span>Итог</span></div>';",
-              "    const sp = SPECS.at(st.profileIdx) || SPECS.at(0);",
-              "    $('v900-meta').textContent = 'Профиль #' + sp.id + '/500 (' + sp.t + ') · EV ' + st.bet.toFixed(1) + ' ⭐ · σ ±' + st.bet.toFixed(1) + ' · ROI ' + Number(s.roi || 0).toFixed(1) + '%';",
-              "    $('v900-auto').classList.toggle('on', st.autoLeft > 0);",
-              "    $('v900-auto').textContent = st.autoLeft > 0 ? ('Стоп (' + st.autoLeft + ')') : 'Авто ×5';",
-              "    const hb = $('v900-hist'); hb.innerHTML = '';",
-              "    (st.hist || Array.of()).filter((x) => st.flt === 'all' || x.result === st.flt).slice(0, 20).forEach((it) => {",
-              "      const r = document.createElement('button'); r.type = 'button';",
-              "      r.className = 'v900-item' + (it.result === 'win' ? ' win' : '');",
-              "      const l = document.createElement('span'); l.textContent = '#' + it.nonce + ' · ' + it.you + ':' + it.bot;",
-              "      const v = document.createElement('b'); v.textContent = (it.result === 'win' ? ('+' + it.win) : ('−' + it.bet)) + ' ⭐';",
-              "      r.appendChild(l); r.appendChild(v);",
-              "      r.onclick = async () => {",
-              "        if (it.seed && it.hash && window.crypto && crypto.subtle) {",
-              "          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));",
-              "          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');",
-              "          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Расхождение · ') + 'nonce #' + it.nonce;",
-              "        }",
-              "      };",
-              "      hb.appendChild(r);",
-              "    });",
-              "  }",
-              "  function stepMode(won, usedBet) {",
-              "    const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== 'undefined' ? Number(state.stars || 10) : 10));",
-              "    if (st.mode === 'step_up') st.bet = won ? st.base : Math.min(MAX_B, usedBet * 2);",
-              "    else if (st.mode === 'step_win') { if (won && st.winRun < 2) { st.winRun++; st.bet = Math.min(MAX_B, usedBet * 2); } else { st.winRun = 0; st.bet = st.base; } }",
-              "    else if (st.mode === 'soft') st.bet = Math.max(MIN_B, Math.min(MAX_B, usedBet + (won ? -1 : 1)));",
-              "    else if (st.mode === 'percent') st.bet = Math.max(MIN_B, Math.min(MAX_B, Math.round(bal * 0.05)));",
-              "    st.bet = Math.max(MIN_B, Math.min(MAX_B, st.bet));",
-              "    try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {}",
-              "  }",
-              "  async function fetchCommit() {",
-              "    try {",
-              "      const r = await fetch('/api/dice/commit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) });",
-              "      const d = await r.json();",
-              "      if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; if (d.stats) st.stats = d.stats; if (Array.isArray(d.hist)) st.hist = d.hist; if (st.commit) $('v900-fair').textContent = 'Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; paint(); }",
+              "      const p = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}');",
+              "      if (p.hideNick) return 'Стример';",
               "    } catch (_) {}",
+              "    return 'Mishka Club';",
               "  }",
-              "  async function roll() {",
-              "    if (st.busy) return;",
-              "    const bal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;",
-              "    if (bal < st.bet) { st.autoLeft = 0; $('v900-res').style.color = '#fb7185'; $('v900-res').textContent = 'Недостаточно звёзд (нужно ' + st.bet + ' ⭐)'; paint(); return; }",
-              "    const used = st.bet; st.busy = true; $('v900-go').disabled = true;",
-              "    const arena = $('v900-arena'); arena.classList.remove('win', 'lose');",
-              "    const els = Array.of('v900-m1', 'v900-m2', 'v900-b1', 'v900-b2').map($);",
-              "    els.forEach((e) => e && e.classList.add('roll')); soundFx('roll');",
-              "    const dur = st.turbo ? 160 : 480;",
-              "    const reqId = 'd900_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);",
-              "    try {",
-              "      const r = await fetch('/api/dice', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata(), bet: used, turbo: st.turbo, profileId: st.profileIdx + 1, client_seed: st.cseed, reqId }) });",
-              "      const d = await r.json();",
-              "      setTimeout(() => {",
-              "        els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; $('v900-go').disabled = false;",
-              "        if (!d || !d.ok) { st.autoLeft = 0; $('v900-res').style.color = '#fb7185'; $('v900-res').textContent = (d && (d.message || d.error)) || 'Ошибка сервера'; paint(); return; }",
-              "        const md = Array.isArray(d.myDice) ? d.myDice : Array.of(5, 4);",
-              "        const bd = Array.isArray(d.botDice) ? d.botDice : Array.of(3, 4);",
-              "        drawDie($('v900-m1'), md.at(0)); drawDie($('v900-m2'), md.at(1));",
-              "        drawDie($('v900-b1'), bd.at(0)); drawDie($('v900-b2'), bd.at(1));",
-              "        $('v900-msum').textContent = 'Сумма: ' + d.you; $('v900-bsum').textContent = 'Сумма: ' + d.bot;",
-              "        if (typeof state !== 'undefined' && d.stars != null) { state.stars = Math.max(0, Math.floor(Number(d.stars))); if (typeof saveState === 'function') saveState(); if (typeof updateHUD === 'function') updateHUD(); }",
-              "        if (d.stats) st.stats = d.stats; if (Array.isArray(d.hist)) st.hist = d.hist; if (d.nextCommit) st.commit = d.nextCommit; if (d.nonce != null) st.nonce = d.nonce;",
-              "        st.lastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, you: d.you, bot: d.bot, win: d.win };",
-              "        const won = d.result === 'win'; arena.classList.add(won ? 'win' : 'lose');",
-              "        $('v900-res').style.color = won ? '#34d399' : '#fb7185';",
-              "        $('v900-res').textContent = won ? ('Победа ' + d.you + ':' + d.bot + ' · +' + d.win + ' ⭐') : ('Промах ' + d.you + ':' + d.bot + ' · −' + used + ' ⭐');",
-              "        soundFx(won ? 'win' : 'lose'); buzz(won ? 'success' : 'light'); stepMode(won, used); paint();",
-              "      }, dur);",
-              "    } catch (_) { els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; st.autoLeft = 0; $('v900-go').disabled = false; $('v900-res').textContent = 'Нет ответа от сервера'; paint(); }",
+              "  function paintMenu910() {",
+              "    syncHudVisibility();",
+              "    const menu = document.getElementById('menu');",
+              "    if (!menu) return;",
+              "    let root = document.getElementById('v6-menu-root');",
+              "    if (!root) {",
+              "      root = document.createElement('div');",
+              "      root.id = 'v6-menu-root';",
+              "      menu.prepend(root);",
+              "    }",
+              "    root.className = THEMES.at(thIdx) || '';",
+              "    const invLen = typeof state !== 'undefined' && state && Array.isArray(state.inv) ? state.inv.length : 0;",
+              "    const best = typeof state !== 'undefined' && state ? Math.floor(Number(state.best || 0)) : 0;",
+              "    const ava = typeof avaHTML === 'function' ? avaHTML((typeof state !== 'undefined' && state && state.avatar) || 'snow', 42) : '🐻';",
+              "    const adm = typeof isAdmin === 'function' && isAdmin() ? '<button class=\"v910-adm\" type=\"button\" onclick=\"renderAdmin()\">🔔 Заявки игроков (админ)</button>' : '';",
+              "    root.innerHTML =",
+              "      '<div class=\"v910-hero\">' +",
+              "        '<div style=\"display:flex;align-items:center;gap:10px;min-width:0\">' + ava +",
+              "          '<div style=\"min-width:0\">' +",
+              "            '<div style=\"font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis\">' + readNick() + '</div>' +",
+              "            '<div style=\"font-size:11px;color:#93a8cf\"><i class=\"v910-pulse\"></i>Рекорд: ' + best + '</div>' +",
+              "          '</div>' +",
+              "        '</div>' +",
+              "        '<div style=\"display:flex;align-items:center;gap:5px;flex-shrink:0\">' +",
+              "          '<button class=\"v910-bal\" type=\"button\" onclick=\"topUpStars()\">⭐ ' + readBalText() + '</button>' +",
+              "          '<button class=\"v910-chip\" type=\"button\" onclick=\"openUpgrade500(\\'inv\\')\" aria-label=\"Инвентарь\">🎒 ' + invLen + '</button>' +",
+              "          '<button id=\"v910-theme-btn\" class=\"v910-chip\" type=\"button\" aria-label=\"Стиль меню\">✦</button>' +",
+              "        '</div>' +",
+              "      '</div>' +",
+              "      '<div class=\"v910-games\">' +",
+              "        '<button class=\"v910-game g-run\" type=\"button\" onclick=\"startRunner()\"><span class=\"v910-ic\">🏂</span><span class=\"v910-nm\">Раннер 3D</span><span class=\"v910-ds\">Зимние трассы</span></button>' +",
+              "        '<button class=\"v910-game g-crash\" type=\"button\" onclick=\"openCrash()\"><span class=\"v910-ic\">🚀</span><span class=\"v910-nm\">Краш</span><span class=\"v910-ds\">Успей забрать икс</span></button>' +",
+              "        '<button class=\"v910-game g-tower\" type=\"button\" onclick=\"openTower()\"><span class=\"v910-ic\">🏰</span><span class=\"v910-nm\">Башня</span><span class=\"v910-ds\">9 этажей призов</span></button>' +",
+              "        '<button class=\"v910-game g-arena\" type=\"button\" onclick=\"openArena()\"><span class=\"v910-ic\">🏟</span><span class=\"v910-nm\">Арена</span><span class=\"v910-ds\">Общий банк</span></button>' +",
+              "      '</div>' +",
+              "      '<div class=\"v910-row3\">' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"openCases500()\"><span class=\"ti\">📦</span><span class=\"tn\">Кейсы</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"openUpgrade500(\\'upg\\')\"><span class=\"ti\">⬆️</span><span class=\"tn\">Апгрейд</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"openDiceV6()\"><span class=\"ti\">🎲</span><span class=\"tn\">Кости ×2</span></button>' +",
+              "      '</div>' +",
+              "      '<button class=\"v910-pass\" type=\"button\" onclick=\"openPass500()\">' +",
+              "        '<div style=\"text-align:left\"><div style=\"font-size:15px;font-weight:900\">👑 Mishka Pass</div><div style=\"font-size:11px;color:#fef08a\">Бесплатные и Royal награды</div></div>' +",
+              "        '<span class=\"v910-pill\">Открыть →</span>' +",
+              "      '</button>' +",
+              "      '<div class=\"v910-row3\">' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"openQuestsV6()\"><span class=\"ti\">📋</span><span class=\"tn\">Задания</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"renderGifts()\"><span class=\"ti\">🎁</span><span class=\"tn\">Подарки</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"dailyBonus()\"><span class=\"ti\">🔥</span><span class=\"tn\">Бонус дня</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"topUpStars()\"><span class=\"ti\">⭐</span><span class=\"tn\">Пополнить</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"openWithdraw()\"><span class=\"ti\">💸</span><span class=\"tn\">Вывод</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"renderAvatars()\"><span class=\"ti\">✨</span><span class=\"tn\">Аватары</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"openLeaderboard()\"><span class=\"ti\">🏆</span><span class=\"tn\">Лидеры</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"renderStats()\"><span class=\"ti\">📊</span><span class=\"tn\">Стата</span></button>' +",
+              "        '<button class=\"v910-tile\" type=\"button\" onclick=\"renderPromo()\"><span class=\"ti\">🎟</span><span class=\"tn\">Промо</span></button>' +",
+              "      '</div>' +",
+              "      '<div class=\"v910-foot\">' +",
+              "        '<button class=\"v910-fbtn\" type=\"button\" onclick=\"inviteFriend()\">🤝 Рефералы (+10 ⭐)</button>' +",
+              "        '<button class=\"v910-fbtn\" type=\"button\" onclick=\"openSettingsV7()\">⚙️ Настройки</button>' +",
+              "      '</div>' + adm;",
+              "    const tb = document.getElementById('v910-theme-btn');",
+              "    if (tb) {",
+              "      tb.onclick = () => {",
+              "        thIdx = (thIdx + 1) % 3;",
+              "        try { localStorage.setItem('v910MenuTheme', String(thIdx)); } catch (_) {}",
+              "        root.className = THEMES.at(thIdx) || '';",
+              "        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}",
+              "      };",
+              "    }",
               "  }",
-              "  function tickAuto() {",
-              "    clearTimeout(st.autoTimer); if (st.autoLeft <= 0) { paint(); return; }",
-              "    const dlg = $('v900-dice'); if (!dlg || dlg.style.display !== 'flex') { st.autoLeft = 0; paint(); return; }",
-              "    const cur = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;",
-              "    if (Math.abs(cur - st.autoStartBal) >= 50) { st.autoLeft = 0; paint(); return; }",
-              "    if (!st.busy) { st.autoLeft--; roll(); } paint();",
-              "    st.autoTimer = setTimeout(tickAuto, st.turbo ? 380 : 760);",
+              "  const prevHud = window.updateHUD;",
+              "  window.updateHUD = function () {",
+              "    const out = typeof prevHud === 'function' ? prevHud.apply(this, arguments) : undefined;",
+              "    paintMenu910();",
+              "    return out;",
+              "  };",
+              "  const menuEl = document.getElementById('menu');",
+              "  if (menuEl && typeof MutationObserver !== 'undefined') {",
+              "    new MutationObserver(syncHudVisibility).observe(menuEl, { attributes: true, attributeFilter: Array.of('style', 'class') });",
               "  }",
-              "  drawDie($('v900-m1'), 5); drawDie($('v900-m2'), 4); drawDie($('v900-b1'), 3); drawDie($('v900-b2'), 4);",
-              "  $('v900-turbo').checked = st.turbo; $('v900-mode').value = st.mode;",
-              "  $('v900-snd').onclick = () => { st.sound = !st.sound; try { localStorage.setItem('v900Snd', st.sound ? '1' : '0'); } catch (_) {} paint(); };",
-              "  $('v900-turbo').onchange = (e) => { st.turbo = !!e.target.checked; try { localStorage.setItem('v900Turbo', st.turbo ? '1' : '0'); } catch (_) {} };",
-              "  $('v900-mode').onchange = (e) => { st.mode = e.target.value; st.base = st.bet; st.winRun = 0; try { localStorage.setItem('v900Mode', st.mode); } catch (_) {} };",
-              "  $('v900-bet').oninput = (e) => { const v = Math.max(MIN_B, Math.min(MAX_B, parseInt(e.target.value, 10) || MIN_B)); st.bet = v; st.base = v; try { localStorage.setItem('v900Bet', String(v)); } catch (_) {} paint(); };",
-              "  document.querySelectorAll('#v900-dice button').forEach((b) => {",
-              "    if (b.dataset.op) b.onclick = () => { if (st.busy) return; const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== 'undefined' ? Number(state.stars || MAX_B) : MAX_B)); const op = b.dataset.op; st.bet = op === 'min' ? MIN_B : op === 'max' ? bal : op === 'half' ? Math.max(MIN_B, Math.floor(st.bet / 2)) : Math.min(MAX_B, st.bet * 2); st.base = st.bet; try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {} buzz('light'); paint(); };",
-              "    if (b.dataset.set) b.onclick = () => { if (st.busy) return; st.bet = Math.max(MIN_B, Math.min(MAX_B, Number(b.dataset.set))); st.base = st.bet; try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {} buzz('light'); paint(); };",
-              "    if (b.dataset.hf) b.onclick = () => { st.flt = b.dataset.hf; document.querySelectorAll('#v900-dice button').forEach((x) => { if (x.dataset.hf) x.classList.toggle('on', x === b); }); paint(); };",
-              "  });",
-              "  $('v900-p-prev').onclick = () => { st.profileIdx = (st.profileIdx + 499) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };",
-              "  $('v900-p-next').onclick = () => { st.profileIdx = (st.profileIdx + 1) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };",
-              "  $('v900-auto').onclick = () => { if (st.autoLeft > 0) { st.autoLeft = 0; clearTimeout(st.autoTimer); paint(); return; } st.autoStartBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0; st.autoLeft = 5; tickAuto(); };",
-              "  $('v900-q').oninput = renderSpecs;",
-              "  $('v900-rot').onclick = async () => { if (st.busy) return; const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) }); const d = await r.json().catch(() => null); if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; $('v900-fair').textContent = 'Новый Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; } };",
-              "  $('v900-copy').onclick = () => { if (!st.lastProof) return; try { navigator.clipboard.writeText(JSON.stringify(st.lastProof)); $('v900-copy').textContent = 'Скопировано ✓'; setTimeout(() => { $('v900-copy').textContent = 'Копировать proof'; }, 1200); } catch (_) {} };",
-              "  $('v900-go').onclick = roll;",
-              "  $('v900-close').onclick = () => { if (!st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; } };",
-              "  document.addEventListener('visibilitychange', () => { if (document.hidden) { st.autoLeft = 0; clearTimeout(st.autoTimer); } });",
-              "  document.addEventListener('keydown', (e) => { const m = $('v900-dice'); if (!m || m.style.display !== 'flex') return; if (e.key === 'Escape' && !st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; } else if (e.code === 'Space' && !st.busy && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); roll(); } });",
-              "  window.openDiceV6 = function () { $('v900-dice').style.display = 'flex'; renderSpecs(); paint(); fetchCommit(); };",
-              "  window.openDice = window.openDiceV6;",
+              "  paintMenu910();",
               "})();",
           )) + "\n"
 
@@ -440,23 +227,22 @@ jobs:
           Path(tmp_js).unlink(missing_ok=True)
 
           block = (
-              "<!-- @V900:DICE:START -->\n"
-              + '<style id="v900-dice-css">\n' + css_text + "\n</style>\n"
-              + html_markup + "\n"
-              + '<script id="v900-dice-js">\n' + js_code + "</" + "script>\n"
-              + "<!-- @V900:DICE:END -->\n"
+              "<!-- @V910:MENU:START -->\n"
+              + '<style id="v910-menu-css">\n' + css_text + "\n</style>\n"
+              + '<script id="v910-menu-js">\n' + js_code + "</" + "script>\n"
+              + "<!-- @V910:MENU:END -->\n"
           )
           close_body = "</" + "body>"
           assert close_body in h, "closing body tag not found"
           h = h.replace(close_body, block + close_body, 1)
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v900 Dice rebuilt from scratch (80 terms + 420 specs = 500)")
+          print("OK | v910 menu applied (200 specs, sticky HUD overlap fixed)")
           PY
 
-      - name: Commit v900 Dice x2
+      - name: Commit v910 menu
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(dice): rebuild v900 from scratch with 500 items and DSP audio"
+          git add index.html
+          git diff --cached --quiet || git commit -m "feat(menu): v910 animated menu with 200 items and HUD fix"
           git push
