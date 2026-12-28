@@ -21,71 +21,106 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Add /addusers bulk ID importer and /api/sync tracking
+      - name: Add --new flag to /sendall broadcast in bot.py
         run: |
           python - <<'PY'
           import py_compile
           from pathlib import Path
 
+          def must_replace(text, old, new, label):
+              if new in text and old not in text:
+                  return text
+              if old not in text:
+                  raise RuntimeError(f"Pattern not found: {label}")
+              return text.replace(old, new, 1)
+
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          marker = '@bot.message_handler(commands=["sendall", "send"])'
-          if marker not in b:
-              raise RuntimeError("Pattern not found: cmd_sendall")
+          b = must_replace(
+              b,
+              "_BC_LOCK = threading.Lock()\n_BC_RUNNING = False",
+              '_BC_LOCK = threading.Lock()\n_BC_RUNNING = False\nBC_SENT_FILE = "/data/bc_sent.json"',
+              "bot.py BC_SENT_FILE",
+          )
 
-          lines = [
-              '@bot.message_handler(commands=["addusers", "users"])',
-              "def cmd_addusers(message):",
-              "    if not message.from_user or message.from_user.id != ADMIN_ID:",
-              "        return",
-              "    _load_all_users()",
-              '    chunks = [message.text or ""]',
-              '    rep = getattr(message, "reply_to_message", None)',
-              "    if rep:",
-              '        chunks.append(getattr(rep, "text", None) or "")',
-              '        chunks.append(getattr(rep, "caption", None) or "")',
-              '        doc = getattr(rep, "document", None)',
-              "        if doc:",
-              "            try:",
-              "                info = bot.get_file(doc.file_id)",
-              '                chunks.append(bot.download_file(info.file_path).decode("utf-8", errors="ignore"))',
-              "            except Exception:",
-              "                pass",
-              '    found = _re_bc.findall(r"\\b\\d{6,12}\\b", "\\n".join(chunks))',
-              "    added = 0",
-              "    with _ALL_USERS_LOCK:",
-              "        for x in found:",
-              "            if x not in ALL_USERS:",
-              "                ALL_USERS.add(x)",
-              "                added += 1",
-              "        snap = sorted(ALL_USERS)",
-              "    if added:",
-              "        save_json(ALL_USERS_FILE, snap)",
-              "    bot.send_message(",
-              "        message.chat.id,",
-              '        f"👥 В реестре рассылки: {len(snap)} ID (добавлено новых: {added})",',
-              "    )",
-              "",
-              "",
-          ]
+          b = must_replace(
+              b,
+              '    text_body = parts[1].strip() if len(parts) > 1 else ""',
+              '    text_body = parts[1].strip() if len(parts) > 1 else ""\n'
+              "    only_new = False\n"
+              '    if text_body == "--new":\n'
+              "        only_new = True\n"
+              '        text_body = ""\n'
+              '    elif text_body.startswith("--new "):\n'
+              "        only_new = True\n"
+              '        text_body = text_body[6:].strip()',
+              "bot.py parse --new flag",
+          )
 
-          if "def cmd_addusers(" not in b:
-              b = b.replace(marker, "\n".join(lines) + marker, 1)
+          b = must_replace(
+              b,
+              "    _load_all_users()\n"
+              "    with _ALL_USERS_LOCK:\n"
+              "        uids = sorted(ALL_USERS)",
+              "    _load_all_users()\n"
+              "    with _ALL_USERS_LOCK:\n"
+              "        uids = sorted(ALL_USERS)\n"
+              "    if only_new:\n"
+              "        already_sent = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))\n"
+              "        uids = [u for u in uids if u not in already_sent]",
+              "bot.py filter already sent IDs",
+          )
 
-          sync_anchor = "                rec = merge_user(user, data)\n"
-          if sync_anchor in b and "                _remember_user_id(uid)\n" not in b:
-              b = b.replace(sync_anchor, "                _remember_user_id(uid)\n" + sync_anchor, 1)
+          b = must_replace(
+              b,
+              "        sent_ok = 0\n"
+              "        blocked = 0\n"
+              "        failed = 0",
+              "        sent_ok = 0\n"
+              "        blocked = 0\n"
+              "        failed = 0\n"
+              "        delivered_ids = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))",
+              "bot.py init delivered_ids",
+          )
+
+          b = must_replace(
+              b,
+              "                for f in as_completed(futs):\n"
+              "                    res = f.result()\n"
+              '                    if res == "ok":\n'
+              "                        sent_ok += 1",
+              "                fut_map = {pool.submit(_task, u): u for u in uids}\n"
+              "                for f in as_completed(fut_map):\n"
+              "                    res = f.result()\n"
+              '                    if res == "ok":\n'
+              "                        sent_ok += 1\n"
+              "                        delivered_ids.add(fut_map[f])",
+              "bot.py collect delivered IDs",
+          )
+
+          b = must_replace(
+              b,
+              "        finally:\n"
+              "            with _BC_LOCK:\n"
+              "                _BC_RUNNING = False",
+              "        finally:\n"
+              "            if delivered_ids:\n"
+              "                save_json(BC_SENT_FILE, sorted(delivered_ids))\n"
+              "            with _BC_LOCK:\n"
+              "                _BC_RUNNING = False",
+              "bot.py save BC_SENT_FILE",
+          )
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print("OK | /addusers + /users + /api/sync user tracking compiled")
+          print("OK | /sendall --new compiled")
           PY
 
-      - name: Commit /addusers command
+      - name: Commit --new broadcast flag
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py
-          git diff --cached --quiet || git commit -m "feat(bot): add /addusers bulk ID import and track /api/sync users"
+          git diff --cached --quiet || git commit -m "feat(bot): add --new flag to /sendall using /data/bc_sent.json"
           git push
