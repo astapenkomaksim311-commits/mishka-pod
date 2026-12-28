@@ -8286,6 +8286,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 .v831-qrow{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
 .v831-hflt{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
 .v831-srcb{display:none;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:5px 8px;border-radius:8px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.38);font-size:11px;font-weight:800;color:#bbf7d0}
+#v835-more{margin-top:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#0f162c;padding:6px 10px}
+#v835-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:4px 0;user-select:none;touch-action:manipulation}
+#v835-more>summary::-webkit-details-marker{display:none}
+#v835-more>summary::after{content:' ▾'}
+#v835-more[open]>summary::after{content:' ▴'}
+#v835-more-body{padding-top:6px}
 </style>
 <div id="v827-upg" role="dialog" aria-modal="true" aria-labelledby="v827-title">
   <div id="v827-top">
@@ -8373,6 +8379,10 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         <button class="v829-fbtn" type="button" data-hf="miss">MISS</button>
       </div>
       <div id="v828-hist"></div>
+      <details id="v835-more">
+        <summary>Подробнее</summary>
+        <div id="v835-more-body"></div>
+      </details>
     </div>
     <div id="v827-inv"></div>
   </div>
@@ -9337,6 +9347,35 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     render = function () { v833PrevRender(); v833PaintMath(); };
     const v833PrevPaint = v828PaintMeta;
     v828PaintMeta = function () { v833PrevPaint(); v833PaintMath(); };
+  }
+
+  if (!window.__v835Ready) {
+    window.__v835Ready = 1;
+    const det = $('v835-more');
+    const box = $('v835-more-body');
+    if (det && box) {
+      try { det.open = localStorage.getItem('v835MoreOpen') === '1'; } catch (_) {}
+      det.addEventListener('toggle', () => {
+        try { localStorage.setItem('v835MoreOpen', det.open ? '1' : '0'); } catch (_) {}
+      });
+      const rotSeed = $('v831-rot-seed');
+      const seedRow = rotSeed && rotSeed.parentElement;
+      const copyBtn = $('v829-copy-proof');
+      const copyWrap = copyBtn && copyBtn.parentElement;
+      [
+        $('v829-ev'),
+        seedRow,
+        $('v827-fair'),
+        copyWrap,
+        $('v828-stats'),
+        $('v832-profit'),
+        $('v833-math'),
+        $('v831-hflt'),
+        $('v828-hist')
+      ].forEach((el) => {
+        if (el) box.appendChild(el);
+      });
+    }
   }
   window.openUpgrade = () => { openV827(); v828FetchCommit(); };
   window.openUpgrade500 = window.openUpgrade;
