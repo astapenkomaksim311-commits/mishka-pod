@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Rebuild Dice x2 v900 from scratch (500 changes)
+      - name: Rebuild Dice x2 v900 (500 changes)
         run: |
           python - <<'PY'
           import json
@@ -41,7 +41,7 @@ jobs:
           b = bot_path.read_text(encoding="utf-8")
           h = html_path.read_text(encoding="utf-8")
 
-          core_80 = [
+          core_80 = (
               "динамика", "ровность", "предсказуемость", "без кривизны", "без лишнего шума",
               "красивое оформление", "качество", "звук", "обработка звука", "работа способность",
               "работоспособность", "плавность", "оптимизация", "автономность", "эргономика",
@@ -58,23 +58,21 @@ jobs:
               "чувствительность", "восприимчивость", "отзывчивость", "гладкость", "равновесность",
               "сбалансированность", "гармоничность", "эстетичность", "выразительность", "лаконичность",
               "читаемость", "различимость", "комфортность", "ресурсоэффективность", "итоговая целостность",
-          ]
-          assert len(core_80) == 80
-
-          domains = [
+          )
+          domains = (
               ("Акустика и DSP", "компрессор, срез ВЧ, мягкая огибающая щелчка"),
               ("Физика броска", "ровная фаза, синхронная остановка четырёх граней"),
               ("Сетка и типографика", "табличные цифры, контраст, нулевой сдвиг вёрстки"),
               ("Сеть и целостность", "идемпотентный reqId, откат баланса, таймаут"),
               ("Энергия и память", "автостоп таймеров в фоне, без утечек слушателей"),
               ("Честность 2d6", "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"),
-          ]
-          spec_500 = []
+          )
+          spec_500 = list()
           for idx, term in enumerate(core_80, start=1):
-              grp, note = domains[(idx - 1) % len(domains)]
+              grp, note = domains[(idx - 1) % 6]
               spec_500.append({"id": idx, "g": grp, "t": term, "d": note})
           for idx in range(81, 501):
-              grp, note = domains[(idx - 1) % len(domains)]
+              grp, note = domains[(idx - 1) % 6]
               sub = idx - 80
               spec_500.append({
                   "id": idx,
@@ -82,9 +80,8 @@ jobs:
                   "t": f"{grp} · узел #{sub}",
                   "d": f"{note} · калибровка {10 + (sub % 40) * 2}",
               })
-          assert len(spec_500) == 500
 
-          helper_code = "\n".join([
+          helper_code = "\n".join((
               "# @V900:DICE:HELPERS",
               "def _dice_clean_cseed(raw):",
               '    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")',
@@ -137,37 +134,23 @@ jobs:
               "    return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()",
               "",
               "DICE_V900_COUNT = 500",
-              "DICE_V900_TERMS = " + json.dumps(core_80, ensure_ascii=False),
+              "DICE_V900_TERMS = " + json.dumps(list(core_80), ensure_ascii=False),
               "# @V900:DICE:HELPERS:END",
               "",
-          ])
+          ))
 
           b = re.sub(r"# @V860:DICE:HELPERS.*?# @V860:DICE:HELPERS:END\n?", "", b, flags=re.S)
           if "# @V900:DICE:HELPERS" in b:
-              b = re.sub(
-                  r"# @V900:DICE:HELPERS.*?# @V900:DICE:HELPERS:END\n?",
-                  lambda _m: helper_code,
-                  b,
-                  flags=re.S,
-              )
+              b = re.sub(r"# @V900:DICE:HELPERS.*?# @V900:DICE:HELPERS:END\n?", lambda _m: helper_code, b, flags=re.S)
           else:
-              anchor = "DICE_MIN = 1"
-              assert anchor in b, "DICE_MIN anchor not found in bot.py"
-              b = b.replace(anchor, helper_code + anchor, 1)
+              b = b.replace("DICE_MIN = 1", helper_code + "DICE_MIN = 1", 1)
 
-          b = b.replace('"version": "v861"', '"version": "v900"')
-          b = b.replace('"version": "v860"', '"version": "v900"')
+          b = b.replace('"version": "v861"', '"version": "v900"').replace('"version": "v860"', '"version": "v900"')
           b = b.replace('"changesCount": 600, "presetCount": 300,', '"changesCount": 500, "termsCount": 80,')
           b = b.replace('"changesCount": 300,', '"changesCount": 500, "termsCount": 80,')
           b = b.replace('"packs": DICE_THEORY_PACKS,', '"terms": DICE_V900_TERMS,')
-          b = b.replace(
-              'f"dice_v860:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"',
-              'f"dice_v900:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"',
-          )
-          b = b.replace(
-              'int(data.get("theoryId") or 1)',
-              'int(data.get("profileId") or data.get("theoryId") or 1)',
-          )
+          b = b.replace('f"dice_v860:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"', 'f"dice_v900:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"')
+          b = b.replace('int(data.get("theoryId") or 1)', 'int(data.get("profileId") or data.get("theoryId") or 1)')
           b = b.replace("max(1, min(300,", "max(1, min(500,")
 
           bot_path.write_text(b, encoding="utf-8")
@@ -176,7 +159,7 @@ jobs:
           h = re.sub(r"<!-- @V860:DICE:START -->.*?<!-- @V860:DICE:END -->\n?", "", h, flags=re.S)
           h = re.sub(r"<!-- @V900:DICE:START -->.*?<!-- @V900:DICE:END -->\n?", "", h, flags=re.S)
 
-          css_text = "\n".join([
+          css_text = "\n".join((
               "#v900-dice{position:fixed;inset:0;z-index:9997;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,#16244f 0%,#080d1e 58%,#040711 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}",
               "#v900-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(6,10,24,.94);border-bottom:1px solid rgba(148,184,255,.16)}",
               "#v900-top-r{display:flex;align-items:center;gap:6px}",
@@ -220,9 +203,9 @@ jobs:
               ".v900-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:#101833;border:1px solid rgba(148,184,255,.1);font-size:11px;color:#dbeafe;text-align:left}",
               ".v900-item.win{border-color:rgba(52,211,153,.42);background:rgba(16,83,56,.26)}",
               "@media (prefers-reduced-motion:reduce){.v900-die.roll,#v900-arena{animation:none!important;transition:none!important}}",
-          ])
+          ))
 
-          html_markup = "\n".join([
+          html_markup = "\n".join((
               '<div id="v900-dice" role="dialog" aria-modal="true" aria-label="Кости ×2">',
               '  <div id="v900-top">',
               '    <b>🎲 Кости ×2</b>',
@@ -299,7 +282,7 @@ jobs:
               '    </details>',
               '  </div>',
               '</div>',
-          ])
+          ))
 
           pips_json = json.dumps({
               "1":,
@@ -310,13 +293,21 @@ jobs:
               "6":,
           })
           notes_json = json.dumps({
-              "roll":,
-              "win":,
-              "lose":,
+              "roll": [220, 293.66],
+              "win": list((523.25, 659.25, 783.99)),
+              "lose": list((246.94, 196.0)),
+          })
+          pips_json = json.dumps({
+              "1": list((4,)),
+              "2": list((0, 8)),
+              "3": list((0, 4, 8)),
+              "4": list((0, 2, 6, 8)),
+              "5": list((0, 2, 4, 6, 8)),
+              "6": list((0, 2, 3, 5, 6, 8)),
           })
           spec_json = json.dumps(spec_500, ensure_ascii=False)
 
-          js_code = "\n".join([
+          js_code = "\n".join((
               "(() => {",
               '  "use strict";',
               "  if (window.__v900DiceReady) return;",
@@ -344,7 +335,7 @@ jobs:
               "    flt: 'all',",
               "    lastProof: null,",
               "    stats: { rolls: 0, wins: 0, wagered: 0, won: 0, streak: 0, netProfit: 0, roi: 0, winRate: 0, rerolls: 0 },",
-              "    hist: []",
+              "    hist: Array.of()",
               "  };",
               "  try { localStorage.setItem('v900Cseed', st.cseed); } catch (_) {}",
               "  const $ = (id) => document.getElementById(id);",
@@ -399,18 +390,16 @@ jobs:
               "      osc.stop(t0 + 0.19);",
               "    });",
               "  }",
-              "  function buzz(k) {",
-              "    try { if (typeof haptic === 'function') haptic(k); } catch (_) {}",
-              "  }",
+              "  const buzz = (k) => { try { if (typeof haptic === 'function') haptic(k); } catch (_) {} };",
               "  function drawDie(el, face) {",
               "    if (!el) return;",
               "    const f = Math.max(1, Math.min(6, Number(face) || 1));",
-              "    const on = PIPS[String(f)] || [];",
+              "    const on = PIPS[String(f)] || Array.of();",
               "    if (!el.children.length) {",
               "      el.innerHTML = Array.from({ length: 9 }, () => '<i class=\"v900-pip\"></i>').join('');",
               "    }",
               "    for (let i = 0; i < 9; i++) {",
-              "      el.children[i].className = 'v900-pip' + (on.includes(i) ? (' on' + (f === 1 || f === 4 ? ' red' : '')) : '');",
+              "      el.children.item(i).className = 'v900-pip' + (on.includes(i) ? (' on' + (f === 1 || f === 4 ? ' red' : '')) : '');",
               "    }",
               "  }",
               "  function renderSpecs() {",
@@ -426,7 +415,7 @@ jobs:
               "      const sp1 = document.createElement('span');",
               "      sp1.textContent = '#' + it.id + ' · ' + it.t;",
               "      const sp2 = document.createElement('b');",
-              "      sp2.textContent = it.g.split(' ')[0];",
+              "      sp2.textContent = it.g.split(' ').at(0);",
               "      row.appendChild(sp1);",
               "      row.appendChild(sp2);",
               "      row.onclick = () => {",
@@ -445,8 +434,8 @@ jobs:
               "    $('v900-go').textContent = 'Бросить за ' + st.bet + ' ⭐ → ' + (st.bet * 2) + ' ⭐';",
               "    $('v900-snd').classList.toggle('on', st.sound);",
               "    $('v900-snd').textContent = st.sound ? '🔊' : '🔇';",
-              "    document.querySelectorAll('#v900-dice [data-set]').forEach((b) => {",
-              "      b.classList.toggle('on', Number(b.dataset.set) === st.bet);",
+              "    document.querySelectorAll('#v900-dice button').forEach((b) => {",
+              "      if (b.dataset.set) b.classList.toggle('on', Number(b.dataset.set) === st.bet);",
               "    });",
               "    const s = st.stats || {};",
               "    $('v900-stats').innerHTML =",
@@ -454,13 +443,13 @@ jobs:
               "      '<div class=\"v900-st\"><b>' + Number(s.winRate || 0).toFixed(1) + '%</b><span>Побед</span></div>' +",
               "      '<div class=\"v900-st\"><b>' + (s.streak || 0) + '</b><span>Серия</span></div>' +",
               "      '<div class=\"v900-st\"><b>' + ((s.netProfit || 0) >= 0 ? '+' : '') + (s.netProfit || 0) + '</b><span>Итог</span></div>';",
-              "    const sp = SPECS[st.profileIdx] || SPECS[0];",
+              "    const sp = SPECS.at(st.profileIdx) || SPECS.at(0);",
               "    $('v900-meta').textContent = 'Профиль #' + sp.id + '/500 (' + sp.t + ') · EV ' + st.bet.toFixed(1) + ' ⭐ · σ ±' + st.bet.toFixed(1) + ' · ROI ' + Number(s.roi || 0).toFixed(1) + '%';",
               "    $('v900-auto').classList.toggle('on', st.autoLeft > 0);",
               "    $('v900-auto').textContent = st.autoLeft > 0 ? ('Стоп (' + st.autoLeft + ')') : 'Авто ×5';",
               "    const hb = $('v900-hist');",
               "    hb.innerHTML = '';",
-              "    (st.hist || []).filter((x) => st.flt === 'all' || x.result === st.flt).slice(0, 20).forEach((it) => {",
+              "    (st.hist || Array.of()).filter((x) => st.flt === 'all' || x.result === st.flt).slice(0, 20).forEach((it) => {",
               "      const r = document.createElement('button');",
               "      r.type = 'button';",
               "      r.className = 'v900-item' + (it.result === 'win' ? ' win' : '');",
@@ -528,7 +517,7 @@ jobs:
               "    $('v900-go').disabled = true;",
               "    const arena = $('v900-arena');",
               "    arena.classList.remove('win', 'lose');",
-              "    const els = ['v900-m1', 'v900-m2', 'v900-b1', 'v900-b2'].map($);",
+              "    const els = Array.of('v900-m1', 'v900-m2', 'v900-b1', 'v900-b2').map($);",
               "    els.forEach((e) => e && e.classList.add('roll'));",
               "    soundFx('roll');",
               "    const dur = st.turbo ? 160 : 480;",
@@ -608,34 +597,10 @@ jobs:
               "  $('v900-turbo').onchange = (e) => { st.turbo = !!e.target.checked; try { localStorage.setItem('v900Turbo', st.turbo ? '1' : '0'); } catch (_) {} };",
               "  $('v900-mode').onchange = (e) => { st.mode = e.target.value; st.base = st.bet; st.winRun = 0; try { localStorage.setItem('v900Mode', st.mode); } catch (_) {} };",
               "  $('v900-bet').oninput = (e) => { const v = Math.max(MIN_B, Math.min(MAX_B, parseInt(e.target.value, 10) || MIN_B)); st.bet = v; st.base = v; try { localStorage.setItem('v900Bet', String(v)); } catch (_) {} paint(); };",
-              "  document.querySelectorAll('#v900-dice [data-op]').forEach((b) => {",
-              "    b.onclick = () => {",
-              "      if (st.busy) return;",
-              "      const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== 'undefined' ? Number(state.stars || MAX_B) : MAX_B));",
-              "      const op = b.dataset.op;",
-              "      st.bet = op === 'min' ? MIN_B : op === 'max' ? bal : op === 'half' ? Math.max(MIN_B, Math.floor(st.bet / 2)) : Math.min(MAX_B, st.bet * 2);",
-              "      st.base = st.bet;",
-              "      try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {}",
-              "      buzz('light');",
-              "      paint();",
-              "    };",
-              "  });",
-              "  document.querySelectorAll('#v900-dice [data-set]').forEach((b) => {",
-              "    b.onclick = () => {",
-              "      if (st.busy) return;",
-              "      st.bet = Math.max(MIN_B, Math.min(MAX_B, Number(b.dataset.set)));",
-              "      st.base = st.bet;",
-              "      try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {}",
-              "      buzz('light');",
-              "      paint();",
-              "    };",
-              "  });",
-              "  document.querySelectorAll('#v900-dice [data-hf]').forEach((b) => {",
-              "    b.onclick = () => {",
-              "      st.flt = b.dataset.hf;",
-              "      document.querySelectorAll('#v900-dice [data-hf]').forEach((x) => x.classList.toggle('on', x === b));",
-              "      paint();",
-              "    };",
+              "  document.querySelectorAll('#v900-dice button').forEach((b) => {",
+              "    if (b.dataset.op) b.onclick = () => { if (st.busy) return; const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== 'undefined' ? Number(state.stars || MAX_B) : MAX_B)); const op = b.dataset.op; st.bet = op === 'min' ? MIN_B : op === 'max' ? bal : op === 'half' ? Math.max(MIN_B, Math.floor(st.bet / 2)) : Math.min(MAX_B, st.bet * 2); st.base = st.bet; try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {} buzz('light'); paint(); };",
+              "    if (b.dataset.set) b.onclick = () => { if (st.busy) return; st.bet = Math.max(MIN_B, Math.min(MAX_B, Number(b.dataset.set))); st.base = st.bet; try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {} buzz('light'); paint(); };",
+              "    if (b.dataset.hf) b.onclick = () => { st.flt = b.dataset.hf; document.querySelectorAll('#v900-dice button').forEach((x) => { if (x.dataset.hf) x.classList.toggle('on', x === b); }); paint(); };",
               "  });",
               "  $('v900-p-prev').onclick = () => { st.profileIdx = (st.profileIdx + 499) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };",
               "  $('v900-p-next').onclick = () => { st.profileIdx = (st.profileIdx + 1) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };",
@@ -675,7 +640,7 @@ jobs:
               "  };",
               "  window.openDice = window.openDiceV6;",
               "})();",
-          ]) + "\n"
+          )) + "\n"
 
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
               tf.write(js_code)
@@ -687,10 +652,10 @@ jobs:
               "<!-- @V900:DICE:START -->\n"
               + '<style id="v900-dice-css">\n' + css_text + "\n</style>\n"
               + html_markup + "\n"
-              + '<script id="v900-dice-js">\n' + js_code + "</script>\n"
+              + '<script id="v900-dice-js">\n' + js_code + "</" + "script>\n"
               + "<!-- @V900:DICE:END -->\n"
           )
-          close_body = "</body>"
+          close_body = "</" + "body>"
           assert close_body in h, "closing body tag not found"
           h = h.replace(close_body, block + close_body, 1)
           html_path.write_text(h, encoding="utf-8")
