@@ -8278,6 +8278,14 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 .v829-copy{margin-top:4px;border:1px solid rgba(255,255,255,.14);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 9px;font-size:10px;font-weight:700}
 @media (max-width:360px){#v827-wheel,#v827-wheel svg{width:202px;height:202px}#v827-center{inset:28px}}
 @media (prefers-reduced-motion:reduce){#v827-arc{transition:none}}
+.v831-tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+.v831-tbtn{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#121a33;color:#cbd5e1;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;touch-action:manipulation}
+.v831-tbtn.on{border-color:#22c55e;background:rgba(22,163,74,.24);color:#86efac}
+.v831-pbar{height:4px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-bottom:8px}
+.v831-pbar>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#facc15);transition:width .18s ease}
+.v831-qrow{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
+.v831-hflt{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
+.v831-srcb{display:none;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:5px 8px;border-radius:8px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.38);font-size:11px;font-weight:800;color:#bbf7d0}
 </style>
 <div id="v827-upg">
   <div id="v827-top">
@@ -8308,7 +8316,15 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       </div>
       <div id="v827-meta">Множитель ×18.00 · Лимит 75%: до 13 ⭐</div>
       <div id="v829-ev" class="v829-ev"></div>
+      <div id="v831-tiers" class="v831-tiers">
+        <button class="v831-tbtn" type="button" data-tier="18">18 ⭐</button>
+        <button class="v831-tbtn" type="button" data-tier="30">30 ⭐</button>
+        <button class="v831-tbtn" type="button" data-tier="60">60 ⭐</button>
+        <button class="v831-tbtn" type="button" data-tier="120">120 ⭐</button>
+      </div>
+      <div class="v831-pbar"><i id="v831-pfill"></i></div>
       <div id="v827-card">
+        <div id="v831-srcb" class="v831-srcb"><span id="v831-srctxt"></span><button id="v831-srcx" type="button" class="v829-fbtn">×</button></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#cbd5e1;font-weight:700">
           <span>Предмет-ставка:</span>
           <select id="v827-use-item" style="flex:1;height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#0b1022;color:#fff;padding:0 8px;font-size:13px;font-weight:700"></select>
@@ -8336,10 +8352,23 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         </div>
       </div>
       <button id="v827-roll" type="button">Крутить за 1 ⭐</button>
+      <div class="v831-qrow">
+        <button id="v831-repeat" class="v829-fbtn" type="button">Повторить ставку</button>
+        <button id="v831-double" class="v829-fbtn" type="button">Доплата ×2</button>
+      </div>
+      <div class="v831-qrow">
+        <button id="v831-rot-seed" class="v829-fbtn" type="button">Новый сид сервера</button>
+        <button id="v831-hist-ref" class="v829-fbtn" type="button">Обновить историю</button>
+      </div>
       <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
       <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
       <div style="text-align:center"><button id="v829-copy-proof" class="v829-copy" type="button" style="display:none">Копировать JSON-доказательство</button></div>
       <div id="v828-stats" class="v828-stats"></div>
+      <div id="v831-hflt" class="v831-hflt">
+        <button class="v829-fbtn on" type="button" data-hf="all">Все</button>
+        <button class="v829-fbtn" type="button" data-hf="win">WIN</button>
+        <button class="v829-fbtn" type="button" data-hf="miss">MISS</button>
+      </div>
       <div id="v828-hist"></div>
     </div>
     <div id="v827-inv"></div>
@@ -8692,7 +8721,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const r = await fetch("/api/upgrade/roll", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
-        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", client_seed: v828State.cseed, reqId }),
+        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", client_seed: v828State.cseed, turbo: v828State.turbo, reqId }),
         signal: ctrl ? ctrl.signal : undefined
       });
       if (reqTm) clearTimeout(reqTm);
@@ -9062,6 +9091,126 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   closeV827 = function () { if (spinning) return; v830ClearTicks(); v830OrigClose(); };
   $('v827-close').onclick = closeV827;
   $('v827-use-item').addEventListener('pointerdown', (e) => { if (spinning) e.preventDefault(); });
+
+  if (!window.__v831Ready) {
+    window.__v831Ready = 1;
+    let v831HistFlt = 'all', v831LastBet = { extra: 1, gid: GIFTS[0].gid };
+    async function v831Post(ep, payload) {
+      const c = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tm = c ? setTimeout(() => { try { c.abort(); } catch (_) {} }, 8000) : 0;
+      try {
+        const r = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() },
+          body: JSON.stringify(Object.assign({ initData: initData() }, payload || {})),
+          signal: c ? c.signal : undefined
+        });
+        if (tm) clearTimeout(tm);
+        return await r.json();
+      } catch (_) {
+        if (tm) clearTimeout(tm);
+        return null;
+      }
+    }
+    const v831PrevRender = render;
+    render = function () {
+      v831PrevRender();
+      const src = activeSrcItem();
+      const extra = currentExtraStars();
+      const stake = currentStake();
+      const tier = matchTier(stake, src ? src.price : 0);
+      const g = tier.find((x) => x.gid === selectedGid) || tier[0];
+      const cap = maxForPrice(g.price);
+      const pf = $('v831-pfill');
+      if (pf) pf.style.width = Math.min(100, Math.max(0, Math.round((stake / Math.max(1, cap)) * 100))) + '%';
+      document.querySelectorAll('.v831-tbtn').forEach((b) => {
+        b.classList.toggle('on', Number(b.dataset.tier) === Number(g.price));
+        b.disabled = spinning || (src && Number(b.dataset.tier) <= Number(src.price));
+      });
+      const sb = $('v831-srcb'), st = $('v831-srctxt');
+      if (sb && st) {
+        if (src) { sb.style.display = 'flex'; st.textContent = 'В ставке: ' + src.emoji + ' ' + src.name + ' (' + src.price + ' ⭐)'; }
+        else sb.style.display = 'none';
+      }
+      const evEl = $('v829-ev');
+      if (evEl) {
+        const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
+        const win3 = ((1 - Math.pow(1 - ch, 3)) * 100).toFixed(1);
+        evEl.textContent += ' · Шанс за 3 попытки: ' + win3 + '%';
+      }
+      v831LastBet = { extra, gid: g.gid };
+    };
+    if ($('v831-srcx')) $('v831-srcx').onclick = () => { if (spinning) return; useItemUid = ''; if ((parseInt($('v827-input').value, 10) || 0) < 1) $('v827-input').value = '1'; render(); };
+    document.querySelectorAll('.v831-tbtn').forEach((b) => {
+      b.onclick = () => {
+        if (spinning) return;
+        const tp = Number(b.dataset.tier);
+        const src = activeSrcItem();
+        const sp = src ? Number(src.price || 0) : 0;
+        if (src && tp <= sp) return;
+        const targetMax = maxForPrice(tp);
+        const wantExtra = Math.max(src ? 0 : 1, Math.min(targetMax - sp, currentExtraStars()));
+        const cands = GIFTS.filter((x) => x.price === tp);
+        if (cands.length) selectedGid = cands[0].gid;
+        $('v827-input').value = String(wantExtra);
+        render();
+      };
+    });
+    if ($('v831-repeat')) $('v831-repeat').onclick = () => {
+      if (spinning) return;
+      selectedGid = v831LastBet.gid;
+      $('v827-input').value = String(v831LastBet.extra);
+      render();
+    };
+    if ($('v831-double')) $('v831-double').onclick = () => {
+      if (spinning) return;
+      const src = activeSrcItem();
+      const mx = Math.min(getStars(), Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)));
+      $('v827-input').value = String(Math.min(mx, Math.max(src ? 0 : 1, currentExtraStars() * 2)));
+      render();
+    };
+    if ($('v831-rot-seed')) $('v831-rot-seed').onclick = async () => {
+      if (spinning) return;
+      const d = await v831Post('/api/upgrade/reset_seed', {});
+      if (d && d.ok) {
+        v828State.commit = d.commit || '';
+        v828State.nonce = d.nonce || 0;
+        const fe = $('v827-fair');
+        if (fe && v828State.commit) fe.textContent = 'Новый Commit #' + (v828State.nonce + 1) + ': ' + v828State.commit.slice(0, 20) + '…';
+      }
+    };
+    if ($('v831-hist-ref')) $('v831-hist-ref').onclick = async () => {
+      const d = await v831Post('/api/upgrade/history', {});
+      if (d && d.ok) {
+        if (Array.isArray(d.hist)) v828State.hist = d.hist;
+        if (d.stats) v828State.stats = d.stats;
+        v828PaintMeta();
+      }
+    };
+    const v831OrigPaint = v828PaintMeta;
+    v828PaintMeta = function () {
+      const full = Array.isArray(v828State.hist) ? v828State.hist : [];
+      const filtered = full.filter((x) => v831HistFlt === 'all' ? true : (v831HistFlt === 'win' ? !!x.win : !x.win));
+      v828State.hist = filtered;
+      v831OrigPaint();
+      v828State.hist = full;
+    };
+    document.querySelectorAll('#v831-hflt [data-hf]').forEach((b) => {
+      b.onclick = () => {
+        v831HistFlt = b.dataset.hf;
+        document.querySelectorAll('#v831-hflt [data-hf]').forEach((x) => x.classList.toggle('on', x === b));
+        v828PaintMeta();
+      };
+    });
+    $('v827-input').addEventListener('keydown', (e) => {
+      if (spinning) return;
+      if (e.key === 'ArrowUp') { e.preventDefault(); $('v828-plus').click(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); $('v828-minus').click(); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && $('v827-upg').style.display === 'flex' && !spinning) closeV827();
+    });
+  }
   window.openUpgrade = () => { openV827(); v828FetchCommit(); };
   window.openUpgrade500 = window.openUpgrade;
   window.openUpgradeV6 = window.openUpgrade;
