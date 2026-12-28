@@ -26,84 +26,306 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Fix upgrade API fields, roll sync, inventory & HUD (v828)
+      - name: Apply unified patch (bot.py, index.html, requirements.txt)
         run: |
           python - <<'PY'
+          from collections import OrderedDict
           from pathlib import Path
           import py_compile
           import re
           import subprocess
           import tempfile
 
-          # 1. bot.py: принимаем gift_id и gid, проверяем потолок 75% от цены подарка,
-          #    отдаём точный roll в ответе, выравниваем таймер feed_win (3.9 с)
-          #    и поддерживаем оба формата в /api/inv/sell и /api/request.
-          bot_path = Path("bot.py")
-          btxt = bot_path.read_text(encoding="utf-8")
+          def must_replace(text, old, new, label):
+              if new in text and old not in text:
+                  return text
+              if old not in text:
+                  raise RuntimeError(f"Pattern not found: {label}")
+              return text.replace(old, new)
 
-          btxt = btxt.replace(
-              'gid = str(data.get("gift_id") or "")',
-              'gid = str(data.get("gift_id") or data.get("gid") or "")',
+          # ---------- 1. requirements.txt ----------
+          Path("requirements.txt").write_text(
+              "pyTelegramBotAPI==4.26.0\nPillow==11.1.0\n",
+              encoding="utf-8",
           )
-          btxt = btxt.replace(
-              "if stake < UPG_MIN or stake > UPG_MAX:",
-              "if stake < UPG_MIN or stake > min(UPG_MAX, max(1, int(g['price'] * 0.75))):",
-          )
-          btxt = btxt.replace(
-              "threading.Timer(\n                        7.2,",
-              "threading.Timer(\n                        3.9,",
-          )
-          if '"roll": roll,' not in btxt:
-              btxt = btxt.replace(
-                  '"win": win,\n                                             "chance": round(chance * 100, 2),',
-                  '"win": win,\n                                             "roll": roll,\n                                             "chance": round(chance * 100, 2),',
+
+          # ---------- 2. bot.py ----------
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+
+          if "import signal" not in b:
+              b = must_replace(b, "import traceback\n", "import traceback\nimport signal\n", "import signal")
+          if "import tempfile" not in b:
+              b = must_replace(b, "import traceback\n", "import traceback\nimport tempfile\n", "import tempfile")
+          if "import secrets" not in b:
+              b = must_replace(b, "import random\n", "import random\nimport secrets\n", "import secrets")
+          if "from decimal import Decimal" not in b:
+              b = must_replace(
+                  b,
+                  "import math\n",
+                  "import math\nfrom decimal import Decimal, ROUND_FLOOR\n",
+                  "import Decimal",
               )
-          btxt = btxt.replace(
-              'req = data.get("req") or {}',
-              'req = data.get("req") or ({"type": data.get("type"), "id": data.get("gift_id") or data.get("gid"), "gift": data.get("gift") or ""} if data.get("type") else {})',
+
+          # Убираем мёртвый блок _v825 после __main__
+          b = re.sub(r"\n# @V825:UPGRADE_SERVER.*\Z", "\n", b, flags=re.DOTALL)
+
+          # Атомарный save_json с уникальным временным файлом в той же директории
+          old_save_json = '''def save_json(path, obj):
+              try:
+                  os.makedirs(os.path.dirname(path), exist_ok=True)
+                  tmp = path + ".tmp"
+                  with open(tmp, "w", encoding="utf-8") as f:
+                      json.dump(obj, f, ensure_ascii=False)
+                  os.replace(tmp, path)
+              except Exception as e:
+                  print("save error:", path, e)'''
+          new_save_json = '''def save_json(path, obj):
+              tmp = ""
+              try:
+                  d = os.path.dirname(path) or "."
+                  os.makedirs(d, exist_ok=True)
+                  raw = json.dumps(obj, ensure_ascii=False)
+                  fd, tmp = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=d)
+                  with os.fdopen(fd, "w", encoding="utf-8") as f:
+                      f.write(raw)
+                      f.flush()
+                      os.fsync(f.fileno())
+                  os.replace(tmp, path)
+              except Exception as e:
+                  print("save error:", path, e)
+                  if tmp and os.path.exists(tmp):
+                      try:
+                          os.remove(tmp)
+                      except Exception:
+                          pass'''
+          b = must_replace(b, old_save_json, new_save_json, "save_json")
+
+          # Безопасная сериализация PLAYERS внутри LOCK в _players_flush_loop
+          old_flush = '''def _players_flush_loop():
+              global _PLAYERS_DIRTY
+              while True:
+                  time.sleep(1.5)
+                  if _PLAYERS_DIRTY:
+                      with LOCK:
+                          _PLAYERS_DIRTY = False
+                          snap = dict(PLAYERS)
+                      save_json(PLAYERS_FILE, snap)'''
+          new_flush = '''def _players_flush_loop():
+              global _PLAYERS_DIRTY
+              while True:
+                  time.sleep(1.5)
+                  if _PLAYERS_DIRTY:
+                      with LOCK:
+                          _PLAYERS_DIRTY = False
+                          raw = json.dumps(PLAYERS, ensure_ascii=False)
+                      tmp = ""
+                      try:
+                          os.makedirs(os.path.dirname(PLAYERS_FILE), exist_ok=True)
+                          fd, tmp = tempfile.mkstemp(prefix=".pl_", suffix=".json", dir=os.path.dirname(PLAYERS_FILE))
+                          with os.fdopen(fd, "w", encoding="utf-8") as f:
+                              f.write(raw)
+                              f.flush()
+                              os.fsync(f.fileno())
+                          os.replace(tmp, PLAYERS_FILE)
+                      except Exception as e:
+                          print("players flush error:", e)
+                          if tmp and os.path.exists(tmp):
+                              try:
+                                  os.remove(tmp)
+                              except Exception:
+                                  pass'''
+          b = must_replace(b, old_flush, new_flush, "_players_flush_loop")
+
+          # Защита от дублей reqId и charge_id в памяти + /data/seen_ids.json (без SQLite)
+          if "SEEN_IDS_FILE" not in b:
+              helper = '''
+          SEEN_IDS_FILE = "/data/seen_ids.json"
+          SEEN_IDS = set(load_json(SEEN_IDS_FILE, []))
+          RATE_MEM = {}
+          TOWER_MAX_WIN = 250000
+
+
+          def _money_mul(amount, mult):
+              return int((Decimal(str(int(amount))) * Decimal(str(mult))).quantize(Decimal("1"), rounding=ROUND_FLOOR))
+
+
+          def _rate_ok(key, min_interval=0.25):
+              now = time.monotonic()
+              prev = RATE_MEM.get(key, 0.0)
+              if now - prev < min_interval:
+                  return False
+              RATE_MEM[key] = now
+              if len(RATE_MEM) > 5000:
+                  RATE_MEM.clear()
+              return True
+
+
+          def _claim_id_json(key):
+              k = str(key or "").strip()[:120]
+              if not k:
+                  return True
+              with LOCK:
+                  if k in SEEN_IDS:
+                      return False
+                  SEEN_IDS.add(k)
+                  if len(SEEN_IDS) > 4000:
+                      tail = sorted(SEEN_IDS)[-2500:]
+                      SEEN_IDS.clear()
+                      SEEN_IDS.update(tail)
+                  save_json(SEEN_IDS_FILE, list(SEEN_IDS))
+                  return True
+          '''
+              b = must_replace(
+                  b,
+                  "def _claim_req_once(uid, data, scope):",
+                  helper + "\ndef _claim_req_once(uid, data, scope):",
+                  "json idempotency helpers",
+              )
+              b = b.replace(
+                  'return bool(LEDGER_500.claim_once(int(uid), f"req:{scope}:{raw}"))',
+                  'return _claim_id_json(f"req:{uid}:{scope}:{raw}")',
+              )
+
+          # Окно валидности initData = 24 ч
+          b = b.replace("86400 * 7", "86400")
+
+          # Точный расчёт выигрыша в Краше без float-погрешности
+          b = b.replace('win = int(b["amt"] * mx)', 'win = _money_mul(b["amt"], mx)')
+
+          # Ограничение максимальной выплаты в Башне и сохранение файла вместо удаления
+          b = b.replace('win = int(g["bet"] * mult)', 'win = min(TOWER_MAX_WIN, _money_mul(g["bet"], mult))')
+          b = b.replace(
+              "    try:\n        os.remove(TOWER_STATE_FILE)\n    except Exception:\n        pass",
+              "    tw_save_state()",
           )
-          btxt = btxt.replace(
-              'gid = str(req.get("id") or "")',
-              'gid = str(req.get("id") or req.get("gid") or req.get("gift_id") or "")',
+
+          # Валидация промокода на положительные значения
+          b = must_replace(
+              b,
+              "    with LOCK:\n        PROMOS[code] = {\"uses\": uses, \"used\": [], \"reward\": reward}",
+              "    uses = max(1, min(100000, int(uses)))\n    reward = max(1, min(10000, int(reward)))\n    with LOCK:\n        PROMOS[code] = {\"uses\": uses, \"used\": [], \"reward\": reward}",
+              "cmd_promocode bounds",
           )
-          bot_path.write_text(btxt, encoding="utf-8")
+
+          # Защита got_payment от повторного telegram_payment_charge_id
+          b = must_replace(
+              b,
+              "    payload = message.successful_payment.invoice_payload\n",
+              "    payload = message.successful_payment.invoice_payload\n    cid_pay = str(getattr(message.successful_payment, 'telegram_payment_charge_id', '') or '')\n    if cid_pay and not _claim_id_json(f'tgpay:{cid_pay}'):\n        return\n",
+              "got_payment dedupe",
+          )
+
+          # Сохранение приватности и рефералов в _apply_backup_dict при overwrite=False
+          b = must_replace(
+              b,
+              'cur["passXp"] = round(float(rec.get("passXp", 0) or 0), 2)',
+              'cur["passXp"] = round(float(rec.get("passXp", 0) or 0), 2)\n                            for _fk in ("hideNick", "hideBal", "theme", "refBy", "refCount", "refEarned", "passClaimFree", "passClaimRoyal"):\n                                if _fk in rec:\n                                    cur[_fk] = rec[_fk]',
+              "_apply_backup_dict fields",
+          )
+
+          # Кейс: криптостойкий RNG + гарантированный fallback на последний приз
+          b = b.replace(
+              "def _case_roll(tier):\n    r = random.random()\n    acc = 0.0\n    for w, v in CASE_PRIZE_TABLE[tier]:\n        acc += w\n        if r <= acc:\n            return v\n    return 0",
+              "def _case_roll(tier):\n    table = CASE_PRIZE_TABLE[tier]\n    r = secrets.SystemRandom().random()\n    acc = 0.0\n    for w, v in table:\n        acc += w\n        if r <= acc:\n            return v\n    return table[-1][1]",
+          )
+
+          # /api/request возвращает актуальные stars и inv для мгновенного обновления UI
+          b = b.replace(
+              'self._reply(200, json.dumps({"ok": True, "id": rid}, ensure_ascii=False).encode("utf-8"))',
+              'with LOCK:\n'
+              '                    _me_req = PLAYERS.get(str(user.get("id", ""))) or {}\n'
+              '                    _st_req = int(_me_req.get("stars", 0) or 0)\n'
+              '                    _inv_req = list(_me_req.get("inv", []) or [])\n'
+              '                self._reply(200, json.dumps({"ok": True, "id": rid, "stars": _st_req, "inv": _inv_req}, ensure_ascii=False).encode("utf-8"))',
+          )
+
+          # Слушаем только порт 8080 из amvera.yml
+          b = b.replace("ports += [8080, 5000, 80]", "ports += [8080]")
+
+          # Корректный сброс players.json и tower_state.json по SIGTERM при рестарте контейнера
+          if "_handle_sigterm" not in b:
+              b = must_replace(
+                  b,
+                  'if __name__ == "__main__":',
+                  'def _handle_sigterm(_signum, _frame):\n'
+                  '    try:\n'
+                  '        save_players(immediate=True)\n'
+                  '        tw_save_state()\n'
+                  '    except Exception:\n'
+                  '        pass\n'
+                  '    raise SystemExit(0)\n\n\n'
+                  'if __name__ == "__main__":\n'
+                  '    for _sig in (signal.SIGTERM, signal.SIGINT):\n'
+                  '        try:\n'
+                  '            signal.signal(_sig, _handle_sigterm)\n'
+                  '        except Exception:\n'
+                  '            pass',
+                  "sigterm flush",
+              )
+
+          bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
-          # 2. index.html: убираем обрывок #v825-body, чиним updateHUD(),
-          #    отправляем gift_id + gid в /api/upgrade/roll и /api/inv/sell
-          #    и корректный req в /api/request.
+          # ---------- 3. index.html ----------
           idx_path = Path("index.html")
-          txt = idx_path.read_text(encoding="utf-8")
+          h = idx_path.read_text(encoding="utf-8")
 
-          txt = re.sub(
-              r'<div id="v825-body">.*?</div></div></div>\s*',
+          # Вычищаем осиротевший хвост v825 перед стилем v827
+          h = re.sub(
+              r'<div id="v825-meta"></div>.*?(?=<style id="v827-upg-css">)',
               "",
-              txt,
+              h,
               flags=re.DOTALL,
           )
-          txt = txt.replace(
-              'if (typeof updateHud === "function") updateHud();',
-              'if (typeof updateHUD === "function") updateHUD();',
-          )
-          txt = txt.replace(
-              "body: JSON.stringify({ initData: initData(), gid: g.gid, stake, reqId })",
-              "body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId })",
-          )
-          txt = txt.replace(
-              "item_uid: item.uid,\n              gid: item.gid,",
-              "item_uid: item.uid,\n              gift_id: item.gid,\n              gid: item.gid,",
-          )
-          txt = txt.replace(
-              'type: "gift",\n              item_uid: item.uid,\n              gift_id: item.gid,\n              gid: item.gid,\n              index: idx',
-              'type: "gift",\n              req: { type: "gift", id: item.gid, gift: item.name },\n              item_uid: item.uid,\n              gift_id: item.gid,\n              gid: item.gid,\n              index: idx',
-          )
-          idx_path.write_text(txt, encoding="utf-8")
 
+          # Чиним битый xmlns в SVG
+          bad_ns = "http:" + "/" * 2 + "w3.org/2000/svg"
+          good_ns = "http:" + "/" * 2 + "www.w3.org/2000/svg"
+          h = h.replace(f'xmlns="{bad_ns}"', f'xmlns="{good_ns}"')
+
+          # Чиним текст лимита пополнения в исходной разметке
+          h = h.replace("От 10 до 200 ⭐ за раз.", "От 1 до 500 ⭐ за раз.")
+
+          # Шкала шанса в v827: сервер отдаёт chance в процентах (0..100), переводим в долю (0..1)
+          h = must_replace(
+              h,
+              "      const chance = Math.min(\n"
+              "        MAX_CHANCE,\n"
+              "        Math.max(MIN_CHANCE, Number(d.chance || stake / g.price))\n"
+              "      );",
+              "      const srvChance = d.chance != null\n"
+              "        ? (Number(d.chance) > 1 ? Number(d.chance) / 100 : Number(d.chance))\n"
+              "        : stake / g.price;\n"
+              "      const chance = Math.min(\n"
+              "        MAX_CHANCE,\n"
+              "        Math.max(MIN_CHANCE, srvChance)\n"
+              "      );",
+              "v827 chance scale",
+          )
+
+          # Поддержка tgWebAppData из location.hash в v827 initData()
+          h = must_replace(
+              h,
+              '        (typeof tg !== "undefined" && tg && tg.initData) ||\n        ""',
+              '        (typeof tg !== "undefined" && tg && tg.initData) ||\n'
+              '        new URLSearchParams((location.hash || "").replace(/^#/, "")).get("tgWebAppData") ||\n'
+              '        ""',
+              "v827 initData hash fallback",
+          )
+
+          # Отправляем X-Init-Data в запросах v827
+          h = h.replace(
+              'headers: { "Content-Type": "application/json" },',
+              'headers: { "Content-Type": "application/json", "X-Init-Data": initData() },',
+          )
+
+          # Проверяем синтаксис каждого inline <script>
           script_close = "<" + "/script>"
-          checked = 0
+          js_checked = 0
           for attrs, body in re.findall(
               r"<script(\s[^>]*)?>(.*?)" + script_close,
-              txt,
+              h,
               re.DOTALL | re.IGNORECASE,
           ):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
@@ -114,22 +336,25 @@ jobs:
                   re.IGNORECASE,
               ):
                   continue
-              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+              with tempfile.NamedTemporaryFile(
+                  "w", suffix=".js", delete=False, encoding="utf-8"
+              ) as tmp:
                   tmp.write(body)
                   tpath = Path(tmp.name)
               try:
                   subprocess.run(["node", "--check", str(tpath)], check=True)
-                  checked += 1
+                  js_checked += 1
               finally:
                   tpath.unlink(missing_ok=True)
 
-          print(f"OK v828 | upgrade API + roll + inventory fixed | js checked: {checked}")
+          idx_path.write_text(h, encoding="utf-8")
+          print(f"OK | py_compile passed | js blocks checked: {js_checked}")
           PY
 
       - name: Commit updated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add -A bot.py index.html
-          git diff --cached --quiet || git commit -m "v828: fix upgrade gift_id/roll sync and inventory endpoints"
+          git add bot.py index.html requirements.txt
+          git diff --cached --quiet || git commit -m "chore: apply unified fixes for bot.py, index.html and requirements.txt"
           git push
