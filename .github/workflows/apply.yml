@@ -29,11 +29,12 @@ jobs:
       - name: Apply Upgrade v828 overhaul to bot.py and index.html
         run: |
           python - <<'PY'
-          from pathlib import Path
+          import base64
           import py_compile
           import re
           import subprocess
           import tempfile
+          from pathlib import Path
 
           def must_replace(text, old, new, label):
               if new in text and old not in text:
@@ -46,201 +47,169 @@ jobs:
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          upg_v828_helpers = '''
-          def _upg_clean_cseed(raw):
-              s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")
-              return s[:32] or "default"
-
-          def _upg_next_seed(player_rec):
-              pending = str(player_rec.get("upgPendingSeed") or "")
-              if len(pending) != 32:
-                  pending = secrets.token_hex(16)
-                  player_rec["upgPendingSeed"] = pending
-              return pending, hashlib.sha256(pending.encode()).hexdigest()
-
-          def _upg_stats_norm(player_rec):
-              st = player_rec.get("upgStats")
-              if not isinstance(st, dict):
-                  st = {}
-              out = {
-                  "rolls": int(st.get("rolls", 0) or 0),
-                  "wins": int(st.get("wins", 0) or 0),
-                  "wagered": int(st.get("wagered", 0) or 0),
-                  "wonValue": int(st.get("wonValue", 0) or 0),
-                  "bestMult": round(float(st.get("bestMult", 0) or 0), 2),
-                  "streak": int(st.get("streak", 0) or 0),
-                  "maxStreak": int(st.get("maxStreak", 0) or 0),
-              }
-              player_rec["upgStats"] = out
-              return out
-          '''
-
+          upg_helpers = (
+              "\n"
+              "def _upg_clean_cseed(raw):\n"
+              '    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")\n'
+              '    return s[:32] or "default"\n'
+              "\n"
+              "def _upg_next_seed(player_rec):\n"
+              '    pending = str(player_rec.get("upgPendingSeed") or "")\n'
+              "    if len(pending) != 32:\n"
+              "        pending = secrets.token_hex(16)\n"
+              '        player_rec["upgPendingSeed"] = pending\n'
+              "    return pending, hashlib.sha256(pending.encode()).hexdigest()\n"
+              "\n"
+              "def _upg_stats_norm(player_rec):\n"
+              '    st = player_rec.get("upgStats")\n'
+              "    if not isinstance(st, dict):\n"
+              "        st = {}\n"
+              "    out = {\n"
+              '        "rolls": int(st.get("rolls", 0) or 0),\n'
+              '        "wins": int(st.get("wins", 0) or 0),\n'
+              '        "wagered": int(st.get("wagered", 0) or 0),\n'
+              '        "wonValue": int(st.get("wonValue", 0) or 0),\n'
+              '        "bestMult": round(float(st.get("bestMult", 0) or 0), 2),\n'
+              '        "streak": int(st.get("streak", 0) or 0),\n'
+              '        "maxStreak": int(st.get("maxStreak", 0) or 0),\n'
+              "    }\n"
+              '    player_rec["upgStats"] = out\n'
+              "    return out\n"
+          )
           if "def _upg_next_seed(" not in b:
-              b = must_replace(
-                  b,
-                  "UPG_MIN = 1\n",
-                  upg_v828_helpers + "\nUPG_MIN = 1\n",
-                  "bot.py upg v828 helpers",
-              )
+              b = must_replace(b, "UPG_MIN = 1\n", upg_helpers + "\nUPG_MIN = 1\n", "upg helpers")
 
-          extra_upg_routes = '''            elif self.path.startswith("/api/upgrade/commit"):
-                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    _seed, commit_hex = _upg_next_seed(me)
-                    nonce = int(me.get("upgNonce", 0) or 0)
-                    stats = dict(_upg_stats_norm(me))
-                    hist = list(me.get("upgHist", []) or [])[:15]
-                    save_players()
-                self._reply(200, json.dumps({
-                    "ok": True,
-                    "commit": commit_hex,
-                    "nonce": nonce,
-                    "stats": stats,
-                    "hist": hist,
-                }, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/inv/sell_all"):
-                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
-                        return
-                    norm = _inv_norm_list(me.get("inv", []))
-                    keep = []
-                    sold_sum = 0
-                    sold_cnt = 0
-                    for it in norm:
-                        pr = int(it.get("price") or _upg_item_meta(it["gid"])["price"])
-                        if pr > 0:
-                            sold_sum += pr
-                            sold_cnt += 1
-                        else:
-                            keep.append(it)
-                    if sold_cnt == 0:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
-                        return
-                    me["inv"] = keep
-                    me["stars"] = int(me.get("stars", 0) or 0) + sold_sum
-                    me["ts"] = time.time()
-                    save_players(immediate=True)
-                    stars = me["stars"]
-                self._reply(200, json.dumps({
-                    "ok": True,
-                    "sold": sold_sum,
-                    "count": sold_cnt,
-                    "stars": stars,
-                    "inv": keep,
-                }, ensure_ascii=False).encode("utf-8"))
-'''
-
+          extra_routes = (
+              '            elif self.path.startswith("/api/upgrade/commit"):\n'
+              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))\n'
+              "                if not user:\n"
+              '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
+              "                    return\n"
+              '                uid = str(user.get("id", ""))\n'
+              "                with LOCK:\n"
+              "                    me = PLAYERS.get(uid)\n"
+              "                    if not me:\n"
+              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
+              "                        return\n"
+              "                    _seed, commit_hex = _upg_next_seed(me)\n"
+              '                    nonce = int(me.get("upgNonce", 0) or 0)\n'
+              "                    stats = dict(_upg_stats_norm(me))\n"
+              '                    hist = list(me.get("upgHist", []) or [])[:15]\n'
+              "                    save_players()\n"
+              '                self._reply(200, json.dumps({"ok": True, "commit": commit_hex, "nonce": nonce, "stats": stats, "hist": hist}, ensure_ascii=False).encode("utf-8"))\n'
+              '            elif self.path.startswith("/api/inv/sell_all"):\n'
+              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))\n'
+              "                if not user:\n"
+              '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
+              "                    return\n"
+              '                uid = str(user.get("id", ""))\n'
+              "                with LOCK:\n"
+              "                    me = PLAYERS.get(uid)\n"
+              "                    if not me:\n"
+              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              "                        return\n"
+              '                    norm = _inv_norm_list(me.get("inv", []))\n'
+              "                    keep, sold_sum, sold_cnt = [], 0, 0\n"
+              "                    for it in norm:\n"
+              '                        pr = int(it.get("price") or _upg_item_meta(it["gid"])["price"])\n'
+              "                        if pr > 0:\n"
+              "                            sold_sum += pr\n"
+              "                            sold_cnt += 1\n"
+              "                        else:\n"
+              "                            keep.append(it)\n"
+              "                    if sold_cnt == 0:\n"
+              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              "                        return\n"
+              '                    me["inv"] = keep\n'
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + sold_sum\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)\n"
+              '                    stars = me["stars"]\n'
+              '                self._reply(200, json.dumps({"ok": True, "sold": sold_sum, "count": sold_cnt, "stars": stars, "inv": keep}, ensure_ascii=False).encode("utf-8"))\n'
+          )
           if '"/api/upgrade/commit"' not in b:
               b = must_replace(
                   b,
                   '            elif self.path.startswith("/api/upgrade/roll"):',
-                  extra_upg_routes + '            elif self.path.startswith("/api/upgrade/roll"):',
-                  "bot.py upg commit and sell_all routes",
+                  extra_routes + '            elif self.path.startswith("/api/upgrade/roll"):',
+                  "upg routes",
               )
 
-          old_roll_block = (
+          old_roll = (
               '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
               '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
-              '                        return\n'
-              '                    if src_item:\n'
+              "                        return\n"
+              "                    if src_item:\n"
               '                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])\n'
               '                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))\n'
-              '                    seed = secrets.token_hex(16)\n'
+              "                    seed = secrets.token_hex(16)\n"
               '                    msg_roll = f"{uid}:{gid}:{use_uid}:{total_stake}:{time.time_ns()}"\n'
-              '                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n'
-              '                    win = roll < chance\n'
+              "                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n"
+              "                    win = roll < chance\n"
               '                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars\n'
-              '                    won_item = _inv_add_item(me, gid) if win else None\n'
+              "                    won_item = _inv_add_item(me, gid) if win else None\n"
               '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
               '                    inv_out = list(me["inv"])\n'
               '                    me["ts"] = time.time()\n'
-              '                    save_players(immediate=True)\n'
+              "                    save_players(immediate=True)\n"
               '                    stars = me["stars"]\n'
-              '                    ghash = hashlib.sha256(seed.encode()).hexdigest()\n'
-              '                    stake = total_stake\n'
-              '                    _pass_add_xp(uid, total_stake * 0.2)'
+              "                    ghash = hashlib.sha256(seed.encode()).hexdigest()\n"
+              "                    stake = total_stake\n"
+              "                    _pass_add_xp(uid, total_stake * 0.2)"
           )
-          new_roll_block = (
+          new_roll = (
               '                    if not _rate_ok(f"upg:{uid}", 0.5):\n'
               '                        self._reply(200, b\'{"ok": false, "error": "rate"}\')\n'
-              '                        return\n'
+              "                        return\n"
               '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
               '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
-              '                        return\n'
-              '                    if src_item:\n'
+              "                        return\n"
+              "                    if src_item:\n"
               '                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])\n'
               '                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))\n'
-              '                    seed, ghash = _upg_next_seed(me)\n'
+              "                    seed, ghash = _upg_next_seed(me)\n"
               '                    me["upgPendingSeed"] = secrets.token_hex(16)\n'
               '                    next_commit = hashlib.sha256(me["upgPendingSeed"].encode()).hexdigest()\n'
               '                    nonce = int(me.get("upgNonce", 0) or 0) + 1\n'
               '                    me["upgNonce"] = nonce\n'
               '                    cseed = _upg_clean_cseed(data.get("client_seed"))\n'
               '                    canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"\n'
-              '                    roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n'
-              '                    win = roll < chance\n'
+              "                    roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n"
+              "                    win = roll < chance\n"
               '                    mult_val = round(g["price"] / float(total_stake), 2)\n'
               '                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars\n'
-              '                    won_item = _inv_add_item(me, gid) if win else None\n'
+              "                    won_item = _inv_add_item(me, gid) if win else None\n"
               '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
               '                    inv_out = list(me["inv"])\n'
-              '                    st_u = _upg_stats_norm(me)\n'
+              "                    st_u = _upg_stats_norm(me)\n"
               '                    st_u["rolls"] += 1\n'
               '                    st_u["wagered"] += int(total_stake)\n'
-              '                    if win:\n'
+              "                    if win:\n"
               '                        st_u["wins"] += 1\n'
               '                        st_u["wonValue"] += int(g["price"])\n'
               '                        st_u["streak"] += 1\n'
               '                        st_u["maxStreak"] = max(st_u["maxStreak"], st_u["streak"])\n'
               '                        st_u["bestMult"] = max(st_u["bestMult"], mult_val)\n'
-              '                    else:\n'
+              "                    else:\n"
               '                        st_u["streak"] = 0\n'
               '                    uh = list(me.get("upgHist", []) or [])\n'
-              '                    uh.insert(0, {\n'
-              '                        "nonce": nonce,\n'
-              '                        "stake": int(total_stake),\n'
-              '                        "emoji": g["emoji"],\n'
-              '                        "name": g["name"],\n'
-              '                        "win": bool(win),\n'
-              '                        "roll": round(roll, 6),\n'
-              '                        "chance": round(chance * 100, 2),\n'
-              '                        "hash": ghash,\n'
-              '                        "seed": seed,\n'
-              '                        "canonical": canonical,\n'
-              '                    })\n'
+              '                    uh.insert(0, {"nonce": nonce, "stake": int(total_stake), "emoji": g["emoji"], "name": g["name"], "win": bool(win), "roll": round(roll, 6), "chance": round(chance * 100, 2), "hash": ghash, "seed": seed, "canonical": canonical})\n'
               '                    me["upgHist"] = uh[:30]\n'
-              '                    upg_hist_out = uh[:15]\n'
-              '                    upg_stats_out = dict(st_u)\n'
+              "                    upg_hist_out = uh[:15]\n"
+              "                    upg_stats_out = dict(st_u)\n"
               '                    me["ts"] = time.time()\n'
-              '                    save_players(immediate=True)\n'
+              "                    save_players(immediate=True)\n"
               '                    stars = me["stars"]\n'
-              '                    stake = total_stake\n'
-              '                    _pass_add_xp(uid, total_stake * 0.2)'
+              "                    stake = total_stake\n"
+              "                    _pass_add_xp(uid, total_stake * 0.2)"
           )
-          b = must_replace(b, old_roll_block, new_roll_block, "bot.py upg commit-reveal and stats")
-
+          b = must_replace(b, old_roll, new_roll, "upg roll commit-reveal")
           b = must_replace(
               b,
               '"stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash},',
               '"stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash, "nextCommit": next_commit, "nonce": nonce, "canonical": canonical, "stats": upg_stats_out, "hist": upg_hist_out},',
-              "bot.py upg roll extra response fields",
+              "upg roll response fields",
           )
-
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
@@ -248,7 +217,7 @@ jobs:
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          extra_css = (
+          css = (
               ".v828-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}\n"
               ".v828-chip{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#16203d;color:#e2e8f0;font-size:11px;font-weight:800}\n"
               ".v828-step-row{display:flex;align-items:center;gap:6px}\n"
@@ -263,28 +232,28 @@ jobs:
               ".v828-hrow.win{border-color:rgba(34,197,94,.42);background:rgba(20,83,45,.28)}\n"
           )
           if ".v828-chips{" not in h:
-              h = must_replace(h, '</style>\n<div id="v827-upg">', extra_css + '</style>\n<div id="v827-upg">', "v828 css")
+              h = must_replace(h, '</style>\n<div id="v827-upg">', css + '</style>\n<div id="v827-upg">', "v828 css")
 
-          old_input_html = '        <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>'
-          new_input_html = (
+          old_in = '        <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>'
+          new_in = (
               '        <div class="v828-step-row">\n'
               '          <button id="v828-minus" class="v828-step" type="button">−</button>\n'
               '          <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>\n'
               '          <button id="v828-plus" class="v828-step" type="button">+</button>\n'
-              '        </div>\n'
+              "        </div>\n"
               '        <div class="v828-chips">\n'
               '          <button class="v828-chip" type="button" data-pct="min">MIN</button>\n'
               '          <button class="v828-chip" type="button" data-pct="0.1">10%</button>\n'
               '          <button class="v828-chip" type="button" data-pct="0.25">25%</button>\n'
               '          <button class="v828-chip" type="button" data-pct="0.5">50%</button>\n'
               '          <button class="v828-chip" type="button" data-pct="1">MAX</button>\n'
-              '        </div>\n'
+              "        </div>\n"
               '        <div class="v828-tools">\n'
               '          <label style="display:flex;align-items:center;gap:5px"><input id="v828-turbo" type="checkbox"/> Турбо (1.1с)</label>\n'
               '          <button id="v828-cseed-btn" type="button" style="border:1px solid rgba(255,255,255,.15);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700">Сид: auto</button>\n'
-              '        </div>'
+              "        </div>"
           )
-          h = must_replace(h, old_input_html, new_input_html, "v828 input controls html")
+          h = must_replace(h, old_in, new_in, "v828 controls")
 
           h = must_replace(
               h,
@@ -292,11 +261,11 @@ jobs:
               '      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>\n'
               '      <div id="v828-stats" class="v828-stats"></div>\n'
               '      <div id="v828-hist"></div>\n'
-              '    </div>',
-              "v828 stats and hist containers",
+              "    </div>",
+              "v828 containers",
           )
 
-          v828_js = (
+          js = (
               "\n  const v828State = { commit: '', nonce: 0, stats: { rolls: 0, wins: 0, streak: 0, bestMult: 0 }, hist: [], cseed: localStorage.getItem('v828Cseed') || ('m_' + Math.random().toString(36).slice(2, 10)), turbo: localStorage.getItem('v828Turbo') === '1' };\n"
               "  const v828TurboEl = $('v828-turbo');\n"
               "  if (v828TurboEl) { v828TurboEl.checked = v828State.turbo; v828TurboEl.onchange = () => { v828State.turbo = v828TurboEl.checked; try { localStorage.setItem('v828Turbo', v828State.turbo ? '1' : '0'); } catch (_) {} }; }\n"
@@ -307,10 +276,10 @@ jobs:
               "    if (stBox) {\n"
               "      const s = v828State.stats || {};\n"
               "      const wr = s.rolls ? Math.round((Number(s.wins || 0) / Number(s.rolls)) * 100) : 0;\n"
-              "      stBox.innerHTML = '<div class=\"v828-st\"><b>' + (s.rolls || 0) + '</b><span>Попыток</span></div>' +\n"
-              "        '<div class=\"v828-st\"><b>' + wr + '%</b><span>Винрейт</span></div>' +\n"
-              "        '<div class=\"v828-st\"><b>' + (s.streak || 0) + '</b><span>Серия</span></div>' +\n"
-              "        '<div class=\"v828-st\"><b>×' + Number(s.bestMult || 0).toFixed(1) + '</b><span>Топ икс</span></div>';\n"
+              '      stBox.innerHTML = \'<div class="v828-st"><b>\' + (s.rolls || 0) + \'</b><span>Попыток</span></div>\' +\n'
+              '        \'<div class="v828-st"><b>\' + wr + \'%</b><span>Винрейт</span></div>\' +\n'
+              '        \'<div class="v828-st"><b>\' + (s.streak || 0) + \'</b><span>Серия</span></div>\' +\n'
+              '        \'<div class="v828-st"><b>×\' + Number(s.bestMult || 0).toFixed(1) + \'</b><span>Топ икс</span></div>\';\n'
               "    }\n"
               "    const hb = $('v828-hist');\n"
               "    if (hb) {\n"
@@ -337,11 +306,7 @@ jobs:
               "  }\n"
               "  async function v828FetchCommit() {\n"
               "    try {\n"
-              "      const r = await fetch('/api/upgrade/commit', {\n"
-              "        method: 'POST',\n"
-              "        headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() },\n"
-              "        body: JSON.stringify({ initData: initData() })\n"
-              "      });\n"
+              "      const r = await fetch('/api/upgrade/commit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData() }) });\n"
               "      const d = await r.json();\n"
               "      if (d && d.ok) {\n"
               "        v828State.commit = d.commit || '';\n"
@@ -362,20 +327,13 @@ jobs:
               "      const src = activeSrcItem();\n"
               "      const mx = Math.min(getStars(), Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)));\n"
               "      const p = btn.dataset.pct;\n"
-              "      const floorVal = src ? 0 : 1;\n"
-              "      const val = p === 'min' ? floorVal : Math.max(floorVal, Math.floor(mx * Number(p)));\n"
-              "      $('v827-input').value = String(val);\n"
+              "      const f = src ? 0 : 1;\n"
+              "      $('v827-input').value = String(p === 'min' ? f : Math.max(f, Math.floor(mx * Number(p))));\n"
               "      render();\n"
               "    };\n"
               "  });\n"
           )
-
-          h = must_replace(
-              h,
-              "  window.openUpgrade = openV827;",
-              v828_js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-              "v828 js mount",
-          )
+          h = must_replace(h, "  window.openUpgrade = openV827;", js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };", "v828 js mount")
           h = h.replace(
               "  window.openUpgrade500 = openV827;\n  window.openUpgradeV6 = openV827;\n  window.openUpgradeV7 = openV827;",
               "  window.openUpgrade500 = window.openUpgrade;\n  window.openUpgradeV6 = window.openUpgrade;\n  window.openUpgradeV7 = window.openUpgrade;",
@@ -388,42 +346,25 @@ jobs:
               'nw.style.transition = "transform 3.8s cubic-bezier(0.12, 0.85, 0.14, 1)";',
               'nw.style.transition = v828State.turbo ? "transform 1.05s cubic-bezier(0.12, 0.85, 0.14, 1)" : "transform 3.8s cubic-bezier(0.08, 0.88, 0.14, 1)";',
           )
+          h = h.replace("      }, 3900);", "      }, v828State.turbo ? 1120 : 3900);")
           h = h.replace(
-              "      }, 3900);",
-              "      }, v828State.turbo ? 1120 : 3900);",
-          )
-          h = h.replace(
-              "        if (fairEl && d.hash && d.seed) {\n"
-              '          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n'
-              "        }",
+              '        if (fairEl && d.hash && d.seed) {\n          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n        }',
               "        if (d.stats) v828State.stats = d.stats;\n"
               "        if (Array.isArray(d.hist)) v828State.hist = d.hist;\n"
               "        if (d.nextCommit) v828State.commit = d.nextCommit;\n"
               "        if (d.nonce != null) v828State.nonce = d.nonce;\n"
               "        v828PaintMeta();\n"
-              "        if (fairEl && d.hash && d.seed) {\n"
-              '          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n'
-              "        }",
+              '        if (fairEl && d.hash && d.seed) {\n          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n        }',
           )
 
           script_close = "<" + "/script>"
           js_checked = 0
-          for attrs, body in re.findall(
-              r"<script(\s[^>]*)?>(.*?)" + script_close,
-              h,
-              re.DOTALL | re.IGNORECASE,
-          ):
+          for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)" + script_close, h, re.DOTALL | re.IGNORECASE):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
                   continue
-              if re.search(
-                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
-                  attrs or "",
-                  re.IGNORECASE,
-              ):
+              if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE):
                   continue
-              with tempfile.NamedTemporaryFile(
-                  "w", suffix=".js", delete=False, encoding="utf-8"
-              ) as tmp:
+              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
                   tmp.write(body)
                   tpath = Path(tmp.name)
               try:
