@@ -242,15 +242,15 @@ jobs:
           )
 
           # 9. Вынос refresh_gift_market() из-под LOCK в /api/inv/sell
-          old_sell_market = '''                    else:
-                        mlist = refresh_gift_market()
-                        mg = next((x for x in mlist if x["id"] == gid or "tg_" + x["id"] == gid), None)
-                        if mg:
-                            price = int(mg["price"])'''
-          new_sell_market = '''                    else:
-                        mg = next((x for x in (GIFT_MARKET.get("list") or []) if x["id"] == gid or "tg_" + x["id"] == gid), None)
-                        if mg:
-                            price = int(mg["price"])'''
+          b, _n9 = re.subn(
+              r'([ \t]+)mlist = refresh_gift_market\(\)\r?\n'
+              r'[ \t]+mg = next\(\(x for x in mlist if x\["id"\] == gid or "tg_" \+ x\["id"\] == gid\), None\)',
+              r'\1mg = next((x for x in (GIFT_MARKET.get("list") or []) if x["id"] == gid or "tg_" + x["id"] == gid), None)',
+              b,
+              count=1,
+          )
+          if _n9 == 0 and 'GIFT_MARKET.get("list") or []' not in b:
+              raise RuntimeError("Pattern not found: inv sell avoid network under lock")
           b = must_replace(b, old_sell_market, new_sell_market, "inv sell avoid network under lock")
 
           # 10. Кэш-заголовок на GET /api/giftimg и авторизация + rate-limit на POST /api/gifts
