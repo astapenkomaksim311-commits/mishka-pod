@@ -16,221 +16,133 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Apply Crash v843 (remaining 57 items to 100/100)
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fix Crash history strip height, row alignment and smooth curve origin
         run: |
           python - <<'PY'
-          import py_compile
           import re
           import subprocess
           import tempfile
           from pathlib import Path
 
-          def must_replace(text, old, new, label):
-              if new in text and old not in text:
-                  return text
-              if old not in text:
-                  raise RuntimeError(f"Pattern not found: {label}")
-              return text.replace(old, new)
-
-          # ---------- 1. bot.py ----------
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-
-          old_dup_if = (
-              '                    if b and b.get("cash") is not None and me:\n'
-              '                        _rq = str(data.get("reqId") or "").strip()[:64]\n'
-              '                        _prev_c = (me.get("crashLastCash") or {}).get(_rq)\n'
-              '                        if isinstance(_prev_c, dict):\n'
-              '                            self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))\n'
-              '                            return\n'
-              '                    if b and b.get("cash") is not None and me:\n'
-              '                        _amx = float(b["cash"])\n'
-              '                        _awn = _money_mul(b["amt"], _amx)\n'
-              '                        _ast = int(me.get("stars", 0) or 0)\n'
-              '                        self._reply(200, json.dumps({"ok": True, "auto": True, "win": _awn, "mult": _amx, "stars": _ast, "wallet": _ast}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return'
-          )
-          new_dup_if = (
-              '                    if b and b.get("cash") is not None and me:\n'
-              '                        _rq = str(data.get("reqId") or "").strip()[:64]\n'
-              '                        _prev_c = (me.get("crashLastCash") or {}).get(_rq)\n'
-              '                        if isinstance(_prev_c, dict):\n'
-              '                            self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))\n'
-              '                            return\n'
-              '                        _amx = float(b["cash"])\n'
-              '                        _awn = _money_mul(b["amt"], _amx)\n'
-              '                        _ast = int(me.get("stars", 0) or 0)\n'
-              '                        self._reply(200, json.dumps({"ok": True, "auto": True, "win": _awn, "mult": _amx, "stars": _ast, "wallet": _ast}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return'
-          )
-          b = must_replace(b, old_dup_if, new_dup_if, "bot.py merge duplicate cashout branch")
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # ---------- 2. index.html ----------
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          # Бейдж AUTO в списке ставок текущего раунда
-          h = must_replace(
-              h,
-              "      const val = won\n"
-              "        ? Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'\n"
-              '        : (fsm === "FLYING" ? liveMult.toFixed(2) + \'×\' : "—");',
-              "      const val = won\n"
-              "        ? (x.auto ? 'AUTO ' : '') + Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'\n"
-              '        : (fsm === "FLYING" ? liveMult.toFixed(2) + \'×\' : "—");',
-              "index.html c843 AUTO badge in round feed",
+          fix_css = (
+              "#c8-shell>*{flex-shrink:0}\n"
+              "#c8-shell #c8-strip{flex:0 0 34px;min-height:34px;height:34px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:3px 2px;box-sizing:border-box}\n"
+              "#c8-shell .c8-pill{flex:0 0 auto;min-width:58px;height:26px;line-height:26px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;box-sizing:border-box;font-variant-numeric:tabular-nums}\n"
+              "#c8-shell .c8-stage{flex:0 0 auto;position:relative;overflow:hidden}\n"
+              "#c8-shell .c8-auto-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;min-width:0}\n"
+              "#c8-shell .c8-auto-left{flex:0 0 auto;white-space:nowrap}\n"
+              "#c8-shell .c842-pay{flex:1 1 auto;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 4px}\n"
+              "#c8-shell .c842-arow{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px}\n"
+              "#c8-shell #c8-auto-val{width:62px;padding:5px 4px;font-size:12px}\n"
+              "#c8-shell .c842-astep{flex:0 0 26px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;line-height:1}\n"
+              "#c8-shell #c841-repeat{width:100%;padding:7px 8px;text-align:center}\n"
+              "#c8-shell #c843-mart-lbl{flex-wrap:wrap;text-align:center;line-height:1.3}\n"
+              "#c8-shell #c8-list{display:flex;flex-direction:column;gap:5px}\n"
+              "#c8-shell .c8-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:32px;padding:6px 9px;box-sizing:border-box;font-variant-numeric:tabular-nums}\n"
+              "#c8-shell .c8-row>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}\n"
+              "#c8-shell .c8-row>span:last-child{flex:0 0 auto;white-space:nowrap;text-align:right}\n"
           )
 
-          # Золотая отметка точки собственного кэшаута на кривой
-          h = must_replace(
-              h,
-              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);',
-              "      if (isCashed && cashedMult >= 1.01) {\n"
-              "        const cProg = Math.min(1, Math.log(cashedMult) / Math.log(25));\n"
-              "        const cxp = padL + spanX * Math.min(0.84, 0.14 + 0.72 * Math.pow(cProg, 0.68));\n"
-              "        const cyp = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(cProg, 0.78));\n"
-              "        c.save();\n"
-              '        c.fillStyle = "#ffe083";\n'
-              "        c.beginPath(); c.arc(cxp, cyp, 5, 0, Math.PI * 2); c.fill();\n"
-              '        c.font = "900 10px system-ui, sans-serif"; c.textAlign = "left";\n'
-              '        c.fillText("✓ " + cashedMult.toFixed(2) + "×", Math.min(w - 64, cxp + 8), Math.max(18, cyp - 6));\n'
-              "        c.restore();\n"
-              "      }\n"
-              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);',
-              "index.html c843 cashout marker on curve",
-          )
+          marker = "/* @V800:CRASH:CSS:END */"
+          if marker not in h:
+              raise RuntimeError("Marker not found: CRASH CSS END")
+          if "#c8-shell #c8-strip{flex:0 0 34px;" not in h:
+              h = h.replace(marker, fix_css + marker, 1)
 
-          # Кнопка копирования commit и автоподгрузка /api/crash/verify в #c8-fair-pop
-          h = must_replace(
-              h,
-              '      \'<div>SHA-256 commit:<br><span style="color:#8eeeff">\' + escH(item.commit || "ожидание синхронизации") + \'</span></div>\' +',
-              '      \'<div>SHA-256 commit:<br><span style="color:#8eeeff">\' + escH(item.commit || "ожидание синхронизации") + \'</span></div>\' +\n'
-              '      \'<div style="font-size:10px;color:#94a3b8">Формула: sha256(crash_v3:&lt;proof&gt;)</div>\' +\n'
-              '      (item.commit ? \'<button id="c843-copy-commit" class="c8-mini" type="button">Копировать commit</button>\' : "") +',
-              "index.html c843 commit copy and formula",
+          old_curve_block = (
+              "    const padL = 22;\n"
+              "    const padB = 26;\n"
+              "    const spanX = w - 76;\n"
+              "    const spanY = h - 78;\n"
+              "    const prog = fsm === \"FLYING\" || isCrashPhase\n"
+              "      ? Math.min(1, Math.log(Math.max(1, isCrashPhase ? crashDisplayMult : liveMult)) / Math.log(25))\n"
+              "      : 0;\n"
+              "    const ex = padL + spanX * Math.min(0.84, 0.14 + 0.72 * Math.pow(prog, 0.68));\n"
+              "    const ey = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(prog, 0.78));\n"
+              "    const cx = padL + (ex - padL) * 0.64;\n"
+              "    const cy = (h - padB) - ((h - padB) - ey) * 0.10;\n"
+              "    const _tx = ex - cx, _ty = ey - cy;\n"
+              "    const _tl = Math.hypot(_tx, _ty) || 1;\n"
+              "    const rawAng = Math.atan2(_ty / _tl, _tx / _tl);\n"
+              "    if (window.__c842Ang == null || fsm === 'BETTING') window.__c842Ang = rawAng;\n"
+              "    else {\n"
+              "      const _da = Math.atan2(Math.sin(rawAng - window.__c842Ang), Math.cos(rawAng - window.__c842Ang));\n"
+              "      window.__c842Ang += _da * Math.min(1, dt * 14);\n"
+              "    }\n"
+              "    const tangentAng = window.__c842Ang;\n"
+              "    const nozzleX = ex - Math.cos(tangentAng) * 30;\n"
+              "    const nozzleY = ey - Math.sin(tangentAng) * 30;"
           )
-          h = must_replace(
-              h,
-              '    pop.style.display = "flex";\n    if (item.proof) {',
-              '    pop.style.display = "flex";\n'
-              '    const cpc = document.getElementById("c843-copy-commit");\n'
-              '    if (cpc && item.commit) cpc.onclick = () => { try { navigator.clipboard.writeText(String(item.commit)); cpc.textContent = "Commit скопирован ✓"; } catch (_) {} };\n'
-              '    if (!item.proof && item.idx != null && item.idx >= 0 && item.idx < roundIdx) {\n'
-              '      apiPost("/api/crash/verify", { idx: item.idx }).then((vr) => {\n'
-              '        if (vr && vr.ok && vr.proof) openFairModal({ idx: vr.idx, mult: vr.crash_point, commit: vr.commit, proof: vr.proof });\n'
-              '      }).catch(() => {});\n'
-              '    }\n'
-              '    if (item.proof) {',
-              "index.html c843 auto verify fetch",
+          new_curve_block = (
+              "    const padL = 20;\n"
+              "    const padB = 22;\n"
+              "    const baseY = h - padB;\n"
+              "    const spanX = Math.max(80, w - padL - 54);\n"
+              "    const spanY = Math.max(80, baseY - 46);\n"
+              "    const curVal = isCrashPhase ? crashDisplayMult : liveMult;\n"
+              "    const prog = fsm === \"FLYING\" || isCrashPhase\n"
+              "      ? Math.max(0, Math.min(1, Math.log(Math.max(1, curVal)) / Math.log(25)))\n"
+              "      : 0;\n"
+              "    const _clEx = padL + spanX * Math.pow(prog, 0.72);\n"
+              "    const _clEy = baseY - spanY * Math.pow(prog, 0.88);\n"
+              "    const ex = _clEx;\n"
+              "    const ey = _clEy;\n"
+              "    const cx = padL + (ex - padL) * 0.62;\n"
+              "    const cy = baseY;\n"
+              "    const _tx = Math.max(1, ex - cx);\n"
+              "    const _ty = ey - cy;\n"
+              "    const tangentAng = Math.atan2(_ty, _tx);\n"
+              "    window.__c842Ang = tangentAng;\n"
+              "    const _nozzleOff = Math.min(24, Math.hypot(ex - padL, baseY - ey) * 0.45);\n"
+              "    const nozzleX = ex - Math.cos(tangentAng) * _nozzleOff;\n"
+              "    const nozzleY = ey - Math.sin(tangentAng) * _nozzleOff;"
           )
+          if old_curve_block in h:
+              h = h.replace(old_curve_block, new_curve_block)
 
-          c843_addon = (
-              "\n"
-              "  if (!window.__c843Ready) {\n"
-              "    window.__c843Ready = 1;\n"
-              "    window.__c842Perfect = 100;\n"
-              "    let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1;\n"
-              "    try {\n"
-              '      const svSfx = localStorage.getItem("c8Sfx");\n'
-              '      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; hapticsEnabled = soundEnabled; }\n'
-              '      const svQ = JSON.parse(localStorage.getItem("c8Queue") || "null");\n'
-              "      if (svQ && Number(svQ.amt) >= MIN_BET) queuedBet = svQ;\n"
-              '      c843Mart = localStorage.getItem("c8Mart") === "1";\n'
-              "    } catch (_) {}\n"
-              "    const _origExit843 = window.exitCrash;\n"
-              "    window.exitCrash = function () {\n"
-              '      if (active && fsm === "FLYING" && isPlaced && !isCashed && Date.now() >= c843ExitArm) {\n'
-              "        c843ExitArm = Date.now() + 3000;\n"
-              '        toast("Ставка в полёте — нажми ещё раз для выхода", true);\n'
-              "        return;\n"
-              "      }\n"
-              "      c843ExitArm = 0;\n"
-              "      return _origExit843.apply(this, arguments);\n"
-              "    };\n"
-              "    const _origCash843 = doCashoutNow;\n"
-              "    doCashoutNow = async function () {\n"
-              "      await _origCash843.apply(this, arguments);\n"
-              '      if (active && isPlaced && !isCashed && !cashoutBusy && fsm === "FLYING" && !window.__c843Retried) {\n'
-              "        window.__c843Retried = 1;\n"
-              "        setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 120);\n"
-              "      }\n"
-              "    };\n"
-              "    const _prevOpen843 = window.openCrash;\n"
-              "    window.openCrash = function () {\n"
-              "      _prevOpen843.apply(this, arguments);\n"
-              '      const sfxB = document.getElementById("c8-btn-sfx");\n'
-              '      if (sfxB && !sfxB.dataset.c843) {\n'
-              '        sfxB.dataset.c843 = "1";\n'
-              '        sfxB.classList.toggle("on", soundEnabled);\n'
-              '        sfxB.textContent = soundEnabled ? "🔊" : "🔇";\n'
-              '        sfxB.addEventListener("click", () => { try { localStorage.setItem("c8Sfx", soundEnabled ? "1" : "0"); } catch (_) {} });\n'
-              "      }\n"
-              '      const more = document.getElementById("c840-more");\n'
-              '      if (more && !document.getElementById("c843-mart-lbl")) {\n'
-              '        const lb = document.createElement("label");\n'
-              '        lb.id = "c843-mart-lbl";\n'
-              '        lb.className = "c840-mline";\n'
-              '        lb.style.cssText = "display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer";\n'
-              '        lb.innerHTML = \'<input id="c843-mart" type="checkbox"/> Удваивать ставку (×2) после проигрыша\';\n'
-              "        more.appendChild(lb);\n"
-              '        const cb = document.getElementById("c843-mart");\n'
-              "        if (cb) {\n"
-              "          cb.checked = c843Mart;\n"
-              "          cb.onchange = () => {\n"
-              "            c843Mart = cb.checked;\n"
-              '            const stEl = document.getElementById("c8-stake");\n'
-              "            c843BaseStake = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl ? stEl.value : 10, 10) || 10));\n"
-              '            try { localStorage.setItem("c8Mart", c843Mart ? "1" : "0"); } catch (_) {}\n'
-              "          };\n"
-              "        }\n"
-              "      }\n"
-              "    };\n"
-              "    setInterval(() => {\n"
-              "      if (!active) return;\n"
-              "      try {\n"
-              '        if (queuedBet) localStorage.setItem("c8Queue", JSON.stringify(queuedBet));\n'
-              '        else localStorage.removeItem("c8Queue");\n'
-              "      } catch (_) {}\n"
-              "      if (c843Mart && myBets.length) {\n"
-              "        const top = myBets[0];\n"
-              '        if (top && (top.status === "win" || top.status === "loss") && top.idx !== c843LastSettled) {\n'
-              "          c843LastSettled = top.idx;\n"
-              '          const stEl = document.getElementById("c8-stake");\n'
-              "          if (stEl) {\n"
-              "            const nextVal = top.status === 'win' ? c843BaseStake : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));\n"
-              "            stEl.value = String(nextVal);\n"
-              '            try { localStorage.setItem("c8Stake", String(nextVal)); } catch (_) {}\n'
-              "            updateCta();\n"
-              "          }\n"
-              "        }\n"
-              "      }\n"
-              "    }, 350);\n"
-              "  }\n"
+          # Синхронизируем проекцию линии AUTO и точки кэшаута с той же ровной формулой от (padL, baseY)
+          h = h.replace(
+              "const ay = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(aProg, 0.78));",
+              "const ay = (h - padB) - spanY * Math.pow(aProg, 0.88);",
           )
-
-          if "window.__c843Ready" not in h:
-              h = must_replace(h, "})();\n/* @V800:CRASH:JS:END */", c843_addon + "})();\n/* @V800:CRASH:JS:END */", "index.html c843 js addon")
+          h = h.replace(
+              "const cxp = padL + spanX * Math.min(0.84, 0.14 + 0.72 * Math.pow(cProg, 0.68));\n"
+              "        const cyp = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(cProg, 0.78));",
+              "const cxp = padL + spanX * Math.pow(cProg, 0.72);\n"
+              "        const cyp = (h - padB) - spanY * Math.pow(cProg, 0.88);",
+          )
 
           script_close = "<" + "/script>"
           js_checked = 0
-          for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)" + script_close, h, re.DOTALL | re.IGNORECASE):
+          for attrs, body in re.findall(
+              r"<script(\s[^>]*)?>(.*?)" + script_close,
+              h,
+              re.DOTALL | re.IGNORECASE,
+          ):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
                   continue
-              if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE):
+              if re.search(
+                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
+                  attrs or "",
+                  re.IGNORECASE,
+              ):
                   continue
-              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+              with tempfile.NamedTemporaryFile(
+                  "w", suffix=".js", delete=False, encoding="utf-8"
+              ) as tmp:
                   tmp.write(body)
                   tpath = Path(tmp.name)
               try:
@@ -240,13 +152,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Crash v843 (100/100) compiled | js blocks checked: {js_checked}")
+          print(f"OK | Crash strip height and smooth curve fixed | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Crash v843
+      - name: Commit Crash strip and curve fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(crash): v843 complete remaining 57 items (100/100)"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(crash): prevent history strip collapse and anchor flight curve smoothly"
           git push
