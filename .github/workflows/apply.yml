@@ -16,328 +16,57 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Add gift trade-up with optional stars to Upgrade mode
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Clamp extra stars to remaining 75% cap in Upgrade mode
         run: |
           python - <<'PY'
           from pathlib import Path
-          import py_compile
           import re
           import subprocess
           import tempfile
 
-          def must_replace(text, old, new, label):
-              if new in text and old not in text:
-                  return text
-              if old not in text:
-                  raise RuntimeError(f"Pattern not found: {label}")
-              return text.replace(old, new)
-
-          # ---------- 1. bot.py ----------
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-
-          old_roll = (
-              '                gid = str(data.get("gift_id") or data.get("gid") or "")\n'
-              '                g = UPGRADE_GIFTS.get(gid)\n'
-              '                if not g:\n'
-              '                    self._reply(200, b\'{"ok": false, "error": "gift"}\')\n'
-              '                    return\n'
-              '                if stake < UPG_MIN or stake > min(UPG_MAX, max(1, int(g[\'price\'] * 0.75))):\n'
-              '                    self._reply(200, b\'{"ok": false, "error": "range"}\')\n'
-              '                    return\n'
-              '                with LOCK:\n'
-              '                    me = PLAYERS.get(uid)\n'
-              '                    if not me:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
-              '                        return\n'
-              '                    if int(me.get("stars", 0) or 0) < stake:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
-              '                        return\n'
-              '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
-              '                        return\n'
-              '                    chance = min(0.75, max(0.01, (stake / float(g["price"])) * UPG_EDGE))\n'
-              '                    seed = secrets.token_hex(16)\n'
-              '                    msg_roll = f"{uid}:{gid}:{stake}:{time.time_ns()}"\n'
-              '                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n'
-              '                    win = roll < chance\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - stake\n'
-              '                    won_item = _inv_add_item(me, gid) if win else None\n'
-              '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
-              '                    inv_out = list(me["inv"])\n'
-              '                    me["ts"] = time.time()\n'
-              '                    save_players(immediate=True)\n'
-              '                    stars = me["stars"]\n'
-              '                    ghash = hashlib.sha256(seed.encode()).hexdigest()\n'
-              '                    _pass_add_xp(uid, stake * 0.2)'
-          )
-          new_roll = (
-              '                gid = str(data.get("gift_id") or data.get("gid") or "")\n'
-              '                use_uid = str(data.get("use_item_uid") or "").strip()\n'
-              '                g = UPGRADE_GIFTS.get(gid)\n'
-              '                if not g:\n'
-              '                    self._reply(200, b\'{"ok": false, "error": "gift"}\')\n'
-              '                    return\n'
-              '                cap_price = min(UPG_MAX, max(1, int(g["price"] * 0.75)))\n'
-              '                with LOCK:\n'
-              '                    me = PLAYERS.get(uid)\n'
-              '                    if not me:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
-              '                        return\n'
-              '                    src_item = None\n'
-              '                    src_val = 0\n'
-              '                    if use_uid:\n'
-              '                        norm_now = _inv_norm_list(me.get("inv", []))\n'
-              '                        src_item = next((x for x in norm_now if x["uid"] == use_uid), None)\n'
-              '                        if not src_item:\n'
-              '                            self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
-              '                            return\n'
-              '                        src_val = int(src_item.get("price") or _upg_item_meta(src_item["gid"])["price"])\n'
-              '                        if src_val <= 0 or src_val >= int(g["price"]):\n'
-              '                            self._reply(200, b\'{"ok": false, "error": "range"}\')\n'
-              '                            return\n'
-              '                    extra_stars = max(0, stake)\n'
-              '                    total_stake = src_val + extra_stars\n'
-              '                    if total_stake < UPG_MIN or total_stake > cap_price:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "range"}\')\n'
-              '                        return\n'
-              '                    if int(me.get("stars", 0) or 0) < extra_stars:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "stars"}\')\n'
-              '                        return\n'
-              '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
-              '                        return\n'
-              '                    if src_item:\n'
-              '                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])\n'
-              '                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))\n'
-              '                    seed = secrets.token_hex(16)\n'
-              '                    msg_roll = f"{uid}:{gid}:{use_uid}:{total_stake}:{time.time_ns()}"\n'
-              '                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n'
-              '                    win = roll < chance\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars\n'
-              '                    won_item = _inv_add_item(me, gid) if win else None\n'
-              '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
-              '                    inv_out = list(me["inv"])\n'
-              '                    me["ts"] = time.time()\n'
-              '                    save_players(immediate=True)\n'
-              '                    stars = me["stars"]\n'
-              '                    ghash = hashlib.sha256(seed.encode()).hexdigest()\n'
-              '                    stake = total_stake\n'
-              '                    _pass_add_xp(uid, total_stake * 0.2)'
-          )
-          b = must_replace(b, old_roll, new_roll, "upgrade roll with inventory item")
-
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # ---------- 2. index.html ----------
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          # Фикс x.gid и приём серверного inv в syncToServer()
-          h = must_replace(
-              h,
-              "gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.g||x.id):x).filter(Boolean)",
-              "gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.gid||x.g||x.id):x).filter(Boolean)",
-              "syncToServer x.gid",
-          )
-          h = must_replace(
-              h,
-              "if(d.you.best>(state.best||0))state.best=d.you.best;",
-              "if(d.you.best>(state.best||0))state.best=d.you.best;\nif(Array.isArray(d.you.inv))state.inv=d.you.inv;",
-              "syncToServer accept server inv",
-          )
-
-          # Добавляем селектор предмета из инвентаря в карточку #v827-card
-          h = must_replace(
-              h,
-              '      <div id="v827-card">\n'
-              '        <input id="v827-input" type="number" inputmode="numeric" min="1" max="90" value="1" placeholder="Введите звёзды (1–90)"/>',
-              '      <div id="v827-card">\n'
-              '        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#cbd5e1;font-weight:700">\n'
-              '          <span>Предмет-ставка:</span>\n'
-              '          <select id="v827-use-item" style="flex:1;height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#0b1022;color:#fff;padding:0 8px;font-size:13px;font-weight:700"></select>\n'
-              '        </div>\n'
-              '        <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>',
-              "v827 use item selector html",
-          )
-
-          # Подключаем логику выбора предмета-ставки в v827 JS
-          h = must_replace(
-              h,
-              "  let selectedGid = GIFTS[0].gid;",
-              '  let selectedGid = GIFTS[0].gid;\n  let useItemUid = "";',
-              "v827 useItemUid state",
-          )
-
-          old_match = (
-              "  function matchTier(stake) {\n"
-              "    const ok = GIFTS.filter((g) => stake <= maxForPrice(g.price));\n"
-              "    const pool = ok.length ? ok : GIFTS.filter((g) => g.price === 120);\n"
-              "    const best = Math.min(...pool.map((g) => g.price));\n"
-              "    return pool.filter((g) => g.price === best);\n"
-              "  }\n\n"
-              "  function currentStake() {\n"
-              '    const raw = parseInt($("v827-input").value, 10);\n'
-              "    if (!Number.isFinite(raw) || raw < 1) return 1;\n"
-              "    return Math.min(MAX_STAKE, raw);\n"
-              "  }"
-          )
-          new_match = (
-              "  function activeSrcItem() {\n"
-              "    if (!useItemUid) return null;\n"
-              "    const inv = getInv();\n"
-              "    for (let i = 0; i < inv.length; i++) {\n"
-              "      const raw = inv[i];\n"
-              '      const isObj = raw && typeof raw === "object";\n'
-              "      const uid = String(isObj && raw.uid ? raw.uid : i);\n"
-              "      if (uid !== useItemUid) continue;\n"
-              "      const gid = String(isObj ? raw.gid : raw);\n"
-              '      const meta = GIFTS.find((g) => g.gid === gid) || { name: "Подарок", price: 18, emoji: "🎁" };\n'
-              "      return isObj ? Object.assign({}, meta, raw, { uid, gid }) : Object.assign({ uid, gid }, meta);\n"
-              "    }\n"
-              '    useItemUid = "";\n'
-              "    return null;\n"
-              "  }\n\n"
-              "  function matchTier(stake, minPrice) {\n"
-              "    const mp = Number(minPrice || 0);\n"
-              "    const ok = GIFTS.filter((g) => g.price > mp && stake <= maxForPrice(g.price));\n"
-              "    const fallback = GIFTS.filter((g) => g.price > mp);\n"
-              "    const pool = ok.length ? ok : (fallback.length ? fallback : GIFTS.filter((g) => g.price === 120));\n"
-              "    const best = Math.min(...pool.map((g) => g.price));\n"
-              "    return pool.filter((g) => g.price === best);\n"
-              "  }\n\n"
+          old_fn = (
               "  function currentExtraStars() {\n"
               "    const src = activeSrcItem();\n"
               '    const raw = parseInt($("v827-input").value, 10);\n'
               "    const floorVal = src ? 0 : 1;\n"
               "    if (!Number.isFinite(raw) || raw < floorVal) return floorVal;\n"
               "    return Math.min(MAX_STAKE, raw);\n"
-              "  }\n\n"
-              "  function currentStake() {\n"
-              "    const src = activeSrcItem();\n"
-              "    return Math.min(MAX_STAKE, (src ? Number(src.price || 0) : 0) + currentExtraStars());\n"
               "  }"
           )
-          h = must_replace(h, old_match, new_match, "v827 trade-up math")
-
-          old_render_head = (
-              "  function render() {\n"
-              "    const stake = currentStake();\n"
-              "    const tier = matchTier(stake);\n"
-              "    if (!tier.some((g) => g.gid === selectedGid)) selectedGid = tier[0].gid;\n"
-              "    const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
-              "    const cap = maxForPrice(g.price);\n"
-              "    const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));\n"
-              "    const mult = (g.price / stake).toFixed(2);\n\n"
-              '    $("v827-bal").textContent = getStars() + " ⭐";\n'
-              '    $("v827-t-inv").textContent = "Инвентарь (" + getInv().length + ")";\n'
-              '    $("v827-emoji").textContent = g.emoji;\n'
-              '    $("v827-chance").textContent = (chance * 100).toFixed(1) + "%";\n'
-              '    $("v827-sub").textContent = g.name + " · " + g.price + " ⭐";\n'
-              '    $("v827-meta").textContent =\n'
-              '      "Множитель ×" + mult + " · Лимит 75%: до " + cap + " ⭐ (ввод 1–" + MAX_STAKE + ")";\n'
-              '    $("v827-roll").textContent = "Крутить за " + stake + " ⭐";'
-          )
-          new_render_head = (
-              "  function syncUseItemSelect() {\n"
-              '    const sel = $("v827-use-item");\n'
-              "    if (!sel) return;\n"
-              "    const eligible = [];\n"
-              "    getInv().forEach((raw, i) => {\n"
-              '      const isObj = raw && typeof raw === "object";\n'
-              "      const gid = String(isObj ? raw.gid : raw);\n"
-              '      const meta = GIFTS.find((x) => x.gid === gid) || { name: "Подарок", price: 18, emoji: "🎁" };\n'
-              "      const it = isObj ? Object.assign({}, meta, raw, { gid }) : Object.assign({ uid: String(i), gid }, meta);\n"
-              "      if (Number(it.price || 0) > 0 && Number(it.price || 0) < 120) eligible.push(it);\n"
-              "    });\n"
-              '    const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");\n'
-              "    if (sel.dataset.sig !== sig) {\n"
-              "      sel.dataset.sig = sig;\n"
-              '      sel.innerHTML = \'<option value="">Только звёзды</option>\';\n'
-              "      eligible.forEach((x) => {\n"
-              '        const o = document.createElement("option");\n'
-              "        o.value = x.uid;\n"
-              '        o.textContent = x.emoji + " " + x.name + " (" + x.price + " ⭐)";\n'
-              "        sel.appendChild(o);\n"
-              "      });\n"
-              "    }\n"
-              '    sel.value = eligible.some((x) => x.uid === useItemUid) ? useItemUid : "";\n'
-              "    useItemUid = sel.value;\n"
-              "  }\n\n"
-              "  function render() {\n"
-              "    syncUseItemSelect();\n"
+          new_fn = (
+              "  function currentExtraStars() {\n"
               "    const src = activeSrcItem();\n"
-              "    const extra = currentExtraStars();\n"
-              "    const stake = currentStake();\n"
-              "    const tier = matchTier(stake, src ? src.price : 0);\n"
-              "    if (!tier.some((g) => g.gid === selectedGid)) selectedGid = tier[0].gid;\n"
-              "    const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
-              "    const cap = maxForPrice(g.price);\n"
-              "    const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));\n"
-              "    const mult = (g.price / Math.max(1, stake)).toFixed(2);\n\n"
-              '    $("v827-bal").textContent = getStars() + " ⭐";\n'
-              '    $("v827-t-inv").textContent = "Инвентарь (" + getInv().length + ")";\n'
-              '    $("v827-emoji").textContent = g.emoji;\n'
-              '    $("v827-chance").textContent = (chance * 100).toFixed(1) + "%";\n'
-              '    $("v827-sub").textContent = g.name + " · " + g.price + " ⭐";\n'
-              '    $("v827-meta").textContent =\n'
-              '      "Множитель ×" + mult + " · Лимит 75%: до " + cap + " ⭐ (ставка " + stake + " ⭐)";\n'
-              '    $("v827-roll").textContent = src\n'
-              '      ? ("Апгрейд " + src.emoji + (extra > 0 ? " + " + extra + " ⭐" : ""))\n'
-              '      : ("Крутить за " + extra + " ⭐");'
+              "    const srcPrice = src ? Number(src.price || 0) : 0;\n"
+              "    const maxExtra = Math.max(0, MAX_STAKE - srcPrice);\n"
+              '    const raw = parseInt($("v827-input").value, 10);\n'
+              "    const floorVal = src ? 0 : 1;\n"
+              "    if (!Number.isFinite(raw) || raw < floorVal) return floorVal;\n"
+              "    return Math.min(maxExtra, raw);\n"
+              "  }"
           )
-          h = must_replace(h, old_render_head, new_render_head, "v827 render trade-up")
+          if old_fn not in h and new_fn not in h:
+              raise RuntimeError("Pattern not found: currentExtraStars")
+          h = h.replace(old_fn, new_fn)
 
-          old_roll_call = (
-              "    const stake = currentStake();\n"
-              "    const tier = matchTier(stake);\n"
-              "    const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
-              "    if (getStars() < stake) {"
-          )
-          new_roll_call = (
-              "    const src = activeSrcItem();\n"
-              "    const extra = currentExtraStars();\n"
-              "    const stake = currentStake();\n"
-              "    const tier = matchTier(stake, src ? src.price : 0);\n"
-              "    const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
-              "    if (getStars() < extra) {"
-          )
-          h = must_replace(h, old_roll_call, new_roll_call, "v827 roll balance check for extra stars")
-
-          h = must_replace(
-              h,
-              "body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId }),",
-              'body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", reqId }),',
-              "v827 send use_item_uid in roll",
+          h = h.replace(
+              'const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");',
+              'const sig = eligible.map((x) => x.uid + ":" + x.gid + ":" + x.price).join(",");',
           )
 
-          h = must_replace(
-              h,
-              '  $("v827-input").addEventListener("input", render);',
-              '  $("v827-input").addEventListener("input", render);\n'
-              '  $("v827-use-item").addEventListener("change", (e) => {\n'
-              "    useItemUid = e.target.value;\n"
-              '    if (useItemUid) $("v827-input").value = "0";\n'
-              '    else if ((parseInt($("v827-input").value, 10) || 0) < 1) $("v827-input").value = "1";\n'
-              "    render();\n"
-              "  });",
-              "v827 use-item change listener",
-          )
-
-          # Проверка синтаксиса всех inline <script>
           script_close = "<" + "/script>"
-          js_checked = 0
           for attrs, body in re.findall(
               r"<script(\s[^>]*)?>(.*?)" + script_close,
               h,
@@ -358,18 +87,17 @@ jobs:
                   tpath = Path(tmp.name)
               try:
                   subprocess.run(["node", "--check", str(tpath)], check=True)
-                  js_checked += 1
               finally:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Upgrade trade-up compiled | js blocks checked: {js_checked}")
+          print("OK | Upgrade extra stars cap fixed")
           PY
 
-      - name: Commit Upgrade trade-up
+      - name: Commit fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(upgrade): allow trading up inventory gifts with optional star top-up"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(upgrade): clamp extra stars to MAX_STAKE minus source gift price"
           git push
