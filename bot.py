@@ -223,7 +223,7 @@ def _upg_stats_norm(player_rec):
 
 UPG_MIN = 1
 UPG_MAX = 90
-UPG_EDGE = 1.0
+UPG_EDGE = 0.94
 UPGRADE_GIFTS = {
     "5170233102089322756": {"name": "Мишка 🧸",      "price": 18,  "emoji": "🧸"},
     "5170145012310081615": {"name": "Сердечко 💝",   "price": 18,  "emoji": "💝"},

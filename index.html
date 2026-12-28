@@ -8395,6 +8395,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   window.__v827Ready = 1;
 
   const MAX_RATIO = 0.75;
+  const UPG_EDGE = 0.94;
   const MIN_CHANCE = 0.01;
   const MAX_CHANCE = 0.75;
   const CIRC = 2 * Math.PI * 96;
@@ -8544,7 +8545,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     if (!tier.some((g) => g.gid === selectedGid)) selectedGid = tier[0].gid;
     const g = tier.find((x) => x.gid === selectedGid) || tier[0];
     const cap = maxForPrice(g.price);
-    const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
+    const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE));
     const mult = (g.price / Math.max(1, stake)).toFixed(2);
 
     $("v827-bal").textContent = getStars() + " ⭐";
@@ -8952,7 +8953,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     const stake = currentStake();
     const tier = matchTier(stake, src ? src.price : 0);
     const g = tier.find((x) => x.gid === selectedGid) || tier[0];
-    const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
+    const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE));
     const arc = $('v827-arc');
     if (arc) arc.setAttribute('stroke', v829RiskColor(ch));
     const evEl = $('v829-ev');
@@ -9148,7 +9149,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       }
       const evEl = $('v829-ev');
       if (evEl) {
-        const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
+        const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE));
         const win3 = ((1 - Math.pow(1 - ch, 3)) * 100).toFixed(1);
         evEl.textContent += ' · Шанс за 3 попытки: ' + win3 + '%';
       }
@@ -9243,7 +9244,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const stake = currentStake();
       const tier = matchTier(stake, src ? src.price : 0);
       const g = tier.find((x) => x.gid === selectedGid) || tier[0];
-      const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)));
+      const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / Math.max(1, g.price)) * UPG_EDGE));
       const dot = $('v831-edge-dot');
       if (dot) dot.style.transform = 'rotate(' + ((v830ArcBase + ch * 360) % 360).toFixed(2) + 'deg)';
     };
@@ -9337,7 +9338,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const stake = currentStake();
       const tier = matchTier(stake, src ? src.price : 0);
       const g = tier.find((x) => x.gid === selectedGid) || tier[0];
-      const p = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)));
+      const p = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / Math.max(1, g.price)) * UPG_EDGE));
       const sigma = Math.sqrt(p * (1 - p)) * g.price;
       const s = v828State.stats || {};
       const wLow = v833WilsonLow(Number(s.wins || 0), Number(s.rolls || 0));
@@ -9363,6 +9364,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const copyBtn = $('v829-copy-proof');
       const copyWrap = copyBtn && copyBtn.parentElement;
       [
+        document.querySelector('#v827-card .v828-tools'),
         $('v829-ev'),
         seedRow,
         $('v827-fair'),
