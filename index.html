@@ -6752,7 +6752,8 @@ maskAllBalancesNow();
     try {
       const r = await apiPost("/api/crash/state", { initData: getInitData() });
       if (r && r.ok) {
-        srvOffset = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);
+        const _rawOff = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);
+        srvOffset = srvOffset === 0 || Math.abs(_rawOff - srvOffset) > 1500 ? _rawOff : Math.round(srvOffset * 0.75 + _rawOff * 0.25);
         sched = Array.isArray(r.schedule) ? r.schedule : [];
         curCommit = r.commit || curCommit;
         lastProof = r.lastProof || lastProof;
@@ -6933,7 +6934,7 @@ maskAllBalancesNow();
     const glowHue = isCrashPhase ? 350 : Math.min(315, 192 + Math.log(Math.max(1, liveMult)) * 38);
 
     c.save();
-    if (nowP < shakeUntil) {
+    if (nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);
     }
 
@@ -7229,6 +7230,121 @@ maskAllBalancesNow();
       }
     });
     setInterval(() => { if (active) c840PaintMath(); }, 1000);
+  }
+
+  if (!window.__c841Ready) {
+    window.__c841Ready = 1;
+    window.__c840Final = 200;
+    let c841ClearArm = 0;
+    function c841SyncPrefs() {
+      const stEl = document.getElementById("c8-stake");
+      const avEl = document.getElementById("c8-auto-val");
+      const chk = document.getElementById("c8-auto-chk");
+      try {
+        const svSt = parseInt(localStorage.getItem("c8Stake") || "", 10);
+        if (stEl && Number.isFinite(svSt)) stEl.value = String(Math.max(MIN_BET, Math.min(MAX_BET, svSt)));
+        const svAuto = localStorage.getItem("c8AutoOn");
+        if (svAuto === "0" || svAuto === "1") {
+          autoOn = svAuto === "1";
+          if (chk) { chk.classList.toggle("on", autoOn); chk.textContent = autoOn ? "✓" : ""; }
+        }
+        const svVal = parseFloat(localStorage.getItem("c8AutoVal") || "");
+        if (Number.isFinite(svVal) && svVal >= 1.1 && svVal <= 24.99) {
+          autoTarget = Math.round(svVal * 100) / 100;
+          if (avEl) avEl.value = autoTarget.toFixed(2);
+        }
+      } catch (_) {}
+    }
+    function c841MountControls() {
+      const panel = document.querySelector("#c8-shell .c8-panel");
+      const cta = document.getElementById("c8-cta");
+      const feed = document.querySelector("#c8-shell .c8-feed");
+      const stEl = document.getElementById("c8-stake");
+      if (stEl && !stEl.dataset.c841) {
+        stEl.dataset.c841 = "1";
+        stEl.addEventListener("input", () => {
+          const clean = String(stEl.value || "").replace(/\D+/g, "");
+          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;
+          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}
+        });
+        stEl.addEventListener("keydown", (e) => {
+          if (isPlaced && fsm === 'BETTING') return;
+          const cur = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl.value, 10) || MIN_BET));
+          if (e.key === "ArrowUp") { e.preventDefault(); stEl.value = String(Math.min(MAX_BET, cur + 1)); updateCta(); }
+          else if (e.key === "ArrowDown") { e.preventDefault(); stEl.value = String(Math.max(MIN_BET, cur - 1)); updateCta(); }
+        });
+      }
+      const tog = document.getElementById("c8-auto-toggle");
+      if (tog && !tog.dataset.c841) {
+        tog.dataset.c841 = "1";
+        tog.addEventListener("click", () => { try { localStorage.setItem("c8AutoOn", autoOn ? "1" : "0"); } catch (_) {} });
+      }
+      if (panel && cta && !document.getElementById("c841-repeat")) {
+        const rep = document.createElement("button");
+        rep.id = "c841-repeat"; rep.type = "button"; rep.className = "c8-mini";
+        rep.textContent = "Повторить прошлую ставку";
+        rep.onclick = () => {
+          const last = myBets[0];
+          if (!last || !stEl) return;
+          stEl.value = String(Math.max(MIN_BET, Math.min(MAX_BET, Number(last.amt) || MIN_BET)));
+          try { localStorage.setItem("c8Stake", stEl.value); } catch (_) {}
+          tgHaptic("light"); updateCta();
+        };
+        panel.insertBefore(rep, cta);
+      }
+      if (feed && !document.getElementById("c841-bank")) {
+        const bk = document.createElement("div");
+        bk.id = "c841-bank";
+        bk.style.cssText = "display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#93a8cf;font-weight:800;padding:0 2px;font-variant-numeric:tabular-nums";
+        feed.insertBefore(bk, document.getElementById("c8-list"));
+      }
+      const sh = document.getElementById("c8-shell");
+      if (sh) {
+        sh.setAttribute("role", "dialog");
+        sh.setAttribute("aria-label", "Режим Краш");
+      }
+      const ariaMap = { "c8-btn-sfx": "Звук", "c8-btn-str": "Режим стримера", "c8-btn-fair": "Проверка честности", "c8-btn-exit": "Выход" };
+      Object.keys(ariaMap).forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute("aria-label", ariaMap[id]);
+      });
+    }
+    function c841PaintBank() {
+      const bk = document.getElementById("c841-bank");
+      const stEl = document.getElementById("c8-stake");
+      if (stEl) stEl.disabled = fsm === "BETTING" && isPlaced;
+      if (!bk) return;
+      if (feedTab === "mine") {
+        const armed = Date.now() < c841ClearArm;
+        bk.textContent = "Записей: " + myBets.length;
+        if (myBets.length) {
+          const cb = document.createElement("button");
+          cb.type = "button"; cb.className = "c8-mini"; cb.style.padding = "3px 7px";
+          cb.textContent = armed ? "Точно очистить?" : "Очистить";
+          cb.onclick = () => {
+            if (Date.now() >= c841ClearArm) { c841ClearArm = Date.now() + 4000; c841PaintBank(); return; }
+            c841ClearArm = 0; myBets = [];
+            try { localStorage.removeItem(MY_HIST_KEY); } catch (_) {}
+            renderFeed(); c841PaintBank();
+          };
+          bk.appendChild(cb);
+        }
+      } else {
+        const tot = liveRows.reduce((a, x) => a + Number(x.amt || 0), 0);
+        const wonCnt = liveRows.filter((x) => x.cash).length;
+        bk.textContent = "Игроков: " + liveRows.length + " (забрали " + wonCnt + ") · Банк: " + tot + " ⭐";
+      }
+    }
+    const prevOpen841 = window.openCrash;
+    window.openCrash = function () {
+      prevOpen841.apply(this, arguments);
+      c841SyncPrefs();
+      c841MountControls();
+      c841PaintBank();
+    };
+    const prevFeed841 = renderFeed;
+    renderFeed = function () { prevFeed841.apply(this, arguments); c841PaintBank(); };
+    setInterval(() => { if (active) c841PaintBank(); }, 600);
   }
 })();
 /* @V800:CRASH:JS:END */

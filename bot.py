@@ -3741,7 +3741,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(200, json.dumps({"ok": False, "error": "pending", "message": "Раунд ещё не завершён"}, ensure_ascii=False).encode("utf-8"))
                     return
                 pf = cr_proof_of(v_idx)
-                self._reply(200, json.dumps({"ok": True, "version": "v840", "idx": v_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))
+                _dig = hashlib.sha256(f"crash_v3:{pf['proof']}".encode()).hexdigest()
+                _rv = int(_dig[:12], 16) / float(0x1000000000000)
+                _band_idx = next((bi for bi, (top, _lo, _hi) in enumerate(CRASH_BANDS) if _rv < top), len(CRASH_BANDS) - 1)
+                self._reply(200, json.dumps({"ok": True, "version": "v841", "idx": v_idx, "band": _band_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if user:
@@ -3758,7 +3761,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
 
             elif self.path.startswith("/api/crash/bet"):
-                user = validate_init_data(data.get("initData", ""))
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
@@ -3811,7 +3814,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
             elif self.path.startswith("/api/crash/cashout"):
-                user = validate_init_data(data.get("initData", ""))
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
@@ -3845,8 +3848,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                     rd = CRASH_BETS.get(idx)
                     b = rd.get(uid) if rd else None
                     me = PLAYERS.get(uid)
+                    if b and b.get("cash") is not None and me:
+                        _rq = str(data.get("reqId") or "").strip()[:64]
+                        _prev_c = (me.get("crashLastCash") or {}).get(_rq)
+                        if isinstance(_prev_c, dict):
+                            self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))
+                            return
                     if not b or b.get("cash") is not None or not me:
-                        self._reply(200, b'{"ok": false, "error": "nobet"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "nobet", "message": "Нет активной ставки в раунде"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if seen >= 1.0:
                         mx = min(seen, m)
@@ -3875,8 +3884,19 @@ class ApiHandler(BaseHTTPRequestHandler):
                         daemon=True
                     ).start()
                     push_live_win("stars", f"+{win_f} ⭐", "⭐", u_f)
-                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
-                                             "stars": stars}).encode("utf-8"))
+                _c_resp = {"ok": True, "win": win, "mult": mx, "stars": stars, "wallet": stars}
+                _rq_s = str(data.get("reqId") or "").strip()[:64]
+                if _rq_s:
+                    with LOCK:
+                        _mp = PLAYERS.get(uid)
+                        if _mp is not None:
+                            _cm = dict(_mp.get("crashLastCash") or {})
+                            _cm[_rq_s] = _c_resp
+                            if len(_cm) > 12:
+                                for _ok in list(_cm.keys())[:-12]:
+                                    _cm.pop(_ok, None)
+                            _mp["crashLastCash"] = _cm
+                self._reply(200, json.dumps(_c_resp, ensure_ascii=False).encode("utf-8"))
 
             elif self.path.startswith("/api/ach/claim"):
                 user = validate_init_data(data.get("initData", ""))
