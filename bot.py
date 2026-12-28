@@ -3069,6 +3069,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "winIdx": 28,
                     "odds": [{"v": v, "p": round(w * 100, 2)} for w, v in table],
                 }).encode("utf-8"))
+            elif self.path.startswith("/api/upgrade/history"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid) or {}
+                    hist = list(me.get("upgHist", []) or [])[:30]
+                    stats = dict(_upg_stats_norm(me)) if me else {}
+                self._reply(200, json.dumps({"ok": True, "hist": hist, "stats": stats}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/commit"):
                 user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user:
@@ -3100,7 +3111,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     norm = _inv_norm_list(me.get("inv", []))
                     keep, sold_sum, sold_cnt = [], 0, 0
                     for it in norm:
-                        pr = int(it.get("price") or _upg_item_meta(it["gid"])["price"])
+                        pr = int(_upg_item_meta(it["gid"])["price"] or it.get("price") or 0)
                         if pr > 0:
                             sold_sum += pr
                             sold_cnt += 1
@@ -3131,7 +3142,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not g:
                     self._reply(200, b'{"ok": false, "error": "gift"}')
                     return
-                cap_price = min(UPG_MAX, max(1, int(g["price"] * 0.75)))
+                cap_price = min(UPG_MAX, max(1, (max(0, int(g["price"])) * 3) // 4))
                 with LOCK:
                     me = PLAYERS.get(uid)
                     if not me:
@@ -3161,7 +3172,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "rate"}')
                         return
                     if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId
-                        self._reply(200, b'{"ok": false, "error": "duplicate"}')
+                        _req_key = str(data.get("reqId") or "").strip()[:64]
+                        _cached = (me.get("upgLastByReq") or {}).get(_req_key)
+                        if isinstance(_cached, dict):
+                            self._reply(200, json.dumps(_cached, ensure_ascii=False).encode("utf-8"))
+                            return
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Попытка уже обработана"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if src_item:
                         _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])
@@ -3211,14 +3227,28 @@ class ApiHandler(BaseHTTPRequestHandler):
                         kwargs={"extra": f"🎁 Подарок: <b>{esc(g['name'])}</b>", "img": "upgrade",
                                 "meta": {"chance": round(chance * 100, 1)}}
                     ).start()
-                self._reply(200, json.dumps({"ok": True, "win": win,
-                                             "roll": roll,
-                                             "chance": round(chance * 100, 2),
-                                             "mult": round(g["price"] / stake, 2),
-                                             "gift": {"id": gid, "name": g["name"],
-                                                      "emoji": g["emoji"], "price": g["price"]},
-                                             "stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash, "nextCommit": next_commit, "nonce": nonce, "canonical": canonical, "stats": upg_stats_out, "hist": upg_hist_out},
-                                            ensure_ascii=False).encode("utf-8"))
+                _roll_resp = {
+                    "ok": True, "win": win, "roll": roll,
+                    "chance": round(chance * 100, 2),
+                    "mult": round(g["price"] / stake, 2),
+                    "gift": {"id": gid, "name": g["name"], "emoji": g["emoji"], "price": g["price"]},
+                    "stars": stars, "inv": inv_out, "item": won_item,
+                    "seed": seed, "hash": ghash, "nextCommit": next_commit,
+                    "nonce": nonce, "canonical": canonical,
+                    "stats": upg_stats_out, "hist": upg_hist_out,
+                }
+                _req_save = str(data.get("reqId") or "").strip()[:64]
+                if _req_save:
+                    with LOCK:
+                        _mp = PLAYERS.get(uid)
+                        if _mp is not None:
+                            _lmap = dict(_mp.get("upgLastByReq") or {})
+                            _lmap[_req_save] = _roll_resp
+                            if len(_lmap) > 12:
+                                for _ok in list(_lmap.keys())[:-12]:
+                                    _lmap.pop(_ok, None)
+                            _mp["upgLastByReq"] = _lmap
+                self._reply(200, json.dumps(_roll_resp, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/inv/sell"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -3237,7 +3267,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not picked:
                         self._reply(200, b'{"ok": false, "error": "nogift"}')
                         return
-                    price = int(picked.get("price") or _upg_item_meta(picked["gid"])["price"])
+                    price = int(_upg_item_meta(picked["gid"])["price"] or picked.get("price") or 0)
                     if price <= 0:
                         me["inv"].append(picked)
                         self._reply(200, b'{"ok": false, "error": "noprice"}')

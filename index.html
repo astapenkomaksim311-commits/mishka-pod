@@ -8268,6 +8268,16 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 #v828-hist{margin-top:10px;display:flex;flex-direction:column;gap:5px}
 .v828-hrow{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.09);background:#10172e;color:#e2e8f0;font-size:11px;font-weight:700;text-align:left}
 .v828-hrow.win{border-color:rgba(34,197,94,.42);background:rgba(20,83,45,.28)}
+#v827-arc{transition:stroke-dasharray .2s ease,stroke .2s ease}
+#v827-wheel.flash-win svg{filter:drop-shadow(0 0 18px rgba(34,197,94,.85))}
+#v827-wheel.flash-miss svg{filter:drop-shadow(0 0 18px rgba(248,113,113,.75))}
+.v829-ev{text-align:center;font-size:11px;color:#94a3b8;margin:-4px 0 8px;font-variant-numeric:tabular-nums}
+.v829-inv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.v829-fbtn{height:28px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#121a33;color:#cbd5e1;font-size:11px;font-weight:800}
+.v829-fbtn.on{background:#16a34a;border-color:#22c55e;color:#052e16}
+.v829-copy{margin-top:4px;border:1px solid rgba(255,255,255,.14);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 9px;font-size:10px;font-weight:700}
+@media (max-width:360px){#v827-wheel,#v827-wheel svg{width:202px;height:202px}#v827-center{inset:28px}}
+@media (prefers-reduced-motion:reduce){#v827-arc{transition:none}}
 </style>
 <div id="v827-upg">
   <div id="v827-top">
@@ -8287,6 +8297,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         <svg viewBox="0 0 220 220">
           <circle cx="110" cy="110" r="96" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>
           <circle id="v827-arc" cx="110" cy="110" r="96" fill="none" stroke="#22c55e" stroke-width="14" transform="rotate(-90 110 110)"/>
+          <line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(0 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(36 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(72 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(108 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(144 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(180 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(216 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(252 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(288 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(324 110 110)"/>
         </svg>
         <div id="v827-needle-wrap"><div id="v827-needle"></div></div>
         <div id="v827-center">
@@ -8296,6 +8307,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         </div>
       </div>
       <div id="v827-meta">Множитель ×18.00 · Лимит 75%: до 13 ⭐</div>
+      <div id="v829-ev" class="v829-ev"></div>
       <div id="v827-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#cbd5e1;font-weight:700">
           <span>Предмет-ставка:</span>
@@ -8325,6 +8337,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       <button id="v827-roll" type="button">Крутить за 1 ⭐</button>
       <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
       <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
+      <div style="text-align:center"><button id="v829-copy-proof" class="v829-copy" type="button" style="display:none">Копировать JSON-доказательство</button></div>
       <div id="v828-stats" class="v828-stats"></div>
       <div id="v828-hist"></div>
     </div>
@@ -8724,8 +8737,14 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         if (d.nextCommit) v828State.commit = d.nextCommit;
         if (d.nonce != null) v828State.nonce = d.nonce;
         v828PaintMeta();
+        v829LastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, roll: d.roll, chance: d.chance, win: d.win };
+        if (cpBtn) cpBtn.style.display = 'inline-block';
+        v829PlayTick(!!d.win);
+        const wh = $('v827-wheel');
+        if (wh) { wh.classList.remove('flash-win', 'flash-miss'); void wh.offsetWidth; wh.classList.add(d.win ? 'flash-win' : 'flash-miss'); setTimeout(() => wh.classList.remove('flash-win', 'flash-miss'), 900); }
         if (fairEl && d.hash && d.seed) {
-          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";
+          fairEl.textContent = 'SHA-256: ' + String(d.hash).slice(0, 14) + '… · seed: ' + String(d.seed).slice(0, 14) + '…';
+          if (d.canonical) v829VerifyHmac(d.seed, d.canonical, d.roll).then((okH) => { if (okH === true) fairEl.textContent += ' · HMAC ✓'; });
         }
         render();
         renderInv();
@@ -8842,6 +8861,165 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       render();
     };
   });
+
+  let v829Filter = 0, v829Sort = 'desc', v829SellAllArm = 0, v829LastProof = null;
+  function v829RiskColor(ch) {
+    if (ch >= 0.4) return '#22c55e';
+    if (ch >= 0.15) return '#22d3ee';
+    if (ch >= 0.05) return '#f59e0b';
+    return '#fb7185';
+  }
+  function v829PlayTick(accent) {
+    try {
+      const p7 = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}');
+      const vol = p7.sfxVol == null ? 60 : Number(p7.sfxVol);
+      if (vol <= 0 || typeof getAudio !== 'function') return;
+      const ac = getAudio();
+      if (!ac || ac.state !== 'running') return;
+      const o = ac.createOscillator(), gn = ac.createGain();
+      o.type = accent ? 'triangle' : 'sine';
+      o.frequency.value = accent ? 1180 : 760;
+      gn.gain.setValueAtTime(0.0001, ac.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.03 * (vol / 100), ac.currentTime + 0.004);
+      gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.04);
+      o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.045);
+    } catch (_) {}
+  }
+  async function v829VerifyHmac(seed, canonical, expectedRoll) {
+    if (!(window.crypto && crypto.subtle)) return null;
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(canonical)));
+    const hex = Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const r = parseInt(hex.slice(0, 12), 16) / 0x1000000000000;
+    return Math.abs(r - Number(expectedRoll || 0)) < 1e-4;
+  }
+  const v829OrigRender = render;
+  render = function () {
+    v829OrigRender();
+    const src = activeSrcItem();
+    const stake = currentStake();
+    const tier = matchTier(stake, src ? src.price : 0);
+    const g = tier.find((x) => x.gid === selectedGid) || tier[0];
+    const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
+    const arc = $('v827-arc');
+    if (arc) arc.setAttribute('stroke', v829RiskColor(ch));
+    const evEl = $('v829-ev');
+    if (evEl) {
+      const ev = (ch * g.price).toFixed(1);
+      const miss3 = (Math.pow(1 - ch, 3) * 100).toFixed(1);
+      evEl.textContent = 'EV: ' + ev + ' ⭐ · Безубыт.: ' + (ch * 100).toFixed(1) + '% · 3 промаха подряд: ' + miss3 + '%';
+    }
+  };
+  renderInv = function () {
+    const box = $('v827-inv');
+    box.innerHTML = '';
+    const rawAll = getInv().map((raw, idx) => {
+      const isObj = raw && typeof raw === 'object';
+      const gid = String(isObj ? raw.gid : raw);
+      const meta = GIFTS.find((g) => g.gid === gid) || { name: 'Подарок', price: 18, emoji: '🎁' };
+      return isObj ? Object.assign({}, meta, raw, { gid, _idx: idx }) : Object.assign({ uid: String(idx), gid, _idx: idx }, meta);
+    });
+    $('v827-t-inv').textContent = 'Инвентарь (' + rawAll.length + ')';
+    const totalVal = rawAll.reduce((a, x) => a + Number(x.price || 0), 0);
+    const bar = document.createElement('div');
+    bar.className = 'v829-inv-bar';
+    [0, 18, 30, 60, 120].forEach((pr) => {
+      const fb = document.createElement('button');
+      fb.type = 'button';
+      fb.className = 'v829-fbtn' + (v829Filter === pr ? ' on' : '');
+      fb.textContent = pr === 0 ? ('Все (' + totalVal + ' ⭐)') : (pr + ' ⭐');
+      fb.onclick = () => { v829Filter = pr; renderInv(); };
+      bar.appendChild(fb);
+    });
+    const sb = document.createElement('button');
+    sb.type = 'button';
+    sb.className = 'v829-fbtn';
+    sb.textContent = v829Sort === 'desc' ? '↓ Цена' : '↑ Цена';
+    sb.onclick = () => { v829Sort = v829Sort === 'desc' ? 'asc' : 'desc'; renderInv(); };
+    bar.appendChild(sb);
+    if (rawAll.length > 0) {
+      const sa = document.createElement('button');
+      sa.type = 'button';
+      sa.className = 'v829-fbtn';
+      sa.disabled = spinning;
+      const armed = Date.now() < v829SellAllArm;
+      sa.textContent = armed ? ('Точно? +' + totalVal + ' ⭐') : 'Продать всё';
+      sa.onclick = async () => {
+        if (spinning) return;
+        if (Date.now() >= v829SellAllArm) { v829SellAllArm = Date.now() + 4000; renderInv(); return; }
+        v829SellAllArm = 0; sa.disabled = true;
+        try {
+          const r = await fetch('/api/inv/sell_all', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData() }) });
+          const d = await r.json();
+          if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); }
+        } catch (_) {}
+      };
+      bar.appendChild(sa);
+    }
+    box.appendChild(bar);
+    const list = rawAll.filter((x) => !v829Filter || Number(x.price) === v829Filter).sort((a, b) => v829Sort === 'desc' ? b.price - a.price : a.price - b.price);
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'text-align:center;color:#94a3b8;font-size:13px;padding:24px 0;font-weight:700';
+      empty.textContent = rawAll.length ? 'Нет предметов этой цены' : 'Инвентарь пуст';
+      box.appendChild(empty);
+      return;
+    }
+    list.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'v827-inv-item';
+      const left = document.createElement('div');
+      left.style.cssText = 'font-size:13px;font-weight:800';
+      left.textContent = item.emoji + ' ' + item.name + ' · ' + item.price + ' ⭐';
+      const btns = document.createElement('div');
+      btns.className = 'v827-inv-btns';
+      if (Number(item.price) < 120) {
+        const useB = document.createElement('button');
+        useB.type = 'button'; useB.className = 'v827-ib'; useB.disabled = spinning;
+        useB.textContent = 'В ставку';
+        useB.onclick = () => {
+          if (spinning) return;
+          useItemUid = String(item.uid);
+          $('v827-input').value = '0';
+          $('v827-t-upg').click();
+          render();
+        };
+        btns.appendChild(useB);
+      }
+      const sell = document.createElement('button');
+      sell.type = 'button'; sell.className = 'v827-ib'; sell.disabled = spinning;
+      sell.textContent = '+' + item.price + ' ⭐';
+      sell.onclick = async () => {
+        if (spinning) return;
+        sell.disabled = true;
+        try {
+          const r = await fetch('/api/inv/sell', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });
+          const d = await r.json();
+          if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); } else sell.disabled = false;
+        } catch (_) { sell.disabled = false; }
+      };
+      const wd = document.createElement('button');
+      wd.type = 'button'; wd.className = 'v827-ib'; wd.disabled = spinning;
+      wd.textContent = 'Вывести';
+      wd.onclick = async () => {
+        if (spinning) return;
+        wd.disabled = true;
+        try {
+          const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), type: 'gift', req: { type: 'gift', id: item.gid, gift: item.name }, item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });
+          const d = await r.json();
+          if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); } else wd.disabled = false;
+        } catch (_) { wd.disabled = false; }
+      };
+      btns.appendChild(sell); btns.appendChild(wd);
+      row.appendChild(left); row.appendChild(btns);
+      box.appendChild(row);
+    });
+  };
+  const cpBtn = $('v829-copy-proof');
+  if (cpBtn) cpBtn.onclick = () => { if (!v829LastProof) return; try { navigator.clipboard.writeText(JSON.stringify(v829LastProof)); cpBtn.textContent = 'Скопировано ✓'; setTimeout(() => { cpBtn.textContent = 'Копировать JSON-доказательство'; }, 1400); } catch (_) {} };
+  $('v827-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') roll(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && spinning && !spinTimer) { spinning = false; $('v827-roll').disabled = false; } });
   window.openUpgrade = () => { openV827(); v828FetchCommit(); };
   window.openUpgrade500 = window.openUpgrade;
   window.openUpgradeV6 = window.openUpgrade;
