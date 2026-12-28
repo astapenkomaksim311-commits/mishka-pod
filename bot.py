@@ -1252,7 +1252,8 @@ _CR_MULT_CACHE = {}
 def cr_mult_of(idx):
     if idx in _CR_MULT_CACHE:
         return _CR_MULT_CACHE[idx]
-    digest = hmac.new(CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256).hexdigest()
+    seed = hmac.new(CRASH_SECRET.encode(), f"round_seed_v3:{int(idx)}".encode(), hashlib.sha256).hexdigest()
+    digest = hashlib.sha256(f"crash_v3:{seed}".encode()).hexdigest()
     r = int(digest[:12], 16) / float(0x1000000000000)
     prev = 0.0
     res = 1.01
@@ -3713,7 +3714,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     n = 0
                 if n < TOPUP_MIN or n > TOPUP_MAX:
-                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
+                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Пополнение от 1 до 500 ⭐"}, ensure_ascii=False).encode("utf-8"))
                     return
                 try:
                     link = bot.create_invoice_link(
@@ -3729,6 +3730,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                     print("topup error:", e)
                     self._reply(200, b'{"ok": false}')
 
+            elif self.path.startswith("/api/crash/verify"):
+                try:
+                    v_idx = int(data.get("idx"))
+                except Exception:
+                    v_idx = -1
+                ms = int(time.time() * 1000)
+                cur_idx, _st = cr_anchor(ms)
+                if v_idx < 0 or v_idx >= cur_idx:
+                    self._reply(200, json.dumps({"ok": False, "error": "pending", "message": "Раунд ещё не завершён"}, ensure_ascii=False).encode("utf-8"))
+                    return
+                pf = cr_proof_of(v_idx)
+                self._reply(200, json.dumps({"ok": True, "version": "v840", "idx": v_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if user:
@@ -3763,7 +3776,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     amt = 0
                 if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:
-                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
+                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка в Краше от 1 до 500 ⭐"}, ensure_ascii=False).encode("utf-8"))
                     return
                 auto = data.get("auto")
                 if auto is not None:
@@ -3771,6 +3784,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)
                     except Exception:
                         auto = None
+                if not _rate_ok(f"cbet:{uid}", 0.4):
+                    self._reply(200, json.dumps({"ok": False, "error": "rate", "message": "Слишком часто — подожди 0.4 с"}, ensure_ascii=False).encode("utf-8"))
+                    return
                 with LOCK:
                     me = PLAYERS.get(uid)
                     if not me:
@@ -3779,9 +3795,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if int(me.get("stars", 0) or 0) < amt:
                         self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
+                    if not _claim_req_once(uid, data, f"crash_bet_{idx}"):
+                        self._reply(200, json.dumps({"ok": False, "error": "already", "message": "Ставка на этот раунд уже принята"}, ensure_ascii=False).encode("utf-8"))
+                        return
                     rd = CRASH_BETS.setdefault(idx, {})
                     if uid in rd:
-                        self._reply(200, b'{"ok": false, "error": "already"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "already", "message": "Ставка на этот раунд уже принята"}, ensure_ascii=False).encode("utf-8"))
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - amt
                     rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
@@ -3797,6 +3816,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
+                if not _rate_ok(f"ccash:{uid}", 0.2):
+                    self._reply(200, json.dumps({"ok": False, "error": "rate", "message": "Запрос уже обрабатывается"}, ensure_ascii=False).encode("utf-8"))
+                    return
                 ms = int(time.time() * 1000)
                 idx, ph, t, left, _prev = cr_phase(ms)
                 try:
