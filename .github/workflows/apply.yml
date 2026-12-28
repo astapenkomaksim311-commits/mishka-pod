@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Fix /promocode by replacing ENABLE_MIDDLEWARE with process_new_updates hook
+      - name: Add /addusers bulk ID importer and /api/sync tracking
         run: |
           python - <<'PY'
           import py_compile
@@ -30,61 +30,62 @@ jobs:
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          old_mw = "\n".join([
-              "try:",
-              "    telebot.apihelper.ENABLE_MIDDLEWARE = True",
-              "",
-              "    @bot.middleware_handler(update_types=['message', 'callback_query', 'pre_checkout_query', 'my_chat_member'])",
-              "    def _mw_track_every_user(bot_instance, update):",
-              "        fu = getattr(update, 'from_user', None)",
-              "        if fu and getattr(fu, 'id', None) and not getattr(fu, 'is_bot', False):",
-              "            _remember_user_id(fu.id)",
-              "        chat = getattr(update, 'chat', None)",
-              "        if chat and getattr(chat, 'type', '') == 'private' and getattr(chat, 'id', None):",
-              "            _remember_user_id(chat.id)",
-              "except Exception as _mwe:",
-              '    print("middleware track error:", _mwe)',
-          ])
+          marker = '@bot.message_handler(commands=["sendall", "send"])'
+          if marker not in b:
+              raise RuntimeError("Pattern not found: cmd_sendall")
 
-          new_hook = "\n".join([
-              "_orig_process_updates = bot.process_new_updates",
+          lines = [
+              '@bot.message_handler(commands=["addusers", "users"])',
+              "def cmd_addusers(message):",
+              "    if not message.from_user or message.from_user.id != ADMIN_ID:",
+              "        return",
+              "    _load_all_users()",
+              '    chunks = [message.text or ""]',
+              '    rep = getattr(message, "reply_to_message", None)',
+              "    if rep:",
+              '        chunks.append(getattr(rep, "text", None) or "")',
+              '        chunks.append(getattr(rep, "caption", None) or "")',
+              '        doc = getattr(rep, "document", None)',
+              "        if doc:",
+              "            try:",
+              "                info = bot.get_file(doc.file_id)",
+              '                chunks.append(bot.download_file(info.file_path).decode("utf-8", errors="ignore"))',
+              "            except Exception:",
+              "                pass",
+              '    found = _re_bc.findall(r"\\b\\d{6,12}\\b", "\\n".join(chunks))',
+              "    added = 0",
+              "    with _ALL_USERS_LOCK:",
+              "        for x in found:",
+              "            if x not in ALL_USERS:",
+              "                ALL_USERS.add(x)",
+              "                added += 1",
+              "        snap = sorted(ALL_USERS)",
+              "    if added:",
+              "        save_json(ALL_USERS_FILE, snap)",
+              "    bot.send_message(",
+              "        message.chat.id,",
+              '        f"👥 В реестре рассылки: {len(snap)} ID (добавлено новых: {added})",',
+              "    )",
               "",
               "",
-              "def _tracked_process_updates(updates):",
-              "    for upd in updates or []:",
-              "        try:",
-              "            for attr in ('message', 'edited_message', 'callback_query', 'pre_checkout_query', 'my_chat_member'):",
-              "                obj = getattr(upd, attr, None)",
-              "                if not obj:",
-              "                    continue",
-              "                fu = getattr(obj, 'from_user', None)",
-              "                if fu and getattr(fu, 'id', None) and not getattr(fu, 'is_bot', False):",
-              "                    _remember_user_id(fu.id)",
-              "                ch = getattr(obj, 'chat', None)",
-              "                if ch and getattr(ch, 'type', '') == 'private' and getattr(ch, 'id', None):",
-              "                    _remember_user_id(ch.id)",
-              "        except Exception:",
-              "            pass",
-              "    return _orig_process_updates(updates)",
-              "",
-              "",
-              "bot.process_new_updates = _tracked_process_updates",
-          ])
+          ]
 
-          if old_mw in b:
-              b = b.replace(old_mw, new_hook, 1)
-          elif "ENABLE_MIDDLEWARE = True" in b:
-              raise RuntimeError("ENABLE_MIDDLEWARE block differs from expected")
+          if "def cmd_addusers(" not in b:
+              b = b.replace(marker, "\n".join(lines) + marker, 1)
+
+          sync_anchor = "                rec = merge_user(user, data)\n"
+          if sync_anchor in b and "                _remember_user_id(uid)\n" not in b:
+              b = b.replace(sync_anchor, "                _remember_user_id(uid)\n" + sync_anchor, 1)
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print("OK | ENABLE_MIDDLEWARE removed, process_new_updates hook active")
+          print("OK | /addusers + /users + /api/sync user tracking compiled")
           PY
 
-      - name: Commit /promocode fix
+      - name: Commit /addusers command
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py
-          git diff --cached --quiet || git commit -m "fix(bot): remove ENABLE_MIDDLEWARE breaking /promocode"
+          git diff --cached --quiet || git commit -m "feat(bot): add /addusers bulk ID import and track /api/sync users"
           git push
