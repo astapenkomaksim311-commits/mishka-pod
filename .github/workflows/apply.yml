@@ -21,11 +21,19 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Fix _claim_req_once, qprog save indent, and gft_no refund order
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Overhaul Upgrade mode in bot.py and index.html
         run: |
           python - <<'PY'
           from pathlib import Path
           import py_compile
+          import re
+          import subprocess
+          import tempfile
 
           def must_replace(text, old, new, label):
               if new in text and old not in text:
@@ -34,90 +42,396 @@ jobs:
                   raise RuntimeError(f"Pattern not found: {label}")
               return text.replace(old, new)
 
+          # ---------- 1. bot.py ----------
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          # 1. Включаем _claim_id_json без зависимости от LEDGER_500
+          inv_helpers = '''
+          def _upg_item_meta(gid):
+              g_str = str(gid or "")
+              if g_str in UPGRADE_GIFTS:
+                  info = UPGRADE_GIFTS[g_str]
+                  return {
+                      "gid": g_str,
+                      "name": info["name"],
+                      "emoji": info["emoji"],
+                      "price": int(info["price"]),
+                  }
+              if g_str in GIFT_CATALOG:
+                  info = GIFT_CATALOG[g_str]
+                  return {
+                      "gid": g_str,
+                      "name": info["name"],
+                      "emoji": "🎁",
+                      "price": int(info["price"]),
+                  }
+              mg = next(
+                  (x for x in (GIFT_MARKET.get("list") or []) if x["id"] == g_str or "tg_" + x["id"] == g_str),
+                  None,
+              )
+              if mg:
+                  return {
+                      "gid": g_str,
+                      "name": mg.get("name") or _gift_display_name(mg["id"]),
+                      "emoji": "🎁",
+                      "price": int(mg["price"]),
+                  }
+              return {"gid": g_str, "name": _gift_display_name(g_str), "emoji": "🎁", "price": 0}
+
+
+          def _inv_norm_list(raw_inv):
+              out = []
+              for idx, it in enumerate(raw_inv or []):
+                  if isinstance(it, dict):
+                      gid = str(it.get("gid") or it.get("id") or "")
+                      if not gid:
+                          continue
+                      meta = _upg_item_meta(gid)
+                      uid_val = str(it.get("uid") or f"legacy_{idx}_{gid}")
+                      out.append({
+                          "uid": uid_val,
+                          "gid": gid,
+                          "name": str(it.get("name") or meta["name"]),
+                          "emoji": str(it.get("emoji") or meta["emoji"]),
+                          "price": int(it.get("price") or meta["price"]),
+                      })
+                  elif it:
+                      gid = str(it)
+                      meta = _upg_item_meta(gid)
+                      out.append({
+                          "uid": f"legacy_{idx}_{gid}",
+                          "gid": gid,
+                          "name": meta["name"],
+                          "emoji": meta["emoji"],
+                          "price": int(meta["price"]),
+                      })
+              return out
+
+
+          def _inv_add_item(player_rec, gid):
+              norm = _inv_norm_list(player_rec.get("inv", []))
+              meta = _upg_item_meta(gid)
+              item = {
+                  "uid": f"g_{int(time.time() * 1000)}_{secrets.token_hex(4)}",
+                  "gid": meta["gid"],
+                  "name": meta["name"],
+                  "emoji": meta["emoji"],
+                  "price": int(meta["price"]),
+              }
+              norm.append(item)
+              player_rec["inv"] = norm
+              return item
+
+
+          def _inv_pop_item(player_rec, item_uid="", gid="", index=None):
+              norm = _inv_norm_list(player_rec.get("inv", []))
+              picked_idx = -1
+              if item_uid:
+                  for i, it in enumerate(norm):
+                      if it["uid"] == str(item_uid):
+                          picked_idx = i
+                          break
+              if picked_idx < 0 and index is not None:
+                  try:
+                      idx_int = int(index)
+                      if 0 <= idx_int < len(norm) and (not gid or norm[idx_int]["gid"] == str(gid)):
+                          picked_idx = idx_int
+                  except Exception:
+                      pass
+              if picked_idx < 0 and gid:
+                  for i, it in enumerate(norm):
+                      if it["gid"] == str(gid):
+                          picked_idx = i
+                          break
+              if picked_idx < 0:
+                  player_rec["inv"] = norm
+                  return None
+              picked = norm.pop(picked_idx)
+              player_rec["inv"] = norm
+              return picked
+          '''
+
+          if "def _inv_norm_list(" not in b:
+              b = must_replace(
+                  b,
+                  "# ===== АПГРЕЙД v2 =====\n",
+                  "# ===== АПГРЕЙД v2 =====\n" + inv_helpers + "\n",
+                  "insert unique inventory helpers",
+              )
+
+          # Разрешаем дубликаты подарков в grant_to (возврат из отклонённой заявки)
           b = must_replace(
               b,
-              "def _claim_req_once(uid, data, scope):  # v807: idempotent reqId\n"
-              "    if LEDGER_500 is None or not isinstance(data, dict):\n"
-              "        return True",
-              "def _claim_req_once(uid, data, scope):  # v807: idempotent reqId\n"
-              "    if not isinstance(data, dict):\n"
-              "        return True",
-              "_claim_req_once without LEDGER_500",
+              '        elif kind == "gift":\n'
+              '            if n not in (p.get("inv") or []):\n'
+              '                p.setdefault("inv", []).append(n)',
+              '        elif kind == "gift":\n'
+              '            _inv_add_item(p, n)',
+              "grant_to unique gift item",
           )
 
-          # 2. Выносим _quests_save и save_players обратно на уровень if changed:
+          # /api/upgrade/roll: уникальная запись в inv + возврат актуального inv и HMAC-SHA256
+          old_upg_win = (
+              '                    chance = min(0.75, max(0.01, (stake / float(g["price"])) * UPG_EDGE))\n'
+              '                    seed = os.urandom(8).hex()\n'
+              '                    roll = int(hashlib.sha256(f"{uid}:{time.time_ns()}:{seed}".encode()).hexdigest()[:12], 16) % 1000000 / 1000000.0\n'
+              '                    win = roll < chance\n'
+              '                    me["stars"] = int(me.get("stars", 0) or 0) - stake\n'
+              '                    if win:\n'
+              '                        me.setdefault("inv", []).append(gid)\n'
+              '                    me["ts"] = time.time()\n'
+              '                    save_players()\n'
+              '                    stars = me["stars"]\n'
+              '                    ghash = hashlib.sha256(seed.encode()).hexdigest()'
+          )
+          new_upg_win = (
+              '                    chance = min(0.75, max(0.01, (stake / float(g["price"])) * UPG_EDGE))\n'
+              '                    seed = secrets.token_hex(16)\n'
+              '                    msg_roll = f"{uid}:{gid}:{stake}:{time.time_ns()}"\n'
+              '                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n'
+              '                    win = roll < chance\n'
+              '                    me["stars"] = int(me.get("stars", 0) or 0) - stake\n'
+              '                    won_item = _inv_add_item(me, gid) if win else None\n'
+              '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
+              '                    inv_out = list(me["inv"])\n'
+              '                    me["ts"] = time.time()\n'
+              '                    save_players(immediate=True)\n'
+              '                    stars = me["stars"]\n'
+              '                    ghash = hashlib.sha256(seed.encode()).hexdigest()'
+          )
+          b = must_replace(b, old_upg_win, new_upg_win, "upgrade roll hmac and unique inv")
+
           b = must_replace(
               b,
-              '        if changed:\n'
-              '            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
-              '                st["bonus"] = True\n'
-              '                p = PLAYERS.get(uid)\n'
-              '                if p:\n'
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
-              '                _quests_save(uid, st)\n'
-              '                save_players()',
-              '        if changed:\n'
-              '            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
-              '                st["bonus"] = True\n'
-              '                p = PLAYERS.get(uid)\n'
-              '                if p:\n'
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
-              '            _quests_save(uid, st)\n'
-              '            save_players()',
-              "qprog save indent",
+              '                                             "stars": stars, "seed": seed, "hash": ghash},',
+              '                                             "stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash},',
+              "upgrade roll return inv",
           )
 
-          # 3. Сохраняем удаляемые заявки подарков до remove_request(rid) для возврата в gft_no_
-          b = must_replace(
-              b,
-              '            with LOCK:\n'
-              '                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]\n'
-              '            for rid in rids:\n'
+          # /api/inv/sell: удаление конкретного предмета по item_uid / index / gid
+          old_sell = (
+              '                uid = str(user.get("id", ""))\n'
+              '                gid = str(data.get("gift_id") or data.get("gid") or "")\n'
               '                with LOCK:\n'
-              '                    _greq = next((r for r in REQUESTS if r.get("id") == rid), None)\n'
-              '                if _greq:\n'
-              '                    log_withdraw(uid, _greq.get("name") or "", int(_greq.get("stars", 0) or 0))\n'
-              '                remove_request(rid)',
-              '            with LOCK:\n'
-              '                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]\n'
-              '                rids = [r["id"] for r in _removed_gifts]\n'
-              '            for rid in rids:\n'
-              '                _greq = next((r for r in _removed_gifts if r.get("id") == rid), None)\n'
-              '                if _greq and d.startswith("gft_ok_"):\n'
-              '                    log_withdraw(uid, _greq.get("name") or "", int(_greq.get("stars", 0) or 0))\n'
-              '                remove_request(rid)',
-              "cb_requests snapshot removed gifts",
+              '                    me = PLAYERS.get(uid)\n'
+              '                    inv = me.get("inv", []) if me else []\n'
+              '                    if not me or not gid or gid not in inv:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              '                        return\n'
+              '                    price = 0\n'
+              '                    if gid in UPGRADE_GIFTS:\n'
+              '                        price = int(UPGRADE_GIFTS[gid]["price"])\n'
+              '                    elif gid in GIFT_CATALOG:\n'
+              '                        price = int(GIFT_CATALOG[gid]["price"])\n'
+              '                    else:\n'
+              '                        mg = next((x for x in (GIFT_MARKET.get("list") or []) if x["id"] == gid or "tg_" + x["id"] == gid), None)\n'
+              '                        if mg:\n'
+              '                            price = int(mg["price"])\n'
+              '                    if price <= 0:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "noprice"}\')\n'
+              '                        return\n'
+              '                    inv.remove(gid)\n'
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + price\n'
+              '                    me["ts"] = time.time()\n'
+              '                    save_players(immediate=True)\n'
+              '                    stars = me["stars"]\n'
+              '                    inv_copy = list(inv)'
           )
+          new_sell = (
+              '                uid = str(user.get("id", ""))\n'
+              '                gid = str(data.get("gift_id") or data.get("gid") or "")\n'
+              '                item_uid = str(data.get("item_uid") or "")\n'
+              '                item_idx = data.get("index")\n'
+              '                with LOCK:\n'
+              '                    me = PLAYERS.get(uid)\n'
+              '                    if not me:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              '                        return\n'
+              '                    picked = _inv_pop_item(me, item_uid=item_uid, gid=gid, index=item_idx)\n'
+              '                    if not picked:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              '                        return\n'
+              '                    price = int(picked.get("price") or _upg_item_meta(picked["gid"])["price"])\n'
+              '                    if price <= 0:\n'
+              '                        me["inv"].append(picked)\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "noprice"}\')\n'
+              '                        return\n'
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + price\n'
+              '                    me["ts"] = time.time()\n'
+              '                    save_players(immediate=True)\n'
+              '                    stars = me["stars"]\n'
+              '                    inv_copy = list(me["inv"])'
+          )
+          b = must_replace(b, old_sell, new_sell, "inv sell by item_uid")
+
+          # /api/request (type == "gift"): удаление конкретного предмета по item_uid / index / gid
+          old_req_gift = (
+              '                if req.get("type") == "gift":\n'
+              '                    gid = str(req.get("id") or req.get("gid") or req.get("gift_id") or "")\n'
+              '                    uid = str(user.get("id", ""))\n'
+              '                    with LOCK:\n'
+              '                        me = PLAYERS.get(uid)\n'
+              '                        inv = me.get("inv", []) if me else []\n'
+              '                        if not me or not gid or gid not in inv:\n'
+              '                            self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              '                            return\n'
+              '                        inv.remove(gid)\n'
+              '                        save_players(immediate=True)\n'
+              '                    req["id_gift"] = gid'
+          )
+          new_req_gift = (
+              '                if req.get("type") == "gift":\n'
+              '                    gid = str(req.get("id") or req.get("gid") or req.get("gift_id") or data.get("gid") or data.get("gift_id") or "")\n'
+              '                    item_uid = str(data.get("item_uid") or req.get("item_uid") or "")\n'
+              '                    item_idx = data.get("index")\n'
+              '                    uid = str(user.get("id", ""))\n'
+              '                    with LOCK:\n'
+              '                        me = PLAYERS.get(uid)\n'
+              '                        if not me:\n'
+              '                            self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              '                            return\n'
+              '                        picked = _inv_pop_item(me, item_uid=item_uid, gid=gid, index=item_idx)\n'
+              '                        if not picked:\n'
+              '                            self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
+              '                            return\n'
+              '                        gid = picked["gid"]\n'
+              '                        req["gift"] = req.get("gift") or picked["name"]\n'
+              '                        req["stars"] = int(picked.get("price") or 0)\n'
+              '                        save_players(immediate=True)\n'
+              '                    req["id_gift"] = gid'
+          )
+          b = must_replace(b, old_req_gift, new_req_gift, "request gift withdraw by item_uid")
+
+          # Нормализуем inv в merge_user
           b = must_replace(
               b,
-              '                try:\n'
-              '                    for _r_back in list(REQUESTS):\n'
-              '                        if _r_back.get("uid") == uid and _r_back.get("type") == "gift":\n'
-              '                            _gid_back = _r_back.get("id_gift") or _r_back.get("gid")\n'
-              '                            if _gid_back:\n'
-              '                                grant_to(uid, "gift", _gid_back)',
-              '                try:\n'
-              '                    for _r_back in _removed_gifts:\n'
-              '                        if _r_back.get("type") == "gift":\n'
-              '                            _gid_back = _r_back.get("id_gift") or _r_back.get("gid")\n'
-              '                            if _gid_back:\n'
-              '                                grant_to(uid, "gift", _gid_back)',
-              "cb_requests refund from snapshot",
+              '        inv = list(old.get("inv", []) or [])',
+              '        inv = _inv_norm_list(old.get("inv", []) or [])',
+              "merge_user norm inv",
           )
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print("OK | all 3 fixes applied and compiled")
+
+          # ---------- 2. index.html ----------
+          idx_path = Path("index.html")
+          h = idx_path.read_text(encoding="utf-8")
+
+          # Добавляем блок честности (hash + seed) под статусом в #v827-pane
+          h = must_replace(
+              h,
+              '      <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>\n    </div>',
+              '      <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>\n'
+              '      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>\n'
+              '    </div>',
+              "v827 fair block html",
+          )
+
+          # Стабильный reqId на попытку + таймаут 8 с через AbortController
+          old_roll_head = (
+              '    const reqId = "u827_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);\n'
+              '    try {\n'
+              '      const r = await fetch("/api/upgrade/roll", {\n'
+              '        method: "POST",\n'
+              '        headers: { "Content-Type": "application/json", "X-Init-Data": initData() },\n'
+              '        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId })\n'
+              '      });'
+          )
+          new_roll_head = (
+              '    if (!window.__v827PendingReq) {\n'
+              '      window.__v827PendingReq = "u827_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);\n'
+              '    }\n'
+              '    const reqId = window.__v827PendingReq;\n'
+              '    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;\n'
+              '    const reqTm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : 0;\n'
+              '    try {\n'
+              '      const r = await fetch("/api/upgrade/roll", {\n'
+              '        method: "POST",\n'
+              '        headers: { "Content-Type": "application/json", "X-Init-Data": initData() },\n'
+              '        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId }),\n'
+              '        signal: ctrl ? ctrl.signal : undefined\n'
+              '      });\n'
+              '      if (reqTm) clearTimeout(reqTm);\n'
+              '      window.__v827PendingReq = "";'
+          )
+          h = must_replace(h, old_roll_head, new_roll_head, "v827 sticky reqId and timeout")
+
+          h = must_replace(
+              h,
+              '    } catch (_) {\n'
+              '      spinning = false;\n'
+              '      $("v827-roll").disabled = false;\n'
+              '      $("v827-status").style.color = "#f87171";\n'
+              '      $("v827-status").textContent = "Нет ответа от сервера";\n'
+              '    }',
+              '    } catch (_) {\n'
+              '      if (reqTm) clearTimeout(reqTm);\n'
+              '      spinning = false;\n'
+              '      $("v827-roll").disabled = false;\n'
+              '      $("v827-status").style.color = "#f87171";\n'
+              '      $("v827-status").textContent = "Нет ответа от сервера (повтор безопасен)";\n'
+              '    }',
+              "v827 clear timeout on catch",
+          )
+
+          h = must_replace(
+              h,
+              '        syncState(d.stars, d.inv);\n'
+              '        render();\n'
+              '        renderInv();',
+              '        syncState(d.stars, d.inv);\n'
+              '        const fairEl = $("v827-fair");\n'
+              '        if (fairEl && d.hash && d.seed) {\n'
+              '          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n'
+              '        }\n'
+              '        render();\n'
+              '        renderInv();',
+              "v827 show fair proof",
+          )
+
+          # Убираем тяжёлый MutationObserver на document.body с getComputedStyle
+          h = re.sub(
+              r"\n  const guard = new MutationObserver\(\(\) => \{.*?\}\);\n  guard\.observe\(document\.body, \{.*?\}\);",
+              "",
+              h,
+              flags=re.DOTALL,
+          )
+
+          # Проверяем синтаксис всех inline <script>
+          script_close = "<" + "/script>"
+          js_checked = 0
+          for attrs, body in re.findall(
+              r"<script(\s[^>]*)?>(.*?)" + script_close,
+              h,
+              re.DOTALL | re.IGNORECASE,
+          ):
+              if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
+                  continue
+              if re.search(
+                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
+                  attrs or "",
+                  re.IGNORECASE,
+              ):
+                  continue
+              with tempfile.NamedTemporaryFile(
+                  "w", suffix=".js", delete=False, encoding="utf-8"
+              ) as tmp:
+                  tmp.write(body)
+                  tpath = Path(tmp.name)
+              try:
+                  subprocess.run(["node", "--check", str(tpath)], check=True)
+                  js_checked += 1
+              finally:
+                  tpath.unlink(missing_ok=True)
+
+          idx_path.write_text(h, encoding="utf-8")
+          print(f"OK | Upgrade overhaul compiled | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit updated bot.py
+      - name: Commit Upgrade overhaul
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py
-          git diff --cached --quiet || git commit -m "fix: enable json reqId dedupe, fix qprog save indent and gft_no refund"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "feat(upgrade): unique inventory uids, hmac roll proof, sticky reqId and no body observer"
           git push
