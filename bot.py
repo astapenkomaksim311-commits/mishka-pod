@@ -2480,12 +2480,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
-                req = data.get("req") or {}
+                req = data.get("req") or ({"type": data.get("type"), "id": data.get("gift_id") or data.get("gid"), "gift": data.get("gift") or ""} if data.get("type") else {})
                 req["uid"] = str(user.get("id", "")) or str(req.get("uid", ""))
                 req["username"] = (user.get("username") or "").lstrip("@")
                 req["name"] = display_name(user)
                 if req.get("type") == "gift":
-                    gid = str(req.get("id") or "")
+                    gid = str(req.get("id") or req.get("gid") or req.get("gift_id") or "")
                     uid = str(user.get("id", ""))
                     with LOCK:
                         me = PLAYERS.get(uid)
@@ -2843,12 +2843,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stake = int(data.get("stake") or 0)
                 except Exception:
                     stake = 0
-                gid = str(data.get("gift_id") or "")
+                gid = str(data.get("gift_id") or data.get("gid") or "")
                 g = UPGRADE_GIFTS.get(gid)
                 if not g:
                     self._reply(200, b'{"ok": false, "error": "gift"}')
                     return
-                if stake < UPG_MIN or stake > UPG_MAX:
+                if stake < UPG_MIN or stake > min(UPG_MAX, max(1, int(g['price'] * 0.75))):
                     self._reply(200, b'{"ok": false, "error": "range"}')
                     return
                 with LOCK:
@@ -2877,7 +2877,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if win:
                     push_live_win("gift", g["name"], g["emoji"], uid)
                     threading.Timer(
-                        7.2,
+                        3.9,
                         feed_win,
                         args=("⬆️ <b>Апгрейд</b>", uid, display_name(user), int(stake),
                               round(g["price"] / stake, 2), int(g["price"])),
@@ -2885,6 +2885,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                 "meta": {"chance": round(chance * 100, 1)}}
                     ).start()
                 self._reply(200, json.dumps({"ok": True, "win": win,
+                                             "roll": roll,
                                              "chance": round(chance * 100, 2),
                                              "mult": round(g["price"] / stake, 2),
                                              "gift": {"id": gid, "name": g["name"],
@@ -2897,7 +2898,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
-                gid = str(data.get("gift_id") or "")
+                gid = str(data.get("gift_id") or data.get("gid") or "")
                 with LOCK:
                     me = PLAYERS.get(uid)
                     inv = me.get("inv", []) if me else []

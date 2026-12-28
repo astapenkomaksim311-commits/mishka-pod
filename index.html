@@ -10893,7 +10893,7 @@ maskAllBalancesNow();
 })();
 /* @V824:WINTER_SUBWAY:END */
 </script>
-<div id="v825-body"><div id="v825-tabs"><button id="v825-tab-upg" class="v825-tab active" type="button">Апгрейд</button><button id="v825-tab-inv" class="v825-tab" type="button">Инвентарь (0)</button></div><div id="v825-pane-upg"><div id="v825-wheel-wrap"><div id="v825-arc"></div><div id="v825-core"><div id="v825-icon" style="font-size:38px">🎁</div><div id="v825-pct" style="font-size:20px;font-weight:900">5.1%</div><div id="v825-name" style="font-size:11px;color:#cbd5e1">Цель</div></div><div id="v825-arrow-box"><div id="v825-arrow"></div></div></div><div id="v825-meta"></div><input id="v825-input" type="number" min="1" max="100" value="1" inputmode="numeric"><div id="v825-stake-row"><button class="v825-chip" data-s="1" type="button">1 ⭐</button><button class="v825-chip" data-s="25" type="button">25 ⭐</button><button class="v825-chip" data-s="50" type="button">50 ⭐</button><button class="v825-chip" data-s="max" type="button">MAX</button></div><button id="v825-roll" type="button">Крутить</button><div id="v825-msg"></div><div id="v825-fair"></div><div id="v825-grid"></div></div><div id="v825-pane-inv" style="display:none"></div></div></div>
+<div id="v825-meta"></div><input id="v825-input" type="number" min="1" max="100" value="1" inputmode="numeric"><div id="v825-stake-row"><button class="v825-chip" data-s="1" type="button">1 ⭐</button><button class="v825-chip" data-s="25" type="button">25 ⭐</button><button class="v825-chip" data-s="50" type="button">50 ⭐</button><button class="v825-chip" data-s="max" type="button">MAX</button></div><button id="v825-roll" type="button">Крутить</button><div id="v825-msg"></div><div id="v825-fair"></div><div id="v825-grid"></div></div><div id="v825-pane-inv" style="display:none"></div></div></div>
 <style id="v827-upg-css">
 body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important; visibility: hidden !important; }
 .v827-legacy-hidden { display: none !important; }
@@ -11100,7 +11100,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         if (Array.isArray(inv)) state.inv = inv;
         if (typeof saveState === "function") saveState();
       }
-      if (typeof updateHud === "function") updateHud();
+      if (typeof updateHUD === "function") updateHUD();
     } catch (_) {}
   }
 
@@ -11197,6 +11197,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
             body: JSON.stringify({
               initData: initData(),
               item_uid: item.uid,
+              gift_id: item.gid,
               gid: item.gid,
               index: idx
             })
@@ -11227,7 +11228,9 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
             body: JSON.stringify({
               initData: initData(),
               type: "gift",
+              req: { type: "gift", id: item.gid, gift: item.name },
               item_uid: item.uid,
+              gift_id: item.gid,
               gid: item.gid,
               index: idx
             })
@@ -11301,7 +11304,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const r = await fetch("/api/upgrade/roll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData: initData(), gid: g.gid, stake, reqId })
+        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d || !d.ok) {
