@@ -8292,6 +8292,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       </div>
       <button id="v827-roll" type="button">Крутить за 1 ⭐</button>
       <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
+      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
     </div>
     <div id="v827-inv"></div>
   </div>
@@ -8566,13 +8567,21 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     $("v827-status").style.color = "#93c5fd";
     $("v827-status").textContent = "Крутим...";
 
-    const reqId = "u827_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+    if (!window.__v827PendingReq) {
+      window.__v827PendingReq = "u827_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+    }
+    const reqId = window.__v827PendingReq;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const reqTm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : 0;
     try {
       const r = await fetch("/api/upgrade/roll", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
-        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId })
+        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId }),
+        signal: ctrl ? ctrl.signal : undefined
       });
+      if (reqTm) clearTimeout(reqTm);
+      window.__v827PendingReq = "";
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d || !d.ok) {
         spinning = false;
@@ -8608,6 +8617,10 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         spinning = false;
         $("v827-roll").disabled = false;
         syncState(d.stars, d.inv);
+        const fairEl = $("v827-fair");
+        if (fairEl && d.hash && d.seed) {
+          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";
+        }
         render();
         renderInv();
         if (d.win) {
@@ -8621,10 +8634,11 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         }
       }, 3900);
     } catch (_) {
+      if (reqTm) clearTimeout(reqTm);
       spinning = false;
       $("v827-roll").disabled = false;
       $("v827-status").style.color = "#f87171";
-      $("v827-status").textContent = "Нет ответа от сервера";
+      $("v827-status").textContent = "Нет ответа от сервера (повтор безопасен)";
     }
   }
 
@@ -8654,26 +8668,6 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   window.openUpgradeV6 = openV827;
   window.openUpgradeV7 = openV827;
 
-  const guard = new MutationObserver(() => {
-    if ($("v827-upg").style.display === "flex") return;
-    document.querySelectorAll("div,section").forEach((el) => {
-      if (el.id === "v827-upg" || el.classList.contains("v827-legacy-hidden")) return;
-      const s = getComputedStyle(el);
-      if (
-        s.position === "fixed" &&
-        s.display !== "none" &&
-        (el.textContent || "").includes("Макс. полезная ставка")
-      ) {
-        openV827();
-      }
-    });
-  });
-  guard.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["style", "class"]
-  });
 })();
 /* @V827:UPG:END */
 </script>

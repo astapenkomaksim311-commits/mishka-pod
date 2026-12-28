@@ -87,6 +87,110 @@ TOWER_STATE_FILE = "/data/tower_state.json"
 TOWER_LOG_FILE = "/data/tower_log.jsonl"
 TOWER_GAMES = {}
 # ===== АПГРЕЙД v2 =====
+
+def _upg_item_meta(gid):
+    g_str = str(gid or "")
+    if g_str in UPGRADE_GIFTS:
+        info = UPGRADE_GIFTS[g_str]
+        return {
+            "gid": g_str,
+            "name": info["name"],
+            "emoji": info["emoji"],
+            "price": int(info["price"]),
+        }
+    if g_str in GIFT_CATALOG:
+        info = GIFT_CATALOG[g_str]
+        return {
+            "gid": g_str,
+            "name": info["name"],
+            "emoji": "🎁",
+            "price": int(info["price"]),
+        }
+    mg = next(
+        (x for x in (GIFT_MARKET.get("list") or []) if x["id"] == g_str or "tg_" + x["id"] == g_str),
+        None,
+    )
+    if mg:
+        return {
+            "gid": g_str,
+            "name": mg.get("name") or _gift_display_name(mg["id"]),
+            "emoji": "🎁",
+            "price": int(mg["price"]),
+        }
+    return {"gid": g_str, "name": _gift_display_name(g_str), "emoji": "🎁", "price": 0}
+
+
+def _inv_norm_list(raw_inv):
+    out = []
+    for idx, it in enumerate(raw_inv or []):
+        if isinstance(it, dict):
+            gid = str(it.get("gid") or it.get("id") or "")
+            if not gid:
+                continue
+            meta = _upg_item_meta(gid)
+            uid_val = str(it.get("uid") or f"legacy_{idx}_{gid}")
+            out.append({
+                "uid": uid_val,
+                "gid": gid,
+                "name": str(it.get("name") or meta["name"]),
+                "emoji": str(it.get("emoji") or meta["emoji"]),
+                "price": int(it.get("price") or meta["price"]),
+            })
+        elif it:
+            gid = str(it)
+            meta = _upg_item_meta(gid)
+            out.append({
+                "uid": f"legacy_{idx}_{gid}",
+                "gid": gid,
+                "name": meta["name"],
+                "emoji": meta["emoji"],
+                "price": int(meta["price"]),
+            })
+    return out
+
+
+def _inv_add_item(player_rec, gid):
+    norm = _inv_norm_list(player_rec.get("inv", []))
+    meta = _upg_item_meta(gid)
+    item = {
+        "uid": f"g_{int(time.time() * 1000)}_{secrets.token_hex(4)}",
+        "gid": meta["gid"],
+        "name": meta["name"],
+        "emoji": meta["emoji"],
+        "price": int(meta["price"]),
+    }
+    norm.append(item)
+    player_rec["inv"] = norm
+    return item
+
+
+def _inv_pop_item(player_rec, item_uid="", gid="", index=None):
+    norm = _inv_norm_list(player_rec.get("inv", []))
+    picked_idx = -1
+    if item_uid:
+        for i, it in enumerate(norm):
+            if it["uid"] == str(item_uid):
+                picked_idx = i
+                break
+    if picked_idx < 0 and index is not None:
+        try:
+            idx_int = int(index)
+            if 0 <= idx_int < len(norm) and (not gid or norm[idx_int]["gid"] == str(gid)):
+                picked_idx = idx_int
+        except Exception:
+            pass
+    if picked_idx < 0 and gid:
+        for i, it in enumerate(norm):
+            if it["gid"] == str(gid):
+                picked_idx = i
+                break
+    if picked_idx < 0:
+        player_rec["inv"] = norm
+        return None
+    picked = norm.pop(picked_idx)
+    player_rec["inv"] = norm
+    return picked
+
 UPG_MIN = 1
 UPG_MAX = 90
 UPG_EDGE = 1.0
@@ -1525,7 +1629,7 @@ def merge_user(user, data):
         av = data.get("avatar")
         avatar = av if av in AVATAR_IDS else (old.get("avatar") or "snow")
         stars = int(old.get("stars", 0) or 0)
-        inv = list(old.get("inv", []) or [])
+        inv = _inv_norm_list(old.get("inv", []) or [])
         skins = sorted(set(old.get("skins", []) or []))
         rec = {
             "id": uid,
@@ -1599,8 +1703,7 @@ def grant_to(uid, kind, n):
             if n not in (p.get("skins") or []):
                 p.setdefault("skins", []).append(n)
         elif kind == "gift":
-            if n not in (p.get("inv") or []):
-                p.setdefault("inv", []).append(n)
+            _inv_add_item(p, n)
         save_players()
         return True
 
@@ -2579,15 +2682,22 @@ class ApiHandler(BaseHTTPRequestHandler):
                 req["username"] = (user.get("username") or "").lstrip("@")
                 req["name"] = display_name(user)
                 if req.get("type") == "gift":
-                    gid = str(req.get("id") or req.get("gid") or req.get("gift_id") or "")
+                    gid = str(req.get("id") or req.get("gid") or req.get("gift_id") or data.get("gid") or data.get("gift_id") or "")
+                    item_uid = str(data.get("item_uid") or req.get("item_uid") or "")
+                    item_idx = data.get("index")
                     uid = str(user.get("id", ""))
                     with LOCK:
                         me = PLAYERS.get(uid)
-                        inv = me.get("inv", []) if me else []
-                        if not me or not gid or gid not in inv:
+                        if not me:
                             self._reply(200, b'{"ok": false, "error": "nogift"}')
                             return
-                        inv.remove(gid)
+                        picked = _inv_pop_item(me, item_uid=item_uid, gid=gid, index=item_idx)
+                        if not picked:
+                            self._reply(200, b'{"ok": false, "error": "nogift"}')
+                            return
+                        gid = picked["gid"]
+                        req["gift"] = req.get("gift") or picked["name"]
+                        req["stars"] = int(picked.get("price") or 0)
                         save_players(immediate=True)
                     req["id_gift"] = gid
                 if req.get("type") == "stars":
@@ -2961,14 +3071,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "duplicate"}')
                         return
                     chance = min(0.75, max(0.01, (stake / float(g["price"])) * UPG_EDGE))
-                    seed = os.urandom(8).hex()
-                    roll = int(hashlib.sha256(f"{uid}:{time.time_ns()}:{seed}".encode()).hexdigest()[:12], 16) % 1000000 / 1000000.0
+                    seed = secrets.token_hex(16)
+                    msg_roll = f"{uid}:{gid}:{stake}:{time.time_ns()}"
+                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
                     win = roll < chance
                     me["stars"] = int(me.get("stars", 0) or 0) - stake
-                    if win:
-                        me.setdefault("inv", []).append(gid)
+                    won_item = _inv_add_item(me, gid) if win else None
+                    me["inv"] = _inv_norm_list(me.get("inv", []))
+                    inv_out = list(me["inv"])
                     me["ts"] = time.time()
-                    save_players()
+                    save_players(immediate=True)
                     stars = me["stars"]
                     ghash = hashlib.sha256(seed.encode()).hexdigest()
                     _pass_add_xp(uid, stake * 0.2)
@@ -2988,7 +3100,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                              "mult": round(g["price"] / stake, 2),
                                              "gift": {"id": gid, "name": g["name"],
                                                       "emoji": g["emoji"], "price": g["price"]},
-                                             "stars": stars, "seed": seed, "hash": ghash},
+                                             "stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash},
                                             ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/inv/sell"):
                 user = validate_init_data(data.get("initData", ""))
@@ -2997,30 +3109,27 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 uid = str(user.get("id", ""))
                 gid = str(data.get("gift_id") or data.get("gid") or "")
+                item_uid = str(data.get("item_uid") or "")
+                item_idx = data.get("index")
                 with LOCK:
                     me = PLAYERS.get(uid)
-                    inv = me.get("inv", []) if me else []
-                    if not me or not gid or gid not in inv:
+                    if not me:
                         self._reply(200, b'{"ok": false, "error": "nogift"}')
                         return
-                    price = 0
-                    if gid in UPGRADE_GIFTS:
-                        price = int(UPGRADE_GIFTS[gid]["price"])
-                    elif gid in GIFT_CATALOG:
-                        price = int(GIFT_CATALOG[gid]["price"])
-                    else:
-                        mg = next((x for x in (GIFT_MARKET.get("list") or []) if x["id"] == gid or "tg_" + x["id"] == gid), None)
-                        if mg:
-                            price = int(mg["price"])
+                    picked = _inv_pop_item(me, item_uid=item_uid, gid=gid, index=item_idx)
+                    if not picked:
+                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        return
+                    price = int(picked.get("price") or _upg_item_meta(picked["gid"])["price"])
                     if price <= 0:
+                        me["inv"].append(picked)
                         self._reply(200, b'{"ok": false, "error": "noprice"}')
                         return
-                    inv.remove(gid)
                     me["stars"] = int(me.get("stars", 0) or 0) + price
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
-                    inv_copy = list(inv)
+                    inv_copy = list(me["inv"])
                 self._reply(200, json.dumps({"ok": True, "sold": price, "stars": stars, "inv": inv_copy}).encode("utf-8"))
 
             elif self.path.startswith("/api/wd_history"):
