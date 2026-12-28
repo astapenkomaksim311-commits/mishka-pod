@@ -1407,11 +1407,13 @@ def crash_auto_loop():
                     CRASH_BETS.pop(old_k, None)
         except Exception:
             pass
-        time.sleep(0.1)
+        time.sleep(0.04)
 
 
 def cr_state_response(user, ms):
     idx, ph, t, left, prev_idx = cr_phase(ms)
+    if ph == "fly":
+        cr_settle_auto(idx, ms)
     _, start = cr_anchor(ms)
     if ph == "fly":
         rate = cr_rate_of(idx)
@@ -1447,8 +1449,10 @@ def cr_state_response(user, ms):
         bets.append({"uid": uid, "name": shown_nm,
                      "avatar": p.get("avatar") or "snow", "lvl": player_level(p),
                      "amt": b["amt"],
+                     "auto": bool(b.get("auto")),
                      "cash": bool(b.get("cash")),
                      "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
+    bets.sort(key=lambda item: int(item.get("amt", 0) or 0), reverse=True)
     my = None
     my_stars = None
     if user:
@@ -3784,7 +3788,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                 auto = data.get("auto")
                 if auto is not None:
                     try:
-                        auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)
+                        _af = float(auto)
+                        auto = round(max(1.10, min(CRASH_AUTO_MAX, _af)), 2) if math.isfinite(_af) else None
                     except Exception:
                         auto = None
                 if not _rate_ok(f"cbet:{uid}", 0.4):
@@ -3835,9 +3840,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     seen = 0.0
                 # Льготное окно 700мс на сетевой пинг при нажатии «Забрать»
                 if (ph != "fly" or ridx != idx) and ridx == idx - 1:
-                    _, ph_grace, t_grace, _, _ = cr_phase(ms - 700)
+                    _, ph_grace, t_grace, _, _ = cr_phase(ms - 750)
                     if ph_grace == "fly":
-                        ms = ms - 700
+                        ms = ms - 750
                         idx, ph, t = ridx, "fly", t_grace
                 if ph != "fly" or ridx != idx:
                     self._reply(200, b'{"ok": false, "error": "closed"}')
@@ -3854,7 +3859,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if isinstance(_prev_c, dict):
                             self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))
                             return
-                    if not b or b.get("cash") is not None or not me:
+                    if b and b.get("cash") is not None and me:
+                        _amx = float(b["cash"])
+                        _awn = _money_mul(b["amt"], _amx)
+                        _ast = int(me.get("stars", 0) or 0)
+                        self._reply(200, json.dumps({"ok": True, "auto": True, "win": _awn, "mult": _amx, "stars": _ast, "wallet": _ast}, ensure_ascii=False).encode("utf-8"))
+                        return
+                    if not b or not me:
                         self._reply(200, json.dumps({"ok": False, "error": "nobet", "message": "Нет активной ставки в раунде"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if seen >= 1.0:

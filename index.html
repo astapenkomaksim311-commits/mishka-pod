@@ -1246,6 +1246,13 @@
 .c840-more[open]>summary::after{content:' ▴'}
 .c840-mline{font-size:11px;color:#94a3b8;text-align:center;line-height:1.45;margin-top:4px;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.c8-pill.pop{animation:none!important}}
+#c8-shell .c8-panel,#c8-shell button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#c8-shell{overflow-x:hidden;max-width:100%}
+.c842-arow{display:flex;align-items:center;gap:4px}
+.c842-astep{width:28px;height:28px;border-radius:8px;border:1px solid rgba(130,174,255,.22);background:rgba(255,255,255,.06);color:#dbeafe;font-size:15px;font-weight:900;padding:0}
+.c842-pay{font-size:11px;color:#2ff5b2;font-weight:800;margin-right:auto;margin-left:6px;font-variant-numeric:tabular-nums}
+.c840-achips .c8-mini.on,#c8-shell .c8-presets .c8-mini.on{border-color:#2ff5b2;background:rgba(47,245,178,.18);color:#ecfeff}
+@media (max-height:680px){.c8-stage{height:36vh;min-height:208px}}
 /* @V800:CRASH:CSS:END */
 /* @V801:CRASH:CSS:START */
 #c8-nft-rocket {
@@ -6412,9 +6419,11 @@ maskAllBalancesNow();
     });
 
     document.getElementById("c8-auto-val").addEventListener("change", (e) => {
-      const n = Math.max(1.1, Math.min(24.99, Number(e.target.value) || 2.0));
+      const norm = String(e.target.value || "").replace(",", ".");
+      const n = Math.max(1.1, Math.min(24.99, Number(norm) || 2.0));
       autoTarget = Math.round(n * 100) / 100;
       e.target.value = autoTarget.toFixed(2);
+      try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}
     });
 
     document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {
@@ -6459,7 +6468,18 @@ maskAllBalancesNow();
       window.exitCrash();
     });
 
-    document.getElementById("c8-cta").addEventListener("click", onCtaClick);
+    const _ctaBtn = document.getElementById("c8-cta");
+    let _ctaDownAt = 0;
+    _ctaBtn.addEventListener("pointerdown", (e) => {
+      if (e.button && e.button !== 0) return;
+      _ctaDownAt = performance.now();
+      if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur();
+      onCtaClick();
+    });
+    _ctaBtn.addEventListener("click", () => {
+      if (performance.now() - _ctaDownAt < 450) return;
+      onCtaClick();
+    });
 
     document.getElementById("c8-tab-round").addEventListener("click", () => {
       feedTab = "round";
@@ -6906,7 +6926,12 @@ maskAllBalancesNow();
         ensureHum();
         paintFeedMults();
       } // v807: no post-boom hum
-      [2, 5, 10].forEach((mMark) => {
+      if (autoOn && isPlaced && !isCashed && !cashoutBusy && autoTarget >= 1.1 && liveMult >= autoTarget && window.__c842AutoIdx !== roundIdx) {
+        window.__c842AutoIdx = roundIdx;
+        pendingMult = autoTarget;
+        doCashoutNow();
+      }
+      [1.5, 2, 3, 5, 10, 20].forEach((mMark) => {
         if (liveMult >= mMark && lastMilestone < mMark) {
           lastMilestone = mMark;
           tgHaptic("light");
@@ -6988,9 +7013,17 @@ maskAllBalancesNow();
     const ey = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(prog, 0.78));
     const cx = padL + (ex - padL) * 0.64;
     const cy = (h - padB) - ((h - padB) - ey) * 0.10;
-    const tangentAng = Math.atan2(ey - cy, ex - cx);
-    const nozzleX = ex - Math.cos(tangentAng) * 28;
-    const nozzleY = ey - Math.sin(tangentAng) * 28;
+    const _tx = ex - cx, _ty = ey - cy;
+    const _tl = Math.hypot(_tx, _ty) || 1;
+    const rawAng = Math.atan2(_ty / _tl, _tx / _tl);
+    if (window.__c842Ang == null || fsm === 'BETTING') window.__c842Ang = rawAng;
+    else {
+      const _da = Math.atan2(Math.sin(rawAng - window.__c842Ang), Math.cos(rawAng - window.__c842Ang));
+      window.__c842Ang += _da * Math.min(1, dt * 14);
+    }
+    const tangentAng = window.__c842Ang;
+    const nozzleX = ex - Math.cos(tangentAng) * 30;
+    const nozzleY = ey - Math.sin(tangentAng) * 30;
     window.__c8Rx = ex;
     window.__c8Ry = ey;
 
@@ -7095,7 +7128,7 @@ maskAllBalancesNow();
     }
     const dt = Math.min(0.05, Math.max(0.001, (now - (lastFrame || now)) / 1000));
     lastFrame = now;
-    if (Date.now() - lastPollAt > 450) pollServer();
+    if (Date.now() - lastPollAt > (fsm === 'FLYING' && isPlaced && !isCashed ? 280 : 480)) pollServer();
     stepFsm(dt);
     drawScene(dt);
     rafId = requestAnimationFrame(frame);
@@ -7345,6 +7378,74 @@ maskAllBalancesNow();
     const prevFeed841 = renderFeed;
     renderFeed = function () { prevFeed841.apply(this, arguments); c841PaintBank(); };
     setInterval(() => { if (active) c841PaintBank(); }, 600);
+  }
+
+  if (!window.__c842Perfect) {
+    window.__c842Perfect = 100;
+    let c842Rtt = 0;
+    function c842Enhance() {
+      const av = document.getElementById("c8-auto-val");
+      const row = document.querySelector("#c8-shell .c8-auto-row");
+      if (av && row && !document.getElementById("c842-pay")) {
+        const pay = document.createElement("span");
+        pay.id = "c842-pay"; pay.className = "c842-pay";
+        row.insertBefore(pay, av);
+        const wrap = document.createElement("div");
+        wrap.className = "c842-arow";
+        const mB = document.createElement("button");
+        mB.type = "button"; mB.className = "c842-astep"; mB.textContent = "−";
+        const pB = document.createElement("button");
+        pB.type = "button"; pB.className = "c842-astep"; pB.textContent = "+";
+        const stepAuto = (d) => {
+          if (fsm === 'FLYING' && isPlaced) return;
+          autoTarget = Math.round(Math.max(1.1, Math.min(24.99, autoTarget + d)) * 100) / 100;
+          av.value = autoTarget.toFixed(2);
+          try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}
+          tgHaptic("light"); c842Paint();
+        };
+        mB.addEventListener("pointerdown", () => stepAuto(-0.1));
+        pB.addEventListener("pointerdown", () => stepAuto(0.1));
+        row.insertBefore(wrap, av);
+        wrap.appendChild(mB); wrap.appendChild(av); wrap.appendChild(pB);
+      }
+      const more = document.getElementById("c840-more");
+      if (more && !document.getElementById("c842-net")) {
+        const nl = document.createElement("div");
+        nl.id = "c842-net"; nl.className = "c840-mline";
+        more.appendChild(nl);
+      }
+    }
+    function c842Paint() {
+      const stEl = document.getElementById("c8-stake");
+      const st = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl ? stEl.value : 10, 10) || 10));
+      const pay = document.getElementById("c842-pay");
+      if (pay) pay.textContent = autoOn ? ("→ +" + Math.floor(st * autoTarget) + " ⭐") : "";
+      document.querySelectorAll("#c8-shell .c8-presets .c8-mini").forEach((b) => {
+        b.classList.toggle("on", Number(b.dataset.set) === st);
+      });
+      document.querySelectorAll("#c840-achips .c8-mini").forEach((b) => {
+        const v = parseFloat(b.textContent || "0");
+        b.classList.toggle("on", autoOn && Math.abs(v - autoTarget) < 0.011);
+      });
+      const nl = document.getElementById("c842-net");
+      if (nl) nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";
+    }
+    const _prevPoll842 = pollServer;
+    pollServer = async function () {
+      const t0 = performance.now();
+      const out = await _prevPoll842.apply(this, arguments);
+      c842Rtt = Math.round(performance.now() - t0);
+      c842Paint();
+      return out;
+    };
+    const _prevOpen842 = window.openCrash;
+    window.openCrash = function () {
+      window.__c842AutoIdx = -1;
+      _prevOpen842.apply(this, arguments);
+      c842Enhance();
+      c842Paint();
+    };
+    setInterval(() => { if (active) c842Paint(); }, 350);
   }
 })();
 /* @V800:CRASH:JS:END */
