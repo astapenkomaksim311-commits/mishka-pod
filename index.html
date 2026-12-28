@@ -8307,6 +8307,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           <circle id="v827-arc" cx="110" cy="110" r="96" fill="none" stroke="#22c55e" stroke-width="14" transform="rotate(-90 110 110)"/>
           <line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(0 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(36 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(72 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(108 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(144 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(180 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(216 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(252 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(288 110 110)"/><line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate(324 110 110)"/>
         </svg>
+        <div id="v831-edge-dot" style="position:absolute;inset:0;pointer-events:none;transform:rotate(0deg)"><span style="position:absolute;left:50%;top:7px;width:10px;height:10px;margin-left:-5px;border-radius:99px;background:#4ade80;box-shadow:0 0 10px #4ade80"></span></div>
         <div id="v827-needle-wrap"><div id="v827-needle"></div></div>
         <div id="v827-center">
           <div id="v827-emoji">🧸</div>
@@ -8364,6 +8365,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
       <div style="text-align:center"><button id="v829-copy-proof" class="v829-copy" type="button" style="display:none">Копировать JSON-доказательство</button></div>
       <div id="v828-stats" class="v828-stats"></div>
+      <div id="v832-profit" style="margin-top:4px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>
       <div id="v831-hflt" class="v831-hflt">
         <button class="v829-fbtn on" type="button" data-hf="all">Все</button>
         <button class="v829-fbtn" type="button" data-hf="win">WIN</button>
@@ -8774,14 +8776,15 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         if (d.nextCommit) v828State.commit = d.nextCommit;
         if (d.nonce != null) v828State.nonce = d.nonce;
         v828PaintMeta();
-        v829LastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, roll: d.roll, chance: d.chance, win: d.win };
+        v829LastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, client_seed: v828State.cseed, use_item_uid: src ? src.uid : '', roll: d.roll, chance: d.chance, win: d.win };
+        if (window.__v832Haptic) window.__v832Haptic(d.win ? 'success' : 'error');
         if (cpBtn) cpBtn.style.display = 'inline-block';
         v829PlayTick(!!d.win);
         const wh = $('v827-wheel');
         if (wh) { wh.classList.remove('flash-win', 'flash-miss'); void wh.offsetWidth; wh.classList.add(d.win ? 'flash-win' : 'flash-miss'); setTimeout(() => wh.classList.remove('flash-win', 'flash-miss'), 900); }
         if (fairEl && d.hash && d.seed) {
           fairEl.textContent = 'SHA-256: ' + String(d.hash).slice(0, 14) + '… · seed: ' + String(d.seed).slice(0, 14) + '…';
-          if (d.canonical) v829VerifyHmac(d.seed, d.canonical, d.roll).then((okH) => { if (okH === true) fairEl.textContent += ' · HMAC ✓'; });
+          if (d.canonical && String(d.hash).length === 64 && String(d.seed).length === 32) v829VerifyHmac(d.seed, d.canonical, d.roll).then((okH) => { if (okH === true) fairEl.textContent += ' · HMAC ✓'; });
         }
         render();
         renderInv();
@@ -9210,6 +9213,99 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && $('v827-upg').style.display === 'flex' && !spinning) closeV827();
     });
+  }
+
+  if (!window.__v832Ready) {
+    window.__v832Ready = 1;
+    function v832Haptic(kind) {
+      try {
+        const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+        if (!hf) return;
+        if (kind === 'success' || kind === 'error') hf.notificationOccurred(kind);
+        else hf.impactOccurred('light');
+      } catch (_) {}
+    }
+    const v832PrevRender = render;
+    render = function () {
+      v832PrevRender();
+      const src = activeSrcItem();
+      const stake = currentStake();
+      const tier = matchTier(stake, src ? src.price : 0);
+      const g = tier.find((x) => x.gid === selectedGid) || tier[0];
+      const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)));
+      const dot = $('v831-edge-dot');
+      if (dot) dot.style.transform = 'rotate(' + ((v830ArcBase + ch * 360) % 360).toFixed(2) + 'deg)';
+    };
+    const v832PrevPaint = v828PaintMeta;
+    v828PaintMeta = function () {
+      v832PrevPaint();
+      const pe = $('v832-profit');
+      const s = v828State.stats || {};
+      if (pe) {
+        const np = Number(s.netProfit != null ? s.netProfit : (Number(s.wonValue || 0) - Number(s.wagered || 0)));
+        const roi = Number(s.roi != null ? s.roi : (s.wagered ? (np * 100) / s.wagered : 0));
+        pe.textContent = 'Профит: ' + (np >= 0 ? '+' : '') + np + ' ⭐ · ROI: ' + roi.toFixed(1) + '%';
+      }
+    };
+    const v832PrevRenderInv = renderInv;
+    renderInv = function () {
+      v832PrevRenderInv();
+      const box = $('v827-inv');
+      const bar = box && box.querySelector('.v829-inv-bar');
+      if (!bar) return;
+      const all = getInv().map((raw) => {
+        const isObj = raw && typeof raw === 'object';
+        const gid = String(isObj ? raw.gid : raw);
+        const meta = GIFTS.find((g) => g.gid === gid) || { price: 18 };
+        return Number((isObj && raw.price) || meta.price || 0);
+      });
+      bar.querySelectorAll('.v829-fbtn').forEach((fb) => {
+        const m = (fb.textContent || '').match(/^(18|30|60|120) /);
+        if (m) {
+          const pr = Number(m[1]);
+          const cnt = all.filter((x) => x === pr).length;
+          fb.textContent = pr + ' ⭐ (' + cnt + ')';
+        }
+        const prevClick = fb.onclick;
+        fb.onclick = function () { v829SellAllArm = 0; if (prevClick) prevClick.apply(this, arguments); };
+      });
+      if (v829Filter > 0 && all.some((x) => x === v829Filter)) {
+        const tSum = all.filter((x) => x === v829Filter).reduce((a, b) => a + b, 0);
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = 'v829-fbtn';
+        tb.disabled = spinning;
+        tb.textContent = 'Продать тир +' + tSum + ' ⭐';
+        tb.onclick = async () => {
+          if (spinning) return;
+          tb.disabled = true;
+          try {
+            const r = await fetch('/api/inv/sell_all', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), only_tier: v829Filter }) });
+            const d = await r.json();
+            if (d && d.ok) { syncState(d.stars, d.inv); activeSrcItem(); renderInv(); render(); }
+          } catch (_) { tb.disabled = false; }
+        };
+        bar.appendChild(tb);
+      }
+      box.querySelectorAll('.v827-ib').forEach((btn) => {
+        if (btn.textContent === 'В ставку') {
+          const oldUse = btn.onclick;
+          btn.onclick = function () {
+            if (oldUse) oldUse.apply(this, arguments);
+            const sc = $('v827-body');
+            const rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (sc) sc.scrollTo({ top: 0, behavior: rm ? 'auto' : 'smooth' });
+          };
+        }
+      });
+    };
+    document.querySelectorAll('.v831-tbtn, #v831-repeat, #v831-double').forEach((el) => {
+      el.addEventListener('click', () => v832Haptic('light'));
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && $('v827-upg').style.display === 'flex' && !v828State.commit) v828FetchCommit();
+    });
+    window.__v832Haptic = v832Haptic;
   }
   window.openUpgrade = () => { openV827(); v828FetchCommit(); };
   window.openUpgrade500 = window.openUpgrade;
