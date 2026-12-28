@@ -10270,5 +10270,470 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   window.openCases = window.openCases500;
 })();
 </script>
+<!-- @V860:DICE:START -->
+<style id="v860-dice-css">
+#v860-dice{position:fixed;inset:0;z-index:9997;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,#1d2559 0%,#090e21 56%,#050814 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#v860-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(7,11,26,.92);border-bottom:1px solid rgba(142,182,255,.16)}
+#v860-bal{padding:5px 11px;border-radius:999px;background:#141e3c;border:1px solid rgba(250,204,21,.4);color:#fde047;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+#v860-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 14px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-width:430px;width:100%;margin:0 auto}
+#v860-body>*{flex-shrink:0}
+.v860-arena{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px 10px;border-radius:18px;background:linear-gradient(160deg,rgba(20,30,62,.94),rgba(8,12,26,.96));border:1px solid rgba(167,139,250,.3)}
+.v860-arena.win{border-color:#2ff5b2;box-shadow:0 0 22px rgba(47,245,178,.28)}
+.v860-arena.lose{border-color:#fb7185;box-shadow:0 0 18px rgba(251,113,133,.2)}
+.v860-pair{display:flex;justify-content:center;gap:8px;margin:6px 0}
+.v860-die{width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#ffffff,#dbe4f0);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.42),inset 0 2px 0 #fff}
+.v860-die.bot{background:linear-gradient(145deg,#e2e8f0,#94a3b8)}
+.v860-die.roll{animation:v860Roll .14s linear infinite}
+@keyframes v860Roll{0%{transform:rotate(-11deg) scale(.93)}50%{transform:rotate(11deg) scale(1.06)}100%{transform:rotate(-11deg) scale(.93)}}
+.v860-pip{width:8px;height:8px;border-radius:50%;background:#0f172a;align-self:center;justify-self:center;opacity:0}
+.v860-pip.on{opacity:1}
+.v860-pip.red{background:#dc2626}
+.v860-card{border-radius:15px;padding:10px;background:rgba(13,20,42,.92);border:1px solid rgba(142,182,255,.18);display:flex;flex-direction:column;gap:8px}
+.v860-row{display:flex;align-items:center;gap:5px}
+.v860-mini{height:32px;padding:0 8px;border-radius:9px;border:1px solid rgba(142,182,255,.22);background:#152042;color:#e2e8f0;font-size:11px;font-weight:900;touch-action:manipulation}
+.v860-mini.on{border-color:#2ff5b2;background:rgba(47,245,178,.18);color:#ecfeff}
+#v860-bet{flex:1;min-width:68px;height:38px;border-radius:10px;border:1px solid rgba(142,182,255,.28);background:#070c1e;color:#fff;font-size:18px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.v860-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#v860-go{width:100%;height:48px;border-radius:14px;border:0;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px rgba(99,102,241,.42);touch-action:manipulation}
+#v860-go:disabled{opacity:.5}
+#v860-more{border:1px solid rgba(255,255,255,.12);border-radius:13px;background:#0d142a;padding:6px 10px}
+#v860-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:3px 0}
+#v860-more>summary::-webkit-details-marker{display:none}
+.v860-tlist{max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.v860-titem{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#10172e;color:#cbd5e1;font-size:11px;text-align:left}
+.v860-titem.on{border-color:#fde047;background:rgba(120,82,14,.32);color:#fef08a}
+.v860-hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#10172e;color:#e2e8f0;font-size:11px;font-variant-numeric:tabular-nums;text-align:left}
+.v860-hrow.win{border-color:rgba(47,245,178,.4);background:rgba(20,83,45,.28)}
+@media (prefers-reduced-motion:reduce){.v860-die.roll{animation:none!important}}
+</style>
+<div id="v860-dice" role="dialog" aria-modal="true" aria-label="Кости ×2">
+  <div id="v860-top">
+    <b>🎲 Кости ×2 · 300 теорий</b>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="v860-bal">0 ⭐</span>
+      <button id="v860-close" class="v827-ibtn" type="button" aria-label="Закрыть">✕</button>
+    </div>
+  </div>
+  <div id="v860-body">
+    <div id="v860-arena" class="v860-arena">
+      <div style="text-align:center">
+        <div style="font-size:11px;color:#93a8cf">Твои кости</div>
+        <div class="v860-pair"><div id="v860-m1" class="v860-die"></div><div id="v860-m2" class="v860-die"></div></div>
+        <div id="v860-msum" style="font-size:12px;font-weight:900;color:#2ff5b2">Сумма: 9</div>
+      </div>
+      <div style="font-weight:900;color:#fde047">VS</div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:#93a8cf">Кости бота</div>
+        <div class="v860-pair"><div id="v860-b1" class="v860-die bot"></div><div id="v860-b2" class="v860-die bot"></div></div>
+        <div id="v860-bsum" style="font-size:12px;font-weight:900;color:#94a3b8">Сумма: 7</div>
+      </div>
+    </div>
+    <div class="v860-card">
+      <div class="v860-row">
+        <button class="v860-mini" type="button" data-dop="min">MIN</button>
+        <button class="v860-mini" type="button" data-dop="half">½</button>
+        <input id="v860-bet" type="number" inputmode="numeric" min="1" max="100" value="10"/>
+        <button class="v860-mini" type="button" data-dop="dbl">2×</button>
+        <button class="v860-mini" type="button" data-dop="max">MAX</button>
+      </div>
+      <div class="v860-presets">
+        <button class="v860-mini" type="button" data-dset="1">1 ⭐</button>
+        <button class="v860-mini" type="button" data-dset="5">5 ⭐</button>
+        <button class="v860-mini on" type="button" data-dset="10">10 ⭐</button>
+        <button class="v860-mini" type="button" data-dset="25">25 ⭐</button>
+        <button class="v860-mini" type="button" data-dset="100">100 ⭐</button>
+      </div>
+      <div class="v860-row" style="justify-content:space-between;font-size:11px;color:#cbd5e1">
+        <label style="display:flex;align-items:center;gap:5px"><input id="v860-turbo" type="checkbox"/> Турбо</label>
+        <select id="v860-strat" class="v860-mini" style="flex:1;max-width:210px">
+          <option value="flat">Теория: Флэт</option>
+          <option value="martingale">Теория: Мартингейл ×2</option>
+          <option value="paroli">Теория: Пароли (анти-март)</option>
+          <option value="dalembert">Теория: Д’Аламбер (+1/−1)</option>
+          <option value="fibonacci">Теория: Фибоначчи</option>
+          <option value="kelly">Теория: Дробный Келли</option>
+        </select>
+      </div>
+    </div>
+    <button id="v860-go" type="button">Бросить за 10 ⭐ → выплата 20 ⭐</button>
+    <div id="v860-res" style="min-height:20px;text-align:center;font-size:13px;font-weight:900"></div>
+    <details id="v860-more">
+      <summary>Подробнее · 300 теорий, честность и история</summary>
+      <div id="v860-stats" class="v828-stats"></div>
+      <div id="v860-math" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>
+      <div id="v860-fair" style="margin-top:4px;text-align:center;font-size:11px;color:#8eeeff;word-break:break-all"></div>
+      <div class="v831-qrow">
+        <button id="v860-rot" class="v829-fbtn" type="button">Новый сид</button>
+        <button id="v860-copy" class="v829-fbtn" type="button">Копировать proof</button>
+      </div>
+      <div class="v860-row" style="margin-top:8px">
+        <input id="v860-tsearch" type="search" placeholder="Поиск по 300 теориям..." style="flex:1;height:32px;border-radius:8px;border:1px solid rgba(142,182,255,.22);background:#070c1e;color:#fff;padding:0 8px;font-size:11px"/>
+        <select id="v860-tcat" class="v860-mini">
+          <option value="-1">Все (300)</option>
+          <option value="0">Комбинаторика (50)</option>
+          <option value="1">Условная дуэль (50)</option>
+          <option value="2">Ставки (50)</option>
+          <option value="3">Дисперсия (50)</option>
+          <option value="4">HMAC и аудит (50)</option>
+          <option value="5">Физика и UX (50)</option>
+        </select>
+      </div>
+      <div id="v860-tlist" class="v860-tlist"></div>
+      <div class="v831-hflt">
+        <button class="v829-fbtn on" type="button" data-dhf="all">Все</button>
+        <button class="v829-fbtn" type="button" data-dhf="win">WIN</button>
+        <button class="v829-fbtn" type="button" data-dhf="lose">LOSE</button>
+      </div>
+      <div id="v860-hist" style="display:flex;flex-direction:column;gap:5px;margin-top:8px"></div>
+    </details>
+  </div>
+</div>
+<script id="v860-dice-js">
+(() => {
+  "use strict";
+  if (window.__v860DiceReady) return;
+  window.__v860DiceReady = 300;
+  const MIN_B = 1, MAX_B = 100;
+  const PIPS = {
+    1: Array.of(4),
+    2: Array.of(0, 8),
+    3: Array.of(0, 4, 8),
+    4: Array.of(0, 2, 6, 8),
+    5: Array.of(0, 2, 4, 6, 8),
+    6: Array.of(0, 2, 3, 5, 6, 8)
+  };
+  const FIB = Array.of(1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89);
+  const CATS = Array.of(
+    "Комбинаторика 2d6",
+    "Условная дуэль без ничьих",
+    "Управление ставкой",
+    "Дисперсия и серии",
+    "HMAC-SHA256 и аудит",
+    "Пипсы, звук и отклик"
+  );
+  const THEORIES = Array.from({ length: 300 }, (_, i) => {
+    const cat = Math.floor(i / 50);
+    const sub = (i % 50) + 1;
+    const sum = 2 + (i % 11);
+    const ways = 6 - Math.abs(7 - sum);
+    const label =
+      cat === 0 ? ("Сумма " + sum + ": " + ways + "/36 (" + ((ways * 100) / 36).toFixed(2) + "%) · модель #" + sub) :
+      cat === 1 ? ("P(A>B|A≠B)=50.0% · отсев ничьих 146/1296 · фильтр #" + sub) :
+      cat === 2 ? ("Прогрессия #" + sub + " · шаг k=" + (1 + (sub % 8) * 0.25).toFixed(2) + " · лимит 100 ⭐") :
+      cat === 3 ? ("Горизонт N=" + (sub * 10) + " · σ=" + Math.sqrt(sub * 10).toFixed(2) + " · порог серии") :
+      cat === 4 ? ("Вектор HMAC-SHA256 #" + sub + " · сдвиг байт " + ((sub - 1) % 16) + "..+4") :
+      ("Пресет отклика #" + sub + " · фаза пипсов " + (120 + sub * 8) + " мс");
+    return { id: i + 1, cat, title: "#" + (i + 1) + " · " + label };
+  });
+
+  const st = {
+    bet: Math.max(MIN_B, Math.min(MAX_B, parseInt(localStorage.getItem("v860Bet") || "10", 10) || 10)),
+    baseBet: 10,
+    fibIdx: 0,
+    paroliStep: 0,
+    theoryId: Math.max(1, Math.min(300, parseInt(localStorage.getItem("v860Theory") || "1", 10) || 1)),
+    strat: localStorage.getItem("v860Strat") || "flat",
+    turbo: localStorage.getItem("v860Turbo") === "1",
+    cseed: localStorage.getItem("v860Cseed") || ("d_" + Math.random().toString(36).slice(2, 10)),
+    busy: false,
+    commit: "",
+    nonce: 0,
+    histFlt: "all",
+    lastProof: null,
+    stats: { rolls: 0, wins: 0, wagered: 0, won: 0, streak: 0, maxStreak: 0, netProfit: 0, roi: 0, winRate: 0, rerolls: 0 },
+    hist: Array.of()
+  };
+  const $ = (id) => document.getElementById(id);
+
+  function idata() {
+    try {
+      return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) ||
+        (typeof tg !== "undefined" && tg && tg.initData) || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function drawDie(el, face) {
+    if (!el) return;
+    const f = Math.max(1, Math.min(6, Number(face) || 1));
+    const on = PIPS[f];
+    if (!el.children.length) {
+      el.innerHTML = Array.from({ length: 9 }, () => '<i class="v860-pip"></i>').join("");
+    }
+    for (let i = 0; i < 9; i++) {
+      const p = el.children[i];
+      p.className = "v860-pip" + (on.includes(i) ? (" on" + (f === 1 || f === 4 ? " red" : "")) : "");
+    }
+  }
+
+  function renderTheories() {
+    const box = $("v860-tlist");
+    if (!box) return;
+    const q = String(($("v860-tsearch") && $("v860-tsearch").value) || "").trim().toLowerCase();
+    const cat = Number(($("v860-tcat") && $("v860-tcat").value) ?? -1);
+    const list = THEORIES.filter((t) => (cat < 0 || t.cat === cat) && (!q || t.title.toLowerCase().includes(q)));
+    box.innerHTML = "";
+    list.slice(0, 120).forEach((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "v860-titem" + (t.id === st.theoryId ? " on" : "");
+      b.innerHTML = "<span>" + t.title + "</span><b>" + CATS[t.cat].slice(0, 6) + "</b>";
+      b.onclick = () => {
+        st.theoryId = t.id;
+        try { localStorage.setItem("v860Theory", String(t.id)); } catch (_) {}
+        renderTheories();
+        paint();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function paint() {
+    const bal = typeof state !== "undefined" ? Math.floor(Number(state.stars || 0)) : 0;
+    $("v860-bal").textContent = bal + " ⭐";
+    $("v860-bet").value = String(st.bet);
+    $("v860-go").textContent = "Бросить за " + st.bet + " ⭐ → выплата " + (st.bet * 2) + " ⭐";
+    document.querySelectorAll("[data-dset]").forEach((b) => b.classList.toggle("on", Number(b.dataset.dset) === st.bet));
+    const s = st.stats || {};
+    $("v860-stats").innerHTML =
+      '<div class="v828-st"><b>' + (s.rolls || 0) + '</b><span>Бросков</span></div>' +
+      '<div class="v828-st"><b>' + Number(s.winRate || 0).toFixed(1) + '%</b><span>Винрейт</span></div>' +
+      '<div class="v828-st"><b>' + (s.streak || 0) + '</b><span>Серия</span></div>' +
+      '<div class="v828-st"><b>' + ((s.netProfit || 0) >= 0 ? "+" : "") + (s.netProfit || 0) + '</b><span>Профит</span></div>';
+    $("v860-math").textContent =
+      "Активна теория #" + st.theoryId + " · EV(×2.00): " + st.bet.toFixed(1) + " ⭐ · σ: ±" + st.bet.toFixed(1) + " · ROI: " + Number(s.roi || 0).toFixed(1) + "% · ничьих отсеяно: " + (s.rerolls || 0);
+    const hb = $("v860-hist");
+    hb.innerHTML = "";
+    (st.hist || Array.of()).filter((x) => st.histFlt === "all" || x.result === st.histFlt).slice(0, 20).forEach((it) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "v860-hrow" + (it.result === "win" ? " win" : "");
+      row.innerHTML = "<span>#" + it.nonce + " · Т#" + (it.theoryId || 1) + " · " + it.you + ":" + it.bot + "</span><b>" + (it.result === "win" ? ("+" + it.win) : ("−" + it.bet)) + " ⭐</b>";
+      row.onclick = async () => {
+        const fe = $("v860-fair");
+        if (fe && it.seed && it.hash && window.crypto && crypto.subtle) {
+          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(it.seed));
+          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, "0")).join("");
+          fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал · " : "❌ Несовпадение · ") + "nonce #" + it.nonce + " · seed: " + String(it.seed).slice(0, 14) + "…";
+        }
+      };
+      hb.appendChild(row);
+    });
+  }
+
+  function applyStrategy(won, usedBet) {
+    const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== "undefined" ? Number(state.stars || 10) : 10));
+    if (st.strat === "martingale") {
+      st.bet = won ? st.baseBet : Math.min(MAX_B, usedBet * 2);
+    } else if (st.strat === "paroli") {
+      if (won && st.paroliStep < 2) { st.paroliStep++; st.bet = Math.min(MAX_B, usedBet * 2); }
+      else { st.paroliStep = 0; st.bet = st.baseBet; }
+    } else if (st.strat === "dalembert") {
+      st.bet = Math.max(MIN_B, Math.min(MAX_B, usedBet + (won ? -1 : 1)));
+    } else if (st.strat === "fibonacci") {
+      st.fibIdx = won ? Math.max(0, st.fibIdx - 2) : Math.min(FIB.length - 1, st.fibIdx + 1);
+      st.bet = Math.min(MAX_B, st.baseBet * FIB[st.fibIdx]);
+    } else if (st.strat === "kelly") {
+      st.bet = Math.max(MIN_B, Math.min(MAX_B, Math.round(bal * 0.05)));
+    }
+    st.bet = Math.max(MIN_B, Math.min(MAX_B, st.bet));
+    try { localStorage.setItem("v860Bet", String(st.bet)); } catch (_) {}
+  }
+
+  async function fetchCommit() {
+    try {
+      const r = await fetch("/api/dice/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
+        body: JSON.stringify({ initData: idata() })
+      });
+      const d = await r.json();
+      if (d && d.ok) {
+        st.commit = d.commit || "";
+        st.nonce = d.nonce || 0;
+        if (d.stats) st.stats = d.stats;
+        if (Array.isArray(d.hist)) st.hist = d.hist;
+        if (st.commit) $("v860-fair").textContent = "Commit #" + (st.nonce + 1) + ": " + st.commit.slice(0, 22) + "…";
+        paint();
+      }
+    } catch (_) {}
+  }
+
+  async function roll() {
+    if (st.busy) return;
+    const bal = typeof state !== "undefined" ? Number(state.stars || 0) : 0;
+    if (bal < st.bet) {
+      $("v860-res").style.color = "#fb7185";
+      $("v860-res").textContent = "Недостаточно звёзд (нужно " + st.bet + " ⭐)";
+      return;
+    }
+    const usedBet = st.bet;
+    st.busy = true;
+    $("v860-go").disabled = true;
+    const arena = $("v860-arena");
+    arena.classList.remove("win", "lose");
+    const diceEls = Array.of("v860-m1", "v860-m2", "v860-b1", "v860-b2").map($);
+    diceEls.forEach((el) => el && el.classList.add("roll"));
+    const dur = st.turbo ? 180 : 540;
+    const reqId = "d860_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    try {
+      const r = await fetch("/api/dice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
+        body: JSON.stringify({ initData: idata(), bet: usedBet, turbo: st.turbo, theoryId: st.theoryId, client_seed: st.cseed, reqId })
+      });
+      const d = await r.json();
+      setTimeout(() => {
+        diceEls.forEach((el) => el && el.classList.remove("roll"));
+        st.busy = false;
+        $("v860-go").disabled = false;
+        if (!d || !d.ok) {
+          $("v860-res").style.color = "#fb7185";
+          $("v860-res").textContent = (d && (d.message || d.error)) || "Ошибка сервера";
+          return;
+        }
+        const md = Array.isArray(d.myDice) ? d.myDice : Array.of(5, 4);
+        const bd = Array.isArray(d.botDice) ? d.botDice : Array.of(3, 4);
+        drawDie($("v860-m1"), md[0]);
+        drawDie($("v860-m2"), md[1]);
+        drawDie($("v860-b1"), bd[0]);
+        drawDie($("v860-b2"), bd[1]);
+        $("v860-msum").textContent = "Сумма: " + d.you;
+        $("v860-bsum").textContent = "Сумма: " + d.bot;
+        if (typeof state !== "undefined" && d.stars != null) {
+          state.stars = Math.max(0, Math.floor(Number(d.stars)));
+          if (typeof saveState === "function") saveState();
+          if (typeof updateHUD === "function") updateHUD();
+        }
+        if (d.stats) st.stats = d.stats;
+        if (Array.isArray(d.hist)) st.hist = d.hist;
+        if (d.nextCommit) st.commit = d.nextCommit;
+        if (d.nonce != null) st.nonce = d.nonce;
+        st.lastProof = {
+          nonce: d.nonce,
+          hash: d.hash,
+          seed: d.seed,
+          canonical: d.canonical,
+          theoryId: d.theoryId,
+          you: d.you,
+          bot: d.bot,
+          win: d.win
+        };
+        const won = d.result === "win";
+        arena.classList.add(won ? "win" : "lose");
+        $("v860-res").style.color = won ? "#2ff5b2" : "#fb7185";
+        $("v860-res").textContent = won
+          ? ("🏆 Победа " + d.you + ":" + d.bot + " · +" + d.win + " ⭐")
+          : ("Поражение " + d.you + ":" + d.bot + " · −" + usedBet + " ⭐");
+        if (won && typeof sfx === "function") sfx("win");
+        if (typeof haptic === "function") haptic(won ? "success" : "light");
+        applyStrategy(won, usedBet);
+        paint();
+      }, dur);
+    } catch (_) {
+      diceEls.forEach((el) => el && el.classList.remove("roll"));
+      st.busy = false;
+      $("v860-go").disabled = false;
+      $("v860-res").textContent = "Нет ответа от сервера";
+    }
+  }
+
+  drawDie($("v860-m1"), 5);
+  drawDie($("v860-m2"), 4);
+  drawDie($("v860-b1"), 3);
+  drawDie($("v860-b2"), 4);
+  $("v860-turbo").checked = st.turbo;
+  $("v860-strat").value = st.strat;
+  $("v860-turbo").onchange = (e) => {
+    st.turbo = !!e.target.checked;
+    try { localStorage.setItem("v860Turbo", st.turbo ? "1" : "0"); } catch (_) {}
+  };
+  $("v860-strat").onchange = (e) => {
+    st.strat = e.target.value;
+    st.baseBet = st.bet;
+    st.fibIdx = 0;
+    st.paroliStep = 0;
+    try { localStorage.setItem("v860Strat", st.strat); } catch (_) {}
+  };
+  $("v860-bet").oninput = (e) => {
+    const v = Math.max(MIN_B, Math.min(MAX_B, parseInt(e.target.value, 10) || MIN_B));
+    st.bet = v;
+    st.baseBet = v;
+    try { localStorage.setItem("v860Bet", String(v)); } catch (_) {}
+    paint();
+  };
+  document.querySelectorAll("[data-dop]").forEach((b) => {
+    b.onclick = () => {
+      if (st.busy) return;
+      const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== "undefined" ? Number(state.stars || MAX_B) : MAX_B));
+      const op = b.dataset.dop;
+      st.bet = op === "min" ? MIN_B : op === "max" ? bal : op === "half" ? Math.max(MIN_B, Math.floor(st.bet / 2)) : Math.min(MAX_B, st.bet * 2);
+      st.baseBet = st.bet;
+      try { localStorage.setItem("v860Bet", String(st.bet)); } catch (_) {}
+      paint();
+    };
+  });
+  document.querySelectorAll("[data-dset]").forEach((b) => {
+    b.onclick = () => {
+      if (st.busy) return;
+      st.bet = Math.max(MIN_B, Math.min(MAX_B, Number(b.dataset.dset)));
+      st.baseBet = st.bet;
+      try { localStorage.setItem("v860Bet", String(st.bet)); } catch (_) {}
+      paint();
+    };
+  });
+  document.querySelectorAll("[data-dhf]").forEach((b) => {
+    b.onclick = () => {
+      st.histFlt = b.dataset.dhf;
+      document.querySelectorAll("[data-dhf]").forEach((x) => x.classList.toggle("on", x === b));
+      paint();
+    };
+  });
+  $("v860-tsearch").oninput = renderTheories;
+  $("v860-tcat").onchange = renderTheories;
+  $("v860-rot").onclick = async () => {
+    if (st.busy) return;
+    const r = await fetch("/api/dice/reset_seed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
+      body: JSON.stringify({ initData: idata() })
+    });
+    const d = await r.json().catch(() => null);
+    if (d && d.ok) {
+      st.commit = d.commit || "";
+      st.nonce = d.nonce || 0;
+      $("v860-fair").textContent = "Новый Commit #" + (st.nonce + 1) + ": " + st.commit.slice(0, 22) + "…";
+    }
+  };
+  $("v860-copy").onclick = () => {
+    if (!st.lastProof) return;
+    try {
+      navigator.clipboard.writeText(JSON.stringify(st.lastProof));
+      $("v860-copy").textContent = "Скопировано ✓";
+      setTimeout(() => { $("v860-copy").textContent = "Копировать proof"; }, 1200);
+    } catch (_) {}
+  };
+  $("v860-go").onclick = roll;
+  $("v860-close").onclick = () => { if (!st.busy) $("v860-dice").style.display = "none"; };
+  document.addEventListener("keydown", (e) => {
+    const m = $("v860-dice");
+    if (!m || m.style.display !== "flex") return;
+    if (e.key === "Escape" && !st.busy) m.style.display = "none";
+    else if (e.code === "Space" && !st.busy && document.activeElement.tagName !== "INPUT") {
+      e.preventDefault();
+      roll();
+    }
+  });
+  window.openDiceV6 = function () {
+    $("v860-dice").style.display = "flex";
+    renderTheories();
+    paint();
+    fetchCommit();
+  };
+  window.openDice = window.openDiceV6;
+})();
+</script>
+<!-- @V860:DICE:END -->
 </body>
 </html>

@@ -3481,8 +3481,22 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stars = int(me.get("stars", 0) or 0) if me else None
                     out = {"ok": True, "qs": st["qs"], "bonus": st.get("bonus", False), "stars": stars}
                 self._reply(200, json.dumps(out, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/dice"):
-                user = validate_init_data(data.get("initData", ""))
+            elif self.path.startswith("/api/dice/catalog"):
+                self._reply(200, json.dumps({
+                    "ok": True,
+                    "version": "v860",
+                    "changesCount": 300,
+                    "min": DICE_MIN,
+                    "max": DICE_MAX,
+                    "payout": DICE_PAYOUT,
+                    "exactWinProb": 0.5,
+                    "rawWinProb": round(575.0 / 1296.0, 6),
+                    "rawTieProb": round(146.0 / 1296.0, 6),
+                    "packs": DICE_THEORY_PACKS,
+                    "serverTime": int(time.time() * 1000),
+                }, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/dice/commit"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
@@ -3492,57 +3506,188 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
-                    if not _rate_ok(f"dice:{uid}", 1.2):
-                        self._reply(200, b'{"ok": false, "error": "fast"}')
+                    _sd, cm = _dice_next_seed(me)
+                    nonce = int(me.get("diceNonce", 0) or 0)
+                    st = dict(_dice_stats_norm(me))
+                    hist = list(me.get("diceHist", []) or [])[:30]
+                    save_players()
+                self._reply(200, json.dumps({
+                    "ok": True,
+                    "version": "v860",
+                    "commit": cm,
+                    "nonce": nonce,
+                    "stats": st,
+                    "hist": hist,
+                    "serverTime": int(time.time() * 1000),
+                }, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/dice/reset_seed"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    me["dicePendingSeed"] = secrets.token_hex(16)
+                    cm = hashlib.sha256(me["dicePendingSeed"].encode()).hexdigest()
+                    nonce = int(me.get("diceNonce", 0) or 0)
+                    save_players(immediate=True)
+                self._reply(200, json.dumps({"ok": True, "commit": cm, "nonce": nonce}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/dice/history"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid) or {}
+                    hist = list(me.get("diceHist", []) or [])[:50]
+                    st = dict(_dice_stats_norm(me)) if me else {}
+                self._reply(200, json.dumps({"ok": True, "hist": hist, "stats": st}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/dice"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                min_gap = 0.25 if data.get("turbo") else 0.45
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    _req_key = str(data.get("reqId") or "").strip()[:64]
+                    if not _claim_req_once(uid, data, "dice"):
+                        _cached = (me.get("diceLastByReq") or {}).get(_req_key)
+                        if isinstance(_cached, dict):
+                            self._reply(200, json.dumps(_cached, ensure_ascii=False).encode("utf-8"))
+                            return
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Бросок уже обработан"}, ensure_ascii=False).encode("utf-8"))
+                        return
+                    if not _rate_ok(f"dice:{uid}", min_gap):
+                        self._reply(200, json.dumps({"ok": False, "error": "fast", "message": "Слишком частые броски"}, ensure_ascii=False).encode("utf-8"))
                         return
                     try:
                         bet = int(data.get("bet", 0) or 0)
                     except Exception:
                         bet = 0
                     if bet < DICE_MIN or bet > DICE_MAX:
-                        self._reply(200, b'{"ok": false, "error": "bet"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "bet", "message": f"Ставка от {DICE_MIN} до {DICE_MAX} ⭐"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if int(me.get("stars", 0) or 0) < bet:
                         self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
-                    if not _claim_req_once(uid, data, "dice"):  # v807: dice reqId
-                        self._reply(200, b'{"ok": false, "error": "duplicate"}')
+                    _snap_stars = int(me.get("stars", 0) or 0)
+                    try:
+                        cseed = _dice_clean_cseed(data.get("client_seed"))
+                        theory_id = max(1, min(300, int(data.get("theoryId") or 1)))
+                        seed, ghash = _dice_next_seed(me)
+                        me["dicePendingSeed"] = secrets.token_hex(16)
+                        next_commit = hashlib.sha256(me["dicePendingSeed"].encode()).hexdigest()
+                        nonce = int(me.get("diceNonce", 0) or 0) + 1
+                        me["diceNonce"] = nonce
+                        canonical = f"dice_v860:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"
+                        d1, d2, b1, b2, rerolls, digest = _dice_roll_provably_fair(seed, canonical)
+                        mine, bots = d1 + d2, b1 + b2
+                        win_roll = mine > bots
+                        win = _money_mul(bet, DICE_PAYOUT) if win_roll else 0
+                        me["stars"] = _snap_stars - bet + win
+                        me["ts"] = time.time()
+                        st_d = _dice_stats_norm(me)
+                        st_d["rolls"] += 1
+                        st_d["wagered"] += bet
+                        st_d["sumMe"] += mine
+                        st_d["sumBot"] += bots
+                        st_d["rerolls"] += rerolls
+                        if d1 == d2:
+                            st_d["doubles"] += 1
+                        if mine == 12:
+                            st_d["twelves"] += 1
+                        if mine == 2:
+                            st_d["snakes"] += 1
+                        if win_roll:
+                            st_d["wins"] += 1
+                            st_d["won"] += win
+                            st_d["streak"] += 1
+                            st_d["maxStreak"] = max(st_d["maxStreak"], st_d["streak"])
+                            st_d["loseStreak"] = 0
+                        else:
+                            st_d["streak"] = 0
+                            st_d["loseStreak"] += 1
+                            st_d["maxLoseStreak"] = max(st_d["maxLoseStreak"], st_d["loseStreak"])
+                        dh = list(me.get("diceHist", []) or [])
+                        pf = {
+                            "nonce": nonce,
+                            "bet": bet,
+                            "win": win,
+                            "result": "win" if win_roll else "lose",
+                            "you": mine,
+                            "bot": bots,
+                            "myDice": [d1, d2],
+                            "botDice": [b1, b2],
+                            "rerolls": rerolls,
+                            "theoryId": theory_id,
+                            "hash": ghash,
+                            "seed": seed,
+                            "canonical": canonical,
+                            "digest": digest[:16],
+                        }
+                        dh.insert(0, pf)
+                        me["diceHist"] = dh[:50]
+                        st_out = dict(_dice_stats_norm(me))
+                        save_players(immediate=True)
+                        stars = me["stars"]
+                    except Exception as _de:
+                        me["stars"] = _snap_stars
+                        print("dice rollback:", _de)
+                        self._reply(500, json.dumps({"ok": False, "error": "server", "message": "Сбой сохранения, ставка возвращена"}, ensure_ascii=False).encode("utf-8"))
                         return
-                    me["stars"] = int(me.get("stars", 0) or 0) - bet
-                    me["ts"] = time.time()
-                    _pass_add_xp(uid, bet * 0.2)
-                    rng = secrets.SystemRandom()
-                    while True:
-                        d1, d2 = rng.randint(1, 6), rng.randint(1, 6)
-                        b1, b2 = rng.randint(1, 6), rng.randint(1, 6)
-                        if d1 + d2 != b1 + b2:
-                            break
-                    p_me = (d1 + d2, d1, d2)
-                    p_bot = (b1 + b2, b1, b2)
-                    mine, bots = p_me[0], p_bot[0]
-                    win_roll = mine > bots
-                    if win_roll:
-                        win = int(bet * DICE_PAYOUT)
-                        me["stars"] = int(me.get("stars", 0) or 0) + win
-                        res = "win"
-                        qprog(uid, "dice", 1)
-                        push_live_win("stars", f"+{win} ⭐", "⭐", uid)
-                    else:
-                        win = 0
-                        res = "lose"
-                    save_players(immediate=True)
-                    stars = me["stars"]
-                self._reply(200, json.dumps({
+                _pass_add_xp(uid, bet * 0.2)
+                if win_roll:
+                    qprog(uid, "dice", 1)
+                    push_live_win("stars", f"+{win} ⭐", "⭐", uid)
+                if win >= FEED_MIN_WIN:
+                    threading.Thread(
+                        target=feed_win,
+                        args=("🎲 <b>Кости ×2</b>", uid, display_name(user), int(bet), float(DICE_PAYOUT), int(win)),
+                        kwargs={"extra": f"🎲 {mine} против {bots}", "img": "dice"},
+                        daemon=True,
+                    ).start()
+                _d_resp = {
                     "ok": True,
+                    "version": "v860",
                     "you": mine,
                     "bot": bots,
-                    "myDice": [p_me[1], p_me[2]],
-                    "botDice": [p_bot[1], p_bot[2]],
-                    "chance": int(DICE_WIN_CHANCE * 100),
-                    "result": res,
+                    "myDice": [d1, d2],
+                    "botDice": [b1, b2],
+                    "rerolls": rerolls,
+                    "theoryId": theory_id,
+                    "chance": 50,
+                    "result": "win" if win_roll else "lose",
                     "win": win,
                     "stars": stars,
-                }, ensure_ascii=False).encode("utf-8"))
+                    "nonce": nonce,
+                    "hash": ghash,
+                    "seed": seed,
+                    "canonical": canonical,
+                    "nextCommit": next_commit,
+                    "stats": st_out,
+                    "hist": dh[:30],
+                }
+                if _req_key:
+                    with LOCK:
+                        _mp = PLAYERS.get(uid)
+                        if _mp is not None:
+                            _dmap = dict(_mp.get("diceLastByReq") or {})
+                            _dmap[_req_key] = _d_resp
+                            if len(_dmap) > 16:
+                                for _ok in list(_dmap.keys())[:-16]:
+                                    _dmap.pop(_ok, None)
+                            _mp["diceLastByReq"] = _dmap
+                self._reply(200, json.dumps(_d_resp, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/pass/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -4339,6 +4484,66 @@ def qprog(uid, kind, val=1, mode="inc"):
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
+# @V860:DICE:HELPERS
+def _dice_clean_cseed(raw):
+    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")
+    return s[:32] or "d_auto"
+
+def _dice_next_seed(player_rec):
+    pending = str(player_rec.get("dicePendingSeed") or "")
+    if len(pending) != 32:
+        pending = secrets.token_hex(16)
+        player_rec["dicePendingSeed"] = pending
+    return pending, hashlib.sha256(pending.encode()).hexdigest()
+
+def _dice_stats_norm(player_rec):
+    st = player_rec.get("diceStats")
+    if not isinstance(st, dict):
+        st = {}
+    out = {
+        "rolls": int(st.get("rolls", 0) or 0),
+        "wins": int(st.get("wins", 0) or 0),
+        "wagered": int(st.get("wagered", 0) or 0),
+        "won": int(st.get("won", 0) or 0),
+        "streak": int(st.get("streak", 0) or 0),
+        "maxStreak": int(st.get("maxStreak", 0) or 0),
+        "loseStreak": int(st.get("loseStreak", 0) or 0),
+        "maxLoseStreak": int(st.get("maxLoseStreak", 0) or 0),
+        "sumMe": int(st.get("sumMe", 0) or 0),
+        "sumBot": int(st.get("sumBot", 0) or 0),
+        "doubles": int(st.get("doubles", 0) or 0),
+        "twelves": int(st.get("twelves", 0) or 0),
+        "snakes": int(st.get("snakes", 0) or 0),
+        "rerolls": int(st.get("rerolls", 0) or 0),
+    }
+    out["netProfit"] = int(out["won"] - out["wagered"])
+    out["roi"] = round((out["netProfit"] * 100.0) / out["wagered"], 2) if out["wagered"] > 0 else 0.0
+    out["winRate"] = round((out["wins"] * 100.0) / out["rolls"], 2) if out["rolls"] > 0 else 0.0
+    player_rec["diceStats"] = out
+    return out
+
+def _dice_roll_provably_fair(seed, canonical):
+    rerolls = 0
+    for step in range(64):
+        digest = hmac.new(seed.encode(), f"{canonical}:{step}".encode(), hashlib.sha256).hexdigest()
+        d1 = (int(digest[0:4], 16) % 6) + 1
+        d2 = (int(digest[4:8], 16) % 6) + 1
+        b1 = (int(digest[8:12], 16) % 6) + 1
+        b2 = (int(digest[12:16], 16) % 6) + 1
+        if d1 + d2 != b1 + b2:
+            return d1, d2, b1, b2, rerolls, digest
+        rerolls += 1
+    return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()
+
+DICE_THEORY_PACKS = [
+    {"id": "prob_2d6", "title": "Комбинаторика 2d6 (36 исходов)", "count": 50},
+    {"id": "duel_cond", "title": "Условная дуэль без ничьих (575/1296)", "count": 50},
+    {"id": "staking", "title": "Теории управления ставкой", "count": 50},
+    {"id": "variance", "title": "Дисперсия, разорение и серии", "count": 50},
+    {"id": "fairness", "title": "Криптография HMAC-SHA256 и аудит", "count": 50},
+    {"id": "ux_audio", "title": "Физика пипсов, звук и отклик", "count": 50},
+]
+# @V860:DICE:HELPERS:END
 DICE_MIN = 1
 DICE_MAX = 100
 DICE_PAYOUT = 2.0
