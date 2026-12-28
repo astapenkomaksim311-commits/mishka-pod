@@ -3016,66 +3016,180 @@ class ApiHandler(BaseHTTPRequestHandler):
                         ARENA["round"] = None
                 self._reply(200, b'{"ok": true}')
 
+            elif self.path.startswith("/api/case/catalog"):
+                cat = {}
+                for tk, pr in CASE_PRICES.items():
+                    tbl = CASE_PRIZE_TABLE[tk]
+                    ev = round(sum(w * v for w, v in tbl), 2)
+                    cat[tk] = {"price": pr, "ev": ev, "rtp": round((ev * 100.0) / pr, 1), "odds": [{"v": v, "p": round(w * 100, 2)} for w, v in tbl]}
+                self._reply(200, json.dumps({"ok": True, "version": "v850", "counts": [1, 3, 5], "catalog": cat, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/case/commit"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    _sd, cm = _case_next_seed(me)
+                    nonce = int(me.get("caseNonce", 0) or 0)
+                    st = dict(_case_stats_norm(me))
+                    hist = list(me.get("caseHist", []) or [])[:20]
+                    pity = dict(me.get("casePity") or {})
+                    save_players()
+                self._reply(200, json.dumps({"ok": True, "commit": cm, "nonce": nonce, "stats": st, "hist": hist, "pity": pity, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/case/reset_seed"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    me["casePendingSeed"] = secrets.token_hex(16)
+                    cm = hashlib.sha256(me["casePendingSeed"].encode()).hexdigest()
+                    nonce = int(me.get("caseNonce", 0) or 0)
+                    save_players(immediate=True)
+                self._reply(200, json.dumps({"ok": True, "commit": cm, "nonce": nonce, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/case/history"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid) or {}
+                    hist = list(me.get("caseHist", []) or [])[:40]
+                    st = dict(_case_stats_norm(me)) if me else {}
+                self._reply(200, json.dumps({"ok": True, "hist": hist, "stats": st}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/case/open"):
-                user = validate_init_data(data.get("initData", ""))
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
                 tier = str(data.get("tier") or "basic")
-                price = CASE_PRICES.get(tier)
-                if not price:
-                    self._reply(200, b'{"ok": false, "error": "tier"}')
+                unit_price = CASE_PRICES.get(tier)
+                if not unit_price:
+                    self._reply(200, json.dumps({"ok": False, "error": "tier", "message": "Неизвестный кейс"}, ensure_ascii=False).encode("utf-8"))
+                    return
+                try:
+                    cnt = int(data.get("count") or 1)
+                except Exception:
+                    cnt = 1
+                if cnt not in (1, 3, 5):
+                    cnt = 1
+                total_cost = int(unit_price) * cnt
+                if not _rate_ok(f"case:{uid}", 0.35):
+                    self._reply(200, json.dumps({"ok": False, "error": "rate", "message": "Слишком часто — подожди секунду"}, ensure_ascii=False).encode("utf-8"))
                     return
                 with LOCK:
                     me = PLAYERS.get(uid)
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
-                    if int(me.get("stars", 0) or 0) < price:
+                    _req_key = str(data.get("reqId") or "").strip()[:64]
+                    if not _claim_req_once(uid, data, "case_open"):
+                        _cached = (me.get("caseLastByReq") or {}).get(_req_key)
+                        if isinstance(_cached, dict):
+                            self._reply(200, json.dumps(_cached, ensure_ascii=False).encode("utf-8"))
+                            return
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Открытие уже обработано"}, ensure_ascii=False).encode("utf-8"))
+                        return
+                    if int(me.get("stars", 0) or 0) < total_cost:
                         self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
-                    if not _claim_req_once(uid, data, "case_open"):  # v807: case reqId
-                        self._reply(200, b'{"ok": false, "error": "duplicate"}')
+                    _snap_stars = int(me.get("stars", 0) or 0)
+                    try:
+                        cseed = _case_clean_cseed(data.get("client_seed"))
+                        pity_map = dict(me.get("casePity") or {})
+                        pity_cur = int(pity_map.get(tier, 0) or 0)
+                        drops, strips, proofs = [], [], []
+                        total_win = 0
+                        ch = list(me.get("caseHist", []) or [])
+                        st_c = _case_stats_norm(me)
+                        for _k in range(cnt):
+                            seed, ghash = _case_next_seed(me)
+                            me["casePendingSeed"] = secrets.token_hex(16)
+                            nonce = int(me.get("caseNonce", 0) or 0) + 1
+                            me["caseNonce"] = nonce
+                            canonical = f"case_v850:{uid}:{tier}:{nonce}:{cseed}"
+                            rv = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
+                            val = _case_pick_from_roll(tier, rv)
+                            pity_hit = False
+                            if pity_cur >= 9 and val < unit_price:
+                                val = int(unit_price)
+                                pity_hit = True
+                            if val >= unit_price:
+                                pity_cur = 0
+                                st_c["streak"] += 1
+                                st_c["maxStreak"] = max(st_c["maxStreak"], st_c["streak"])
+                            else:
+                                pity_cur += 1
+                                st_c["streak"] = 0
+                            total_win += int(val)
+                            st_c["opened"] += 1
+                            st_c["spent"] += int(unit_price)
+                            st_c["won"] += int(val)
+                            st_c["bestDrop"] = max(st_c["bestDrop"], int(val))
+                            drops.append(int(val))
+                            strips.append(_case_make_strip(tier, val, 28, 38))
+                            pf = {"nonce": nonce, "tier": tier, "price": int(unit_price), "win": int(val), "roll": round(rv, 6), "hash": ghash, "seed": seed, "canonical": canonical, "pity": pity_hit}
+                            proofs.append(pf)
+                            ch.insert(0, pf)
+                        pity_map[tier] = pity_cur
+                        me["casePity"] = pity_map
+                        me["caseHist"] = ch[:40]
+                        next_commit = hashlib.sha256(me["casePendingSeed"].encode()).hexdigest()
+                        me["stars"] = _snap_stars - total_cost + total_win
+                        me["ts"] = time.time()
+                        save_players(immediate=True)
+                        stars = me["stars"]
+                        st_out = dict(_case_stats_norm(me))
+                        hist_out = ch[:20]
+                    except Exception as _ce:
+                        me["stars"] = _snap_stars
+                        print("case rollback:", _ce)
+                        self._reply(500, json.dumps({"ok": False, "error": "server", "message": "Сбой сохранения, звёзды возвращены"}, ensure_ascii=False).encode("utf-8"))
                         return
-                    me["stars"] = int(me.get("stars", 0) or 0) - price
-                    win = _case_roll(tier)
-                    if win:
-                        me["stars"] = int(me.get("stars", 0) or 0) + win
-                    me["ts"] = time.time()
-                    save_players()
-                    stars = me["stars"]
-                qprog(uid, "case", 1)
-                _pass_add_xp(uid, price * 0.2)
-                if win >= FEED_MIN_WIN:
-                    t_names = {"basic": "Обычный", "rare": "Редкий", "legend": "Легендарный"}
-                    feed_win("📦 <b>Кейс</b>", uid, display_name(user), int(price),
-                             round(win / max(1, price), 2), int(win),
-                             extra="👑 <b>ДЖЕКПОТ!</b>" if win >= 500 else "", img="case",
+                qprog(uid, "case", cnt)
+                _pass_add_xp(uid, total_cost * 0.2)
+                best_d = max(drops) if drops else 0
+                if total_win >= FEED_MIN_WIN:
+                    t_names = {"basic": "Снежный", "rare": "Неоновый", "legend": "Легендарный"}
+                    feed_win("📦 <b>Кейс</b>", uid, display_name(user), int(total_cost),
+                             round(total_win / max(1, total_cost), 2), int(total_win),
+                             extra="👑 <b>ДЖЕКПОТ!</b>" if best_d >= 500 else "", img="case",
                              meta={"tier_name": t_names.get(tier, tier)})
-                strip = []
+                if total_win > 0:
+                    push_live_win("stars", f"+{total_win} ⭐", "⭐", uid)
                 table = CASE_PRIZE_TABLE[tier]
-                for _ in range(36):
-                    r_s = random.random()
-                    acc_s = 0.0
-                    val_s = 0
-                    for w_s, v_s in table:
-                        acc_s += w_s
-                        if r_s <= acc_s:
-                            val_s = v_s
-                            break
-                    strip.append(val_s)
-                strip[28] = win
-                if win > 0:
-                    push_live_win("stars", f"+{win} ⭐", "⭐", uid)
-                self._reply(200, json.dumps({
-                    "ok": True,
-                    "win": win,
-                    "stars": stars,
-                    "strip": strip,
-                    "winIdx": 28,
+                _c_resp = {
+                    "ok": True, "tier": tier, "count": cnt, "cost": total_cost,
+                    "win": total_win, "drops": drops, "stars": stars,
+                    "strip": strips[0], "strips": strips, "winIdx": 28,
+                    "proofs": proofs, "nextCommit": next_commit,
+                    "nonce": int(proofs[-1]["nonce"]), "pity": pity_map,
+                    "stats": st_out, "hist": hist_out,
                     "odds": [{"v": v, "p": round(w * 100, 2)} for w, v in table],
-                }).encode("utf-8"))
+                }
+                if _req_key:
+                    with LOCK:
+                        _mp = PLAYERS.get(uid)
+                        if _mp is not None:
+                            _cmap = dict(_mp.get("caseLastByReq") or {})
+                            _cmap[_req_key] = _c_resp
+                            if len(_cmap) > 12:
+                                for _ok in list(_cmap.keys())[:-12]:
+                                    _cmap.pop(_ok, None)
+                            _mp["caseLastByReq"] = _cmap
+                self._reply(200, json.dumps(_c_resp, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/catalog"):
                 self._reply(200, json.dumps({"ok": True, "version": "v833", "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "edge": UPG_EDGE, "houseEdge": round(1.0 - UPG_EDGE, 4), "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/reset_seed"):
@@ -4084,6 +4198,53 @@ CASE_PRIZE_TABLE = {
     "legend": [(0.55, 0), (0.22, 100), (0.10, 250), (0.06, 500), (0.04, 1000), (0.02, 2000), (0.008, 5000), (0.002, 15000)],
 }
 
+
+
+def _case_clean_cseed(raw):
+    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")
+    return s[:32] or "default"
+
+def _case_next_seed(player_rec):
+    pending = str(player_rec.get("casePendingSeed") or "")
+    if len(pending) != 32:
+        pending = secrets.token_hex(16)
+        player_rec["casePendingSeed"] = pending
+    return pending, hashlib.sha256(pending.encode()).hexdigest()
+
+def _case_stats_norm(player_rec):
+    st = player_rec.get("caseStats")
+    if not isinstance(st, dict):
+        st = {}
+    out = {
+        "opened": int(st.get("opened", 0) or 0),
+        "spent": int(st.get("spent", 0) or 0),
+        "won": int(st.get("won", 0) or 0),
+        "bestDrop": int(st.get("bestDrop", 0) or 0),
+        "streak": int(st.get("streak", 0) or 0),
+        "maxStreak": int(st.get("maxStreak", 0) or 0),
+    }
+    out["netProfit"] = int(out["won"] - out["spent"])
+    out["roi"] = round((out["netProfit"] * 100.0) / out["spent"], 1) if out["spent"] > 0 else 0.0
+    player_rec["caseStats"] = out
+    return out
+
+def _case_pick_from_roll(tier, r):
+    table = CASE_PRIZE_TABLE[tier]
+    acc = 0.0
+    for w, v in table:
+        acc += w
+        if r < acc:
+            return int(v)
+    return int(table[-1][1])
+
+def _case_make_strip(tier, win_val, win_idx=28, total_len=38):
+    table = CASE_PRIZE_TABLE[tier]
+    rng = secrets.SystemRandom()
+    strip = []
+    for _ in range(total_len):
+        strip.append(_case_pick_from_roll(tier, rng.random()))
+    strip[win_idx] = int(win_val)
+    return strip
 
 def _case_roll(tier):
     table = CASE_PRIZE_TABLE[tier]
