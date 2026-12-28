@@ -16,20 +16,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Apply final Upgrade v833 release (150/150)
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Collapse Upgrade technical analytics under Details button
         run: |
           python - <<'PY'
-          import py_compile
           import re
           import subprocess
           import tempfile
@@ -42,108 +41,96 @@ jobs:
                   raise RuntimeError(f"Pattern not found: {label}")
               return text.replace(old, new)
 
-          # ---------- 1. bot.py ----------
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-
-          b = must_replace(
-              b,
-              'self._reply(200, json.dumps({"ok": True, "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))',
-              'self._reply(200, json.dumps({"ok": True, "version": "v833", "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "edge": UPG_EDGE, "houseEdge": round(1.0 - UPG_EDGE, 4), "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))',
-              "bot.py catalog edge and houseEdge",
-          )
-
-          b = must_replace(
-              b,
-              'canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"',
-              'canonical = f"upg_v833:{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"',
-              "bot.py domain-separated canonical string",
-          )
-
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # ---------- 2. index.html ----------
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          h = must_replace(
-              h,
-              '<div id="v827-upg">',
-              '<div id="v827-upg" role="dialog" aria-modal="true" aria-labelledby="v827-title">',
-              "index.html v833 dialog ARIA",
+          css = (
+              "#v835-more{margin-top:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#0f162c;padding:6px 10px}\n"
+              "#v835-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:4px 0;user-select:none;touch-action:manipulation}\n"
+              "#v835-more>summary::-webkit-details-marker{display:none}\n"
+              "#v835-more>summary::after{content:' ▾'}\n"
+              "#v835-more[open]>summary::after{content:' ▴'}\n"
+              "#v835-more-body{padding-top:6px}\n"
           )
-          h = must_replace(
-              h,
-              '<div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>',
-              '<div id="v827-status" role="status" aria-live="polite">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>',
-              "index.html v833 status ARIA",
-          )
-          h = must_replace(
-              h,
-              '<div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>',
-              '<div id="v827-fair" role="status" aria-live="polite" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>',
-              "index.html v833 fair ARIA",
-          )
-
-          if 'id="v833-math"' not in h:
+          if "#v835-more{" not in h:
               h = must_replace(
                   h,
-                  '      <div id="v832-profit" style="margin-top:4px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>',
-                  '      <div id="v832-profit" style="margin-top:4px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>\n'
-                  '      <div id="v833-math" style="margin-top:3px;text-align:center;font-size:10px;color:#64748b;font-variant-numeric:tabular-nums"></div>',
-                  "index.html v833 math line",
+                  "</style>\n<div id=\"v827-upg\"",
+                  css + "</style>\n<div id=\"v827-upg\"",
+                  "v835 details css",
               )
 
-          v833_js = (
+          if 'id="v835-more"' not in h:
+              h = must_replace(
+                  h,
+                  '      <div id="v828-hist"></div>\n    </div>',
+                  '      <div id="v828-hist"></div>\n'
+                  '      <details id="v835-more">\n'
+                  '        <summary>Подробнее</summary>\n'
+                  '        <div id="v835-more-body"></div>\n'
+                  '      </details>\n'
+                  '    </div>',
+                  "v835 details markup",
+              )
+
+          js = (
               "\n"
-              "  if (!window.__v833Ready) {\n"
-              "    window.__v833Ready = 1;\n"
-              "    window.__v833Final = 150;\n"
-              "    function v833WilsonLow(wins, n) {\n"
-              "      if (!n || n <= 0) return 0;\n"
-              "      const z = 1.96, p = wins / n, z2 = z * z;\n"
-              "      const denom = 1 + z2 / n;\n"
-              "      const center = p + z2 / (2 * n);\n"
-              "      const margin = z * Math.sqrt((p * (1 - p) + z2 / (4 * n)) / n);\n"
-              "      return Math.max(0, ((center - margin) / denom) * 100);\n"
+              "  if (!window.__v835Ready) {\n"
+              "    window.__v835Ready = 1;\n"
+              "    const det = $('v835-more');\n"
+              "    const box = $('v835-more-body');\n"
+              "    if (det && box) {\n"
+              "      try { det.open = localStorage.getItem('v835MoreOpen') === '1'; } catch (_) {}\n"
+              "      det.addEventListener('toggle', () => {\n"
+              "        try { localStorage.setItem('v835MoreOpen', det.open ? '1' : '0'); } catch (_) {}\n"
+              "      });\n"
+              "      const rotSeed = $('v831-rot-seed');\n"
+              "      const seedRow = rotSeed && rotSeed.parentElement;\n"
+              "      const copyBtn = $('v829-copy-proof');\n"
+              "      const copyWrap = copyBtn && copyBtn.parentElement;\n"
+              "      [\n"
+              "        $('v829-ev'),\n"
+              "        seedRow,\n"
+              "        $('v827-fair'),\n"
+              "        copyWrap,\n"
+              "        $('v828-stats'),\n"
+              "        $('v832-profit'),\n"
+              "        $('v833-math'),\n"
+              "        $('v831-hflt'),\n"
+              "        $('v828-hist')\n"
+              "      ].forEach((el) => {\n"
+              "        if (el) box.appendChild(el);\n"
+              "      });\n"
               "    }\n"
-              "    function v833PaintMath() {\n"
-              "      const me = $('v833-math');\n"
-              "      if (!me) return;\n"
-              "      const src = activeSrcItem();\n"
-              "      const stake = currentStake();\n"
-              "      const tier = matchTier(stake, src ? src.price : 0);\n"
-              "      const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
-              "      const p = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)));\n"
-              "      const sigma = Math.sqrt(p * (1 - p)) * g.price;\n"
-              "      const s = v828State.stats || {};\n"
-              "      const wLow = v833WilsonLow(Number(s.wins || 0), Number(s.rolls || 0));\n"
-              "      me.textContent = 'σ: ±' + sigma.toFixed(1) + ' ⭐ · Wilson 95% LB: ' + wLow.toFixed(1) + '%';\n"
-              "    }\n"
-              "    const v833PrevRender = render;\n"
-              "    render = function () { v833PrevRender(); v833PaintMath(); };\n"
-              "    const v833PrevPaint = v828PaintMeta;\n"
-              "    v828PaintMeta = function () { v833PrevPaint(); v833PaintMath(); };\n"
               "  }\n"
           )
 
-          if "window.__v833Ready" not in h:
+          if "window.__v835Ready" not in h:
               h = must_replace(
                   h,
                   "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-                  v833_js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-                  "index.html v833 js mount",
+                  js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
+                  "v835 js move nodes",
               )
 
           script_close = "<" + "/script>"
           js_checked = 0
-          for attrs, body in re.findall(r"<script(\s[^>]*)?>(.*?)" + script_close, h, re.DOTALL | re.IGNORECASE):
+          for attrs, body in re.findall(
+              r"<script(\s[^>]*)?>(.*?)" + script_close,
+              h,
+              re.DOTALL | re.IGNORECASE,
+          ):
               if re.search(r"\bsrc\s*=", attrs or "", re.IGNORECASE) or not body.strip():
                   continue
-              if re.search(r'type\s*=\s*["\']application/(?:ld\+)?json["\']', attrs or "", re.IGNORECASE):
+              if re.search(
+                  r'type\s*=\s*["\']application/(?:ld\+)?json["\']',
+                  attrs or "",
+                  re.IGNORECASE,
+              ):
                   continue
-              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+              with tempfile.NamedTemporaryFile(
+                  "w", suffix=".js", delete=False, encoding="utf-8"
+              ) as tmp:
                   tmp.write(body)
                   tpath = Path(tmp.name)
               try:
@@ -153,13 +140,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Upgrade v833 final (150/150) compiled | js blocks checked: {js_checked}")
+          print(f"OK | Upgrade details toggle applied | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit final Upgrade v833
+      - name: Commit Upgrade details toggle
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(upgrade): v833 final release (150/150)"
+          git add index.html
+          git diff --cached --quiet || git commit -m "ui(upgrade): collapse technical analytics and history under Details"
           git push
