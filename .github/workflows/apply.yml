@@ -16,19 +16,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Collapse Upgrade technical analytics under Details button
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Move tools row into Details and set UPG_EDGE to 0.94
         run: |
           python - <<'PY'
+          import py_compile
           import re
           import subprocess
           import tempfile
@@ -41,77 +42,42 @@ jobs:
                   raise RuntimeError(f"Pattern not found: {label}")
               return text.replace(old, new)
 
+          # ---------- 1. bot.py ----------
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+          b = must_replace(b, "UPG_EDGE = 1.0\n", "UPG_EDGE = 0.94\n", "bot.py UPG_EDGE = 0.94")
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+
+          # ---------- 2. index.html ----------
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          css = (
-              "#v835-more{margin-top:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#0f162c;padding:6px 10px}\n"
-              "#v835-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:4px 0;user-select:none;touch-action:manipulation}\n"
-              "#v835-more>summary::-webkit-details-marker{display:none}\n"
-              "#v835-more>summary::after{content:' ▾'}\n"
-              "#v835-more[open]>summary::after{content:' ▴'}\n"
-              "#v835-more-body{padding-top:6px}\n"
+          h = must_replace(
+              h,
+              "  const MAX_RATIO = 0.75;\n",
+              "  const MAX_RATIO = 0.75;\n  const UPG_EDGE = 0.94;\n",
+              "index.html UPG_EDGE constant",
           )
-          if "#v835-more{" not in h:
-              h = must_replace(
-                  h,
-                  "</style>\n<div id=\"v827-upg\"",
-                  css + "</style>\n<div id=\"v827-upg\"",
-                  "v835 details css",
-              )
+          h = h.replace(
+              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price))",
+              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE))",
+          )
+          h = h.replace(
+              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)))",
+              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / Math.max(1, g.price)) * UPG_EDGE))",
+          )
 
-          if 'id="v835-more"' not in h:
-              h = must_replace(
-                  h,
-                  '      <div id="v828-hist"></div>\n    </div>',
-                  '      <div id="v828-hist"></div>\n'
-                  '      <details id="v835-more">\n'
-                  '        <summary>Подробнее</summary>\n'
-                  '        <div id="v835-more-body"></div>\n'
-                  '      </details>\n'
-                  '    </div>',
-                  "v835 details markup",
-              )
-
-          js = (
-              "\n"
-              "  if (!window.__v835Ready) {\n"
-              "    window.__v835Ready = 1;\n"
-              "    const det = $('v835-more');\n"
-              "    const box = $('v835-more-body');\n"
-              "    if (det && box) {\n"
-              "      try { det.open = localStorage.getItem('v835MoreOpen') === '1'; } catch (_) {}\n"
-              "      det.addEventListener('toggle', () => {\n"
-              "        try { localStorage.setItem('v835MoreOpen', det.open ? '1' : '0'); } catch (_) {}\n"
-              "      });\n"
-              "      const rotSeed = $('v831-rot-seed');\n"
-              "      const seedRow = rotSeed && rotSeed.parentElement;\n"
-              "      const copyBtn = $('v829-copy-proof');\n"
-              "      const copyWrap = copyBtn && copyBtn.parentElement;\n"
+          # Переносим .v828-tools (Турбо / Дуга / Сид) в начало #v835-more-body
+          h = must_replace(
+              h,
               "      [\n"
-              "        $('v829-ev'),\n"
-              "        seedRow,\n"
-              "        $('v827-fair'),\n"
-              "        copyWrap,\n"
-              "        $('v828-stats'),\n"
-              "        $('v832-profit'),\n"
-              "        $('v833-math'),\n"
-              "        $('v831-hflt'),\n"
-              "        $('v828-hist')\n"
-              "      ].forEach((el) => {\n"
-              "        if (el) box.appendChild(el);\n"
-              "      });\n"
-              "    }\n"
-              "  }\n"
+              "        $('v829-ev'),\n",
+              "      [\n"
+              "        document.querySelector('#v827-card .v828-tools'),\n"
+              "        $('v829-ev'),\n",
+              "index.html move v828-tools into Details",
           )
-
-          if "window.__v835Ready" not in h:
-              h = must_replace(
-                  h,
-                  "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-                  js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
-                  "v835 js move nodes",
-              )
 
           script_close = "<" + "/script>"
           js_checked = 0
@@ -140,13 +106,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Upgrade details toggle applied | js blocks checked: {js_checked}")
+          print(f"OK | tools moved to Details & UPG_EDGE=0.94 | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Upgrade details toggle
+      - name: Commit Upgrade minimalism and edge
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "ui(upgrade): collapse technical analytics and history under Details"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "chore(upgrade): move tools row into Details and set UPG_EDGE=0.94"
           git push
