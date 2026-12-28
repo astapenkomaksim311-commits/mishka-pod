@@ -4501,19 +4501,28 @@ def _remember_user_id(uid):
         save_json(ALL_USERS_FILE, snap)
 
 
-try:
-    telebot.apihelper.ENABLE_MIDDLEWARE = True
+_orig_process_updates = bot.process_new_updates
 
-    @bot.middleware_handler(update_types=['message', 'callback_query', 'pre_checkout_query', 'my_chat_member'])
-    def _mw_track_every_user(bot_instance, update):
-        fu = getattr(update, 'from_user', None)
-        if fu and getattr(fu, 'id', None) and not getattr(fu, 'is_bot', False):
-            _remember_user_id(fu.id)
-        chat = getattr(update, 'chat', None)
-        if chat and getattr(chat, 'type', '') == 'private' and getattr(chat, 'id', None):
-            _remember_user_id(chat.id)
-except Exception as _mwe:
-    print("middleware track error:", _mwe)
+
+def _tracked_process_updates(updates):
+    for upd in updates or []:
+        try:
+            for attr in ('message', 'edited_message', 'callback_query', 'pre_checkout_query', 'my_chat_member'):
+                obj = getattr(upd, attr, None)
+                if not obj:
+                    continue
+                fu = getattr(obj, 'from_user', None)
+                if fu and getattr(fu, 'id', None) and not getattr(fu, 'is_bot', False):
+                    _remember_user_id(fu.id)
+                ch = getattr(obj, 'chat', None)
+                if ch and getattr(ch, 'type', '') == 'private' and getattr(ch, 'id', None):
+                    _remember_user_id(ch.id)
+        except Exception:
+            pass
+    return _orig_process_updates(updates)
+
+
+bot.process_new_updates = _tracked_process_updates
 
 
 def _bc_markup():
