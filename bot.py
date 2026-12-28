@@ -4453,6 +4453,191 @@ def admin_upload_html(message):
     except Exception as e:
         bot.send_message(message.chat.id, f"❌ Ошибка: {e}")
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import re as _re_bc
+
+ALL_USERS_FILE = "/data/all_users.json"
+ALL_USERS = set()
+_ALL_USERS_LOCK = threading.Lock()
+_BC_LOCK = threading.Lock()
+_BC_RUNNING = False
+
+
+def _load_all_users():
+    raw = load_json(ALL_USERS_FILE, [])
+    with _ALL_USERS_LOCK:
+        if isinstance(raw, list):
+            for x in raw:
+                sx = str(x).strip()
+                if sx.isdigit() and int(sx) > 0:
+                    ALL_USERS.add(sx)
+        with LOCK:
+            for u in PLAYERS.keys():
+                su = str(u).strip()
+                if su.isdigit() and int(su) > 0:
+                    ALL_USERS.add(su)
+            for req in REQUESTS:
+                su = str((req or {}).get("uid") or "").strip()
+                if su.isdigit() and int(su) > 0:
+                    ALL_USERS.add(su)
+            for wd in WD_HISTORY:
+                su = str((wd or {}).get("uid") or "").strip()
+                if su.isdigit() and int(su) > 0:
+                    ALL_USERS.add(su)
+        save_json(ALL_USERS_FILE, sorted(ALL_USERS))
+
+
+def _remember_user_id(uid):
+    su = str(uid or '').strip()
+    if not su.isdigit() or int(su) <= 0:
+        return
+    changed = False
+    with _ALL_USERS_LOCK:
+        if su not in ALL_USERS:
+            ALL_USERS.add(su)
+            snap = sorted(ALL_USERS)
+            changed = True
+    if changed:
+        save_json(ALL_USERS_FILE, snap)
+
+
+try:
+    telebot.apihelper.ENABLE_MIDDLEWARE = True
+
+    @bot.middleware_handler(update_types=['message', 'callback_query', 'pre_checkout_query', 'my_chat_member'])
+    def _mw_track_every_user(bot_instance, update):
+        fu = getattr(update, 'from_user', None)
+        if fu and getattr(fu, 'id', None) and not getattr(fu, 'is_bot', False):
+            _remember_user_id(fu.id)
+        chat = getattr(update, 'chat', None)
+        if chat and getattr(chat, 'type', '') == 'private' and getattr(chat, 'id', None):
+            _remember_user_id(chat.id)
+except Exception as _mwe:
+    print("middleware track error:", _mwe)
+
+
+def _bc_markup():
+    mk = InlineKeyboardMarkup()
+    mk.add(InlineKeyboardButton(
+        "🎮 Открыть игру",
+        web_app=telebot.types.WebAppInfo(url=PUBLIC_URL),
+    ))
+    return mk
+
+
+def _bc_send_one(target_id, src_chat_id, src_msg_id, text_body, markup):
+    for _attempt in range(3):
+        try:
+            if src_msg_id:
+                bot.copy_message(int(target_id), int(src_chat_id), int(src_msg_id), reply_markup=markup)
+            else:
+                bot.send_message(int(target_id), text_body, disable_web_page_preview=True, reply_markup=markup)
+            return "ok"
+        except Exception as exc:
+            msg = str(exc)
+            if "retry after" in msg.lower() or "429" in msg:
+                m = _re_bc.search(r"retry after (\d+)", msg, _re_bc.IGNORECASE)
+                wait_s = int(m.group(1)) + 1 if m else 2
+                time.sleep(min(wait_s, 15))
+                continue
+            if "blocked" in msg.lower() or "deactivated" in msg.lower() or "chat not found" in msg.lower() or "initiated" in msg.lower():
+                return "blocked"
+            return "err"
+    return "err"
+
+
+@bot.message_handler(commands=["sendall", "send"])
+def cmd_sendall(message):
+    global _BC_RUNNING
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+    with _BC_LOCK:
+        if _BC_RUNNING:
+            bot.send_message(message.chat.id, "⏳ Предыдущая рассылка ещё идёт.")
+            return
+        _BC_RUNNING = True
+
+    parts = (message.text or "").split(maxsplit=1)
+    reply = getattr(message, "reply_to_message", None)
+    src_chat_id = reply.chat.id if reply else None
+    src_msg_id = reply.message_id if reply else None
+    text_body = parts[1].strip() if len(parts) > 1 else ""
+
+    if not src_msg_id and not text_body:
+        with _BC_LOCK:
+            _BC_RUNNING = False
+        bot.send_message(
+            message.chat.id,
+            "Использование:\n"
+            "• /sendall Текст сообщения\n"
+            "• Или ответь /sendall на любой пост (фото, видео, кружок, стикер).",
+        )
+        return
+
+    _load_all_users()
+    with _ALL_USERS_LOCK:
+        uids = sorted(ALL_USERS)
+
+    total = len(uids)
+    if total == 0:
+        with _BC_LOCK:
+            _BC_RUNNING = False
+        bot.send_message(message.chat.id, "В базе пока нет пользователей.")
+        return
+
+    status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")
+    markup = _bc_markup()
+
+    def _runner():
+        global _BC_RUNNING
+        sent_ok = 0
+        blocked = 0
+        failed = 0
+        t0 = time.time()
+        rate_lock = threading.Lock()
+        next_slot = [time.monotonic()]
+        min_gap = 1.0 / 26.0
+
+        def _task(uid_str):
+            with rate_lock:
+                now_m = time.monotonic()
+                slot = max(now_m, next_slot[0])
+                next_slot[0] = slot + min_gap
+            delay = slot - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            return _bc_send_one(uid_str, src_chat_id, src_msg_id, text_body, markup)
+
+        try:
+            with ThreadPoolExecutor(max_workers=24) as pool:
+                futs = [pool.submit(_task, u) for u in uids]
+                for f in as_completed(futs):
+                    res = f.result()
+                    if res == "ok":
+                        sent_ok += 1
+                    elif res == "blocked":
+                        blocked += 1
+                    else:
+                        failed += 1
+        finally:
+            with _BC_LOCK:
+                _BC_RUNNING = False
+
+        elapsed = round(time.time() - t0, 1)
+        report = (
+            f"✅ Рассылка завершена за {elapsed} с\n"
+            f"• Доставлено: {sent_ok}\n"
+            f"• Заблокировали / не открыли диалог: {blocked}\n"
+            f"• Ошибок: {failed}\n"
+            f"• Всего в реестре: {total}"
+        )
+        try:
+            bot.edit_message_text(report, message.chat.id, status_msg.message_id)
+        except Exception:
+            bot.send_message(message.chat.id, report)
+
+    threading.Thread(target=_runner, daemon=True).start()
+
 def run_bot():
     while True:
         try:
@@ -4508,6 +4693,7 @@ if __name__ == "__main__":
             pass
     threading.Thread(target=_players_flush_loop, daemon=True).start()
     load_all()
+    _load_all_users()
     if not PLAYERS:
         tg_restore_backup()
     threading.Thread(target=_backup_loop, daemon=True).start()
