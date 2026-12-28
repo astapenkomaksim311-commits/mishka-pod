@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Clamp extra stars to remaining 75% cap in Upgrade mode
+      - name: Clamp extra stars and sync input max in Upgrade mode
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -51,7 +51,13 @@ jobs:
               "    const src = activeSrcItem();\n"
               "    const srcPrice = src ? Number(src.price || 0) : 0;\n"
               "    const maxExtra = Math.max(0, MAX_STAKE - srcPrice);\n"
-              '    const raw = parseInt($("v827-input").value, 10);\n'
+              '    const inp = $("v827-input");\n'
+              "    if (inp) {\n"
+              "      inp.min = src ? \"0\" : \"1\";\n"
+              "      inp.max = String(maxExtra);\n"
+              '      inp.placeholder = src ? ("Доплата звёздами (0–" + maxExtra + ")") : ("Доплата звёздами (1–" + maxExtra + ")");\n'
+              "    }\n"
+              "    const raw = parseInt(inp ? inp.value : \"0\", 10);\n"
               "    const floorVal = src ? 0 : 1;\n"
               "    if (!Number.isFinite(raw) || raw < floorVal) return floorVal;\n"
               "    return Math.min(maxExtra, raw);\n"
@@ -61,12 +67,14 @@ jobs:
               raise RuntimeError("Pattern not found: currentExtraStars")
           h = h.replace(old_fn, new_fn)
 
-          h = h.replace(
-              'const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");',
-              'const sig = eligible.map((x) => x.uid + ":" + x.gid + ":" + x.price).join(",");',
-          )
+          old_sig = 'const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");'
+          new_sig = 'const sig = eligible.map((x) => x.uid + ":" + x.gid + ":" + x.price).join(",");'
+          if old_sig not in h and new_sig not in h:
+              raise RuntimeError("Pattern not found: syncUseItemSelect sig")
+          h = h.replace(old_sig, new_sig)
 
           script_close = "<" + "/script>"
+          js_checked = 0
           for attrs, body in re.findall(
               r"<script(\s[^>]*)?>(.*?)" + script_close,
               h,
@@ -87,11 +95,12 @@ jobs:
                   tpath = Path(tmp.name)
               try:
                   subprocess.run(["node", "--check", str(tpath)], check=True)
+                  js_checked += 1
               finally:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print("OK | Upgrade extra stars cap fixed")
+          print(f"OK | Upgrade extra stars cap fixed | js blocks checked: {js_checked}")
           PY
 
       - name: Commit fix
