@@ -8327,6 +8327,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         </div>
         <div class="v828-tools">
           <label style="display:flex;align-items:center;gap:5px"><input id="v828-turbo" type="checkbox"/> Турбо (1.1с)</label>
+          <button id="v830-arc-rot" type="button" style="border:1px solid rgba(255,255,255,.15);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700">Дуга: 0°</button>
           <button id="v828-cseed-btn" type="button" style="border:1px solid rgba(255,255,255,.15);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700">Сид: auto</button>
         </div>
         <div id="v827-variant-row">
@@ -8702,7 +8703,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         $("v827-roll").disabled = false;
         $("v827-status").style.color = "#f87171";
         $("v827-status").textContent =
-          "Ошибка сервера: " + ((d && (d.error || d.message)) || r.status);
+          "Ошибка сервера: " + ((d && (d.message || d.error)) || r.status);
         return;
       }
       const srvChance = d.chance != null
@@ -8718,7 +8719,14 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           : d.win
             ? chance * 0.45
             : Math.min(0.999, chance + (1 - chance) * 0.45);
-      const deg = 5 * 360 + rollVal * 360;
+      if (v830RandArc) {
+        v830ArcBase = Math.floor(Math.random() * 360);
+        const arcEl = $('v827-arc');
+        if (arcEl) arcEl.setAttribute('transform', 'rotate(' + (-90 + v830ArcBase) + ' 110 110)');
+        v830PaintArcBtn();
+      }
+      const deg = 5 * 360 + ((v830ArcBase + rollVal * 360) % 360);
+      v830ScheduleSpinTicks(deg, v828State.turbo ? 1050 : 3800, chance * 360);
       const nw = $("v827-needle-wrap");
       nw.style.transition = "none";
       nw.style.transform = "rotate(0deg)";
@@ -9020,6 +9028,40 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   if (cpBtn) cpBtn.onclick = () => { if (!v829LastProof) return; try { navigator.clipboard.writeText(JSON.stringify(v829LastProof)); cpBtn.textContent = 'Скопировано ✓'; setTimeout(() => { cpBtn.textContent = 'Копировать JSON-доказательство'; }, 1400); } catch (_) {} };
   $('v827-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') roll(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && spinning && !spinTimer) { spinning = false; $('v827-roll').disabled = false; } });
+
+  let v830ArcBase = 0, v830RandArc = localStorage.getItem('v830RandArc') === '1', v830TickTimers = [];
+  const v830ArcBtn = $('v830-arc-rot');
+  function v830PaintArcBtn() { if (v830ArcBtn) v830ArcBtn.textContent = v830RandArc ? ('Дуга: ' + Math.round(v830ArcBase) + '°') : 'Дуга: 0°'; }
+  v830PaintArcBtn();
+  if (v830ArcBtn) v830ArcBtn.onclick = () => {
+    if (spinning) return;
+    v830RandArc = !v830RandArc;
+    v830ArcBase = v830RandArc ? Math.floor(Math.random() * 360) : 0;
+    try { localStorage.setItem('v830RandArc', v830RandArc ? '1' : '0'); } catch (_) {}
+    const arcEl = $('v827-arc');
+    if (arcEl) arcEl.setAttribute('transform', 'rotate(' + (-90 + v830ArcBase) + ' 110 110)');
+    v830PaintArcBtn();
+  };
+  function v830ClearTicks() { while (v830TickTimers.length) clearTimeout(v830TickTimers.pop()); }
+  function v830ScheduleSpinTicks(totalDeg, durMs, chanceDeg) {
+    v830ClearTicks();
+    const steps = Math.max(4, Math.floor(totalDeg / 30));
+    for (let i = 1; i <= steps; i++) {
+      const frac = i / steps;
+      const delay = Math.round(durMs * (1 - Math.pow(1 - frac, 2.2)));
+      const ang = (totalDeg * frac) % 360;
+      const cross = Math.abs(ang - chanceDeg) < 15;
+      v830TickTimers.push(setTimeout(() => { if (spinning) v829PlayTick(cross); }, delay));
+    }
+  }
+  $('v827-input').addEventListener('input', (e) => {
+    const clean = String(e.target.value || '').replace(/\D+/g, '').replace(/^0+(?=\d)/, '');
+    if (clean !== e.target.value) e.target.value = clean;
+  });
+  const v830OrigClose = closeV827;
+  closeV827 = function () { if (spinning) return; v830ClearTicks(); v830OrigClose(); };
+  $('v827-close').onclick = closeV827;
+  $('v827-use-item').addEventListener('pointerdown', (e) => { if (spinning) e.preventDefault(); });
   window.openUpgrade = () => { openV827(); v828FetchCommit(); };
   window.openUpgrade500 = window.openUpgrade;
   window.openUpgradeV6 = window.openUpgrade;

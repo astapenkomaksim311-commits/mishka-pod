@@ -2572,7 +2572,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     mlist = refresh_gift_market()
                     mg = next((x for x in mlist if x["id"] == gid[3:]), None)
                     if not mg:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if mg.get("total") and mg.get("left") is not None and mg["left"] <= 0:
                         self._reply(200, b'{"ok": false, "error": "soldout"}')
@@ -2584,7 +2584,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                             self._reply(200, b'{"ok": false, "error": "nouser"}')
                             return
                         if int(me.get("stars", 0) or 0) < price:
-                            self._reply(200, b'{"ok": false, "error": "stars"}')
+                            self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                             return
                         me["stars"] = int(me.get("stars", 0) or 0) - price
                         me["ts"] = time.time()
@@ -2608,7 +2608,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 g = GIFT_CATALOG.get(gid)
                 if not g:
-                    self._reply(200, b'{"ok": false, "error": "nogift"}')
+                    self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                     return
                 price = int(g["price"])
                 with LOCK:
@@ -2617,7 +2617,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     if int(me.get("stars", 0) or 0) < price:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - price
                     if gid not in (me.get("inv") or []):
@@ -2717,11 +2717,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     with LOCK:
                         me = PLAYERS.get(uid)
                         if not me:
-                            self._reply(200, b'{"ok": false, "error": "nogift"}')
+                            self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                             return
                         picked = _inv_pop_item(me, item_uid=item_uid, gid=gid, index=item_idx)
                         if not picked:
-                            self._reply(200, b'{"ok": false, "error": "nogift"}')
+                            self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                             return
                         gid = picked["gid"]
                         req["gift"] = req.get("gift") or picked["name"]
@@ -2769,7 +2769,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     bet = 0
                 if bet < TOWER_BET_MIN or bet > TOWER_BET_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
                     return
                 with LOCK:
                     me = PLAYERS.get(uid)
@@ -2786,7 +2786,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "busy"}')
                         return
                     if int(me.get("stars", 0) or 0) < bet:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - bet
                     me["ts"] = time.time()
@@ -2953,7 +2953,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     stake = 0
                 if stake < ARENA_MIN or stake > ARENA_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
                     return
                 with LOCK:
                     me = PLAYERS.get(uid)
@@ -2961,7 +2961,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     if int(me.get("stars", 0) or 0) < stake:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     r = ARENA.get("round")
                     if r and r["phase"] != "countdown":
@@ -3026,7 +3026,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     if int(me.get("stars", 0) or 0) < price:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if not _claim_req_once(uid, data, "case_open"):  # v807: case reqId
                         self._reply(200, b'{"ok": false, "error": "duplicate"}')
@@ -3106,7 +3106,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     me = PLAYERS.get(uid)
                     if not me:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                         return
                     norm = _inv_norm_list(me.get("inv", []))
                     keep, sold_sum, sold_cnt = [], 0, 0
@@ -3118,7 +3118,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         else:
                             keep.append(it)
                     if sold_cnt == 0:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                         return
                     me["inv"] = keep
                     me["stars"] = int(me.get("stars", 0) or 0) + sold_sum
@@ -3154,22 +3154,22 @@ class ApiHandler(BaseHTTPRequestHandler):
                         norm_now = _inv_norm_list(me.get("inv", []))
                         src_item = next((x for x in norm_now if x["uid"] == use_uid), None)
                         if not src_item:
-                            self._reply(200, b'{"ok": false, "error": "nogift"}')
+                            self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                             return
-                        src_val = int(src_item.get("price") or _upg_item_meta(src_item["gid"])["price"])
+                        src_val = int(_upg_item_meta(src_item["gid"])["price"] or src_item.get("price") or 0)
                         if src_val <= 0 or src_val >= int(g["price"]):
-                            self._reply(200, b'{"ok": false, "error": "range"}')
+                            self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
                             return
                     extra_stars = max(0, stake)
                     total_stake = src_val + extra_stars
                     if total_stake < UPG_MIN or total_stake > cap_price:
-                        self._reply(200, b'{"ok": false, "error": "range"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if int(me.get("stars", 0) or 0) < extra_stars:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if not _rate_ok(f"upg:{uid}", 0.5):
-                        self._reply(200, b'{"ok": false, "error": "rate"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "rate", "message": "Слишком часто — подожди полсекунды"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId
                         _req_key = str(data.get("reqId") or "").strip()[:64]
@@ -3179,43 +3179,53 @@ class ApiHandler(BaseHTTPRequestHandler):
                             return
                         self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Попытка уже обработана"}, ensure_ascii=False).encode("utf-8"))
                         return
-                    if src_item:
-                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])
-                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))
-                    seed, ghash = _upg_next_seed(me)
-                    me["upgPendingSeed"] = secrets.token_hex(16)
-                    next_commit = hashlib.sha256(me["upgPendingSeed"].encode()).hexdigest()
-                    nonce = int(me.get("upgNonce", 0) or 0) + 1
-                    me["upgNonce"] = nonce
-                    cseed = _upg_clean_cseed(data.get("client_seed"))
-                    canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"
-                    roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
-                    win = roll < chance
-                    mult_val = round(g["price"] / float(total_stake), 2)
-                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars
-                    won_item = _inv_add_item(me, gid) if win else None
-                    me["inv"] = _inv_norm_list(me.get("inv", []))
-                    inv_out = list(me["inv"])
-                    st_u = _upg_stats_norm(me)
-                    st_u["rolls"] += 1
-                    st_u["wagered"] += int(total_stake)
-                    if win:
-                        st_u["wins"] += 1
-                        st_u["wonValue"] += int(g["price"])
-                        st_u["streak"] += 1
-                        st_u["maxStreak"] = max(st_u["maxStreak"], st_u["streak"])
-                        st_u["bestMult"] = max(st_u["bestMult"], mult_val)
-                    else:
-                        st_u["streak"] = 0
-                    uh = list(me.get("upgHist", []) or [])
-                    uh.insert(0, {"nonce": nonce, "stake": int(total_stake), "emoji": g["emoji"], "name": g["name"], "win": bool(win), "roll": round(roll, 6), "chance": round(chance * 100, 2), "hash": ghash, "seed": seed, "canonical": canonical})
-                    me["upgHist"] = uh[:30]
-                    upg_hist_out = uh[:15]
-                    upg_stats_out = dict(st_u)
-                    me["ts"] = time.time()
-                    save_players(immediate=True)
+                    _snap_stars = int(me.get("stars", 0) or 0)
+                    _snap_inv = list(me.get("inv", []) or [])
+                    try:
+                        if src_item:
+                            _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])
+                        chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))
+                        seed, ghash = _upg_next_seed(me)
+                        me["upgPendingSeed"] = secrets.token_hex(16)
+                        next_commit = hashlib.sha256(me["upgPendingSeed"].encode()).hexdigest()
+                        nonce = int(me.get("upgNonce", 0) or 0) + 1
+                        me["upgNonce"] = nonce
+                        cseed = _upg_clean_cseed(data.get("client_seed"))
+                        canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"
+                        roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
+                        win = roll < chance
+                        mult_val = round(g["price"] / float(total_stake), 2)
+                        me["stars"] = _snap_stars - extra_stars
+                        won_item = _inv_add_item(me, gid) if win else None
+                        me["inv"] = _inv_norm_list(me.get("inv", []))
+                        inv_out = list(me["inv"])
+                        st_u = _upg_stats_norm(me)
+                        st_u["rolls"] += 1
+                        st_u["wagered"] += int(total_stake)
+                        if win:
+                            st_u["wins"] += 1
+                            st_u["wonValue"] += int(g["price"])
+                            st_u["streak"] += 1
+                            st_u["maxStreak"] = max(st_u["maxStreak"], st_u["streak"])
+                            st_u["bestMult"] = max(st_u["bestMult"], mult_val)
+                        else:
+                            st_u["streak"] = 0
+                        uh = list(me.get("upgHist", []) or [])
+                        uh.insert(0, {"nonce": nonce, "stake": int(total_stake), "emoji": g["emoji"], "name": g["name"], "win": bool(win), "roll": round(roll, 6), "chance": round(chance * 100, 2), "hash": ghash, "seed": seed, "canonical": canonical})
+                        me["upgHist"] = uh[:30]
+                        upg_hist_out = uh[:15]
+                        upg_stats_out = dict(st_u)
+                        me["ts"] = time.time()
+                        save_players(immediate=True)
+                    except Exception as _ue:
+                        me["stars"] = _snap_stars
+                        me["inv"] = _snap_inv
+                        print("upgrade rollback:", _ue)
+                        self._reply(500, json.dumps({"ok": False, "error": "server", "message": "Сбой сохранения, ставка возвращена"}, ensure_ascii=False).encode("utf-8"))
+                        return
                     stars = me["stars"]
                     stake = total_stake
+                    qprog(uid, "upgrade", 1)
                     _pass_add_xp(uid, total_stake * 0.2)
                 if win:
                     push_live_win("gift", g["name"], g["emoji"], uid)
@@ -3261,11 +3271,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     me = PLAYERS.get(uid)
                     if not me:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                         return
                     picked = _inv_pop_item(me, item_uid=item_uid, gid=gid, index=item_idx)
                     if not picked:
-                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "nogift", "message": "Выбранный предмет не найден в инвентаре"}, ensure_ascii=False).encode("utf-8"))
                         return
                     price = int(_upg_item_meta(picked["gid"])["price"] or picked.get("price") or 0)
                     if price <= 0:
@@ -3349,7 +3359,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "bet"}')
                         return
                     if int(me.get("stars", 0) or 0) < bet:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     if not _claim_req_once(uid, data, "dice"):  # v807: dice reqId
                         self._reply(200, b'{"ok": false, "error": "duplicate"}')
@@ -3679,7 +3689,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     n = 0
                 if n < TOPUP_MIN or n > TOPUP_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
                     return
                 try:
                     link = bot.create_invoice_link(
@@ -3729,7 +3739,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     amt = 0
                 if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))
                     return
                 auto = data.get("auto")
                 if auto is not None:
@@ -3743,7 +3753,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     if int(me.get("stars", 0) or 0) < amt:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     rd = CRASH_BETS.setdefault(idx, {})
                     if uid in rd:
