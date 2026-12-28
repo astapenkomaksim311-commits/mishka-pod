@@ -46,161 +46,176 @@ jobs:
                   "import deque",
               )
 
-          # 1. Индивидуальный seed раунда в Краше (вместо раскрытия HMAC от общего CRASH_SECRET)
-          old_proof = '''def cr_proof_of(idx):
-              if _runtime_500 is not None:
-                  return _runtime_500.crash_proof(CRASH_SECRET, "round_v2", int(idx))
-              digest = hmac.new(
-                  CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256
-              ).hexdigest()
-              return {
-                  "round_id": "round_v2",
-                  "nonce": int(idx),
-                  "commit": hashlib.sha256(digest.encode()).hexdigest(),
-                  "proof": digest,
-                  "crash_point": cr_mult_of(idx),
-              }'''
-          new_proof = '''def cr_proof_of(idx):
-              seed = hmac.new(
-                  CRASH_SECRET.encode(), f"round_seed_v3:{int(idx)}".encode(), hashlib.sha256
-              ).hexdigest()
-              return {
-                  "round_id": "round_v3",
-                  "nonce": int(idx),
-                  "commit": hashlib.sha256(seed.encode()).hexdigest(),
-                  "proof": seed,
-                  "crash_point": cr_mult_of(idx),
-              }'''
+          # 1. Индивидуальный seed раунда в Краше
+          old_proof = (
+              'def cr_proof_of(idx):\n'
+              '    if _runtime_500 is not None:\n'
+              '        return _runtime_500.crash_proof(CRASH_SECRET, "round_v2", int(idx))\n'
+              '    digest = hmac.new(\n'
+              '        CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256\n'
+              '    ).hexdigest()\n'
+              '    return {\n'
+              '        "round_id": "round_v2",\n'
+              '        "nonce": int(idx),\n'
+              '        "commit": hashlib.sha256(digest.encode()).hexdigest(),\n'
+              '        "proof": digest,\n'
+              '        "crash_point": cr_mult_of(idx),\n'
+              '    }'
+          )
+          new_proof = (
+              'def cr_proof_of(idx):\n'
+              '    seed = hmac.new(\n'
+              '        CRASH_SECRET.encode(), f"round_seed_v3:{int(idx)}".encode(), hashlib.sha256\n'
+              '    ).hexdigest()\n'
+              '    return {\n'
+              '        "round_id": "round_v3",\n'
+              '        "nonce": int(idx),\n'
+              '        "commit": hashlib.sha256(seed.encode()).hexdigest(),\n'
+              '        "proof": seed,\n'
+              '        "crash_point": cr_mult_of(idx),\n'
+              '    }'
+          )
           b = must_replace(b, old_proof, new_proof, "cr_proof_of individual seed")
 
-          # 2. Блокировка LOCK вокруг CRASH_ANCHOR
-          old_anchor = '''def cr_anchor(ms):
-              if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:
-                  idx = CRASH_ANCHOR["idx"]
-                  start = CRASH_ANCHOR["start"]
-              else:
-                  idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
-                  start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
-              while start > ms:
-                  idx -= 1
-                  start -= cr_round_dur(idx)
-              while ms >= start + cr_round_dur(idx):
-                  start += cr_round_dur(idx)
-                  idx += 1
-              CRASH_ANCHOR["idx"] = idx
-              CRASH_ANCHOR["start"] = start
-              return idx, start'''
-          new_anchor = '''def cr_anchor(ms):
-              with LOCK:
-                  if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:
-                      idx = CRASH_ANCHOR["idx"]
-                      start = CRASH_ANCHOR["start"]
-                  else:
-                      idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
-                      start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
-                  while start > ms:
-                      idx -= 1
-                      start -= cr_round_dur(idx)
-                  while ms >= start + cr_round_dur(idx):
-                      start += cr_round_dur(idx)
-                      idx += 1
-                  CRASH_ANCHOR["idx"] = idx
-                  CRASH_ANCHOR["start"] = start
-                  return idx, start'''
+          # 2. LOCK вокруг CRASH_ANCHOR
+          old_anchor = (
+              'def cr_anchor(ms):\n'
+              '    if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:\n'
+              '        idx = CRASH_ANCHOR["idx"]\n'
+              '        start = CRASH_ANCHOR["start"]\n'
+              '    else:\n'
+              '        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))\n'
+              '        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)\n'
+              '    while start > ms:\n'
+              '        idx -= 1\n'
+              '        start -= cr_round_dur(idx)\n'
+              '    while ms >= start + cr_round_dur(idx):\n'
+              '        start += cr_round_dur(idx)\n'
+              '        idx += 1\n'
+              '    CRASH_ANCHOR["idx"] = idx\n'
+              '    CRASH_ANCHOR["start"] = start\n'
+              '    return idx, start'
+          )
+          new_anchor = (
+              'def cr_anchor(ms):\n'
+              '    with LOCK:\n'
+              '        if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:\n'
+              '            idx = CRASH_ANCHOR["idx"]\n'
+              '            start = CRASH_ANCHOR["start"]\n'
+              '        else:\n'
+              '            idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))\n'
+              '            start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)\n'
+              '        while start > ms:\n'
+              '            idx -= 1\n'
+              '            start -= cr_round_dur(idx)\n'
+              '        while ms >= start + cr_round_dur(idx):\n'
+              '            start += cr_round_dur(idx)\n'
+              '            idx += 1\n'
+              '        CRASH_ANCHOR["idx"] = idx\n'
+              '        CRASH_ANCHOR["start"] = start\n'
+              '        return idx, start'
+          )
           b = must_replace(b, old_anchor, new_anchor, "cr_anchor lock")
 
-          # 3. crash_auto_loop: deque(maxlen=80) вместо set.pop() + очистка старых CRASH_BETS
-          old_loop = '''def crash_auto_loop():
-              settled_lose = set()
-              while True:
-                  try:
-                      ms = int(time.time() * 1000)
-                      idx, ph, t, left, _prev = cr_phase(ms)
-                      if ph == "fly":
-                          cr_settle_auto(idx, ms)
-                      for prev_idx in range(max(0, idx - 3), idx):
-                          if prev_idx not in settled_lose and prev_idx in CRASH_BETS:
-                              settled_lose.add(prev_idx)
-                              if len(settled_lose) > 80:
-                                  settled_lose.pop()
-                              with LOCK:
-                                  rd = CRASH_BETS.get(prev_idx) or {}
-                                  for uid, b in rd.items():
-                                      if b.get("cash") is None and not b.get("xp_paid"):
-                                          b["xp_paid"] = True
-                                          _pass_add_xp(uid, b["amt"] * 0.15)
-                  except Exception:
-                      pass
-                  time.sleep(0.1)'''
-          new_loop = '''def crash_auto_loop():
-              settled_lose = deque(maxlen=80)
-              while True:
-                  try:
-                      ms = int(time.time() * 1000)
-                      idx, ph, t, left, _prev = cr_phase(ms)
-                      if ph == "fly":
-                          cr_settle_auto(idx, ms)
-                      for prev_idx in range(max(0, idx - 3), idx):
-                          if prev_idx not in settled_lose and prev_idx in CRASH_BETS:
-                              settled_lose.append(prev_idx)
-                              with LOCK:
-                                  rd = CRASH_BETS.get(prev_idx) or {}
-                                  for uid, bet_item in rd.items():
-                                      if bet_item.get("cash") is None and not bet_item.get("xp_paid"):
-                                          bet_item["xp_paid"] = True
-                                          _pass_add_xp(uid, bet_item["amt"] * 0.15)
-                      with LOCK:
-                          for old_k in [k for k in CRASH_BETS if k < idx - 4]:
-                              CRASH_BETS.pop(old_k, None)
-                  except Exception:
-                      pass
-                  time.sleep(0.1)'''
+          # 3. crash_auto_loop: deque(maxlen=80) и очистка старых CRASH_BETS
+          old_loop = (
+              'def crash_auto_loop():\n'
+              '    settled_lose = set()\n'
+              '    while True:\n'
+              '        try:\n'
+              '            ms = int(time.time() * 1000)\n'
+              '            idx, ph, t, left, _prev = cr_phase(ms)\n'
+              '            if ph == "fly":\n'
+              '                cr_settle_auto(idx, ms)\n'
+              '            for prev_idx in range(max(0, idx - 3), idx):\n'
+              '                if prev_idx not in settled_lose and prev_idx in CRASH_BETS:\n'
+              '                    settled_lose.add(prev_idx)\n'
+              '                    if len(settled_lose) > 80:\n'
+              '                        settled_lose.pop()\n'
+              '                    with LOCK:\n'
+              '                        rd = CRASH_BETS.get(prev_idx) or {}\n'
+              '                        for uid, b in rd.items():\n'
+              '                            if b.get("cash") is None and not b.get("xp_paid"):\n'
+              '                                b["xp_paid"] = True\n'
+              '                                _pass_add_xp(uid, b["amt"] * 0.15)\n'
+              '        except Exception:\n'
+              '            pass\n'
+              '        time.sleep(0.1)'
+          )
+          new_loop = (
+              'def crash_auto_loop():\n'
+              '    settled_lose = deque(maxlen=80)\n'
+              '    while True:\n'
+              '        try:\n'
+              '            ms = int(time.time() * 1000)\n'
+              '            idx, ph, t, left, _prev = cr_phase(ms)\n'
+              '            if ph == "fly":\n'
+              '                cr_settle_auto(idx, ms)\n'
+              '            for prev_idx in range(max(0, idx - 3), idx):\n'
+              '                if prev_idx not in settled_lose and prev_idx in CRASH_BETS:\n'
+              '                    settled_lose.append(prev_idx)\n'
+              '                    with LOCK:\n'
+              '                        rd = CRASH_BETS.get(prev_idx) or {}\n'
+              '                        for uid, bet_item in rd.items():\n'
+              '                            if bet_item.get("cash") is None and not bet_item.get("xp_paid"):\n'
+              '                                bet_item["xp_paid"] = True\n'
+              '                                _pass_add_xp(uid, bet_item["amt"] * 0.15)\n'
+              '            with LOCK:\n'
+              '                for old_k in [k for k in CRASH_BETS if k < idx - 4]:\n'
+              '                    CRASH_BETS.pop(old_k, None)\n'
+              '        except Exception:\n'
+              '            pass\n'
+              '        time.sleep(0.1)'
+          )
           b = must_replace(b, old_loop, new_loop, "crash_auto_loop deque and cleanup")
 
-          # Убираем побочный вызов cr_settle_auto из чтения состояния
-          b = b.replace("    if ph == \"fly\":\n        cr_settle_auto(idx, ms)\n", "    if ph == \"fly\":\n", 1)
+          b = b.replace('    if ph == "fly":\n        cr_settle_auto(idx, ms)\n', '    if ph == "fly":\n', 1)
 
-          # 4. Арена: автовозврат при ожидании второго игрока > 5 минут + math.ceil для таймера
+          # 4. Арена: автовозврат через 5 мин и math.ceil для таймера
           b = b.replace(
-              "                    if r[\"phase\"] == \"countdown\":\n"
-              "                        if len(r[\"players\"]) >= 2 and not r.get(\"started\"):\n"
-              "                            r[\"started\"] = now\n"
-              "                        if r.get(\"started\") and now - r[\"started\"] >= ARENA_WAIT:\n"
-              "                            arena_draw(r)",
-              "                    if r[\"phase\"] == \"countdown\":\n"
-              "                        if len(r[\"players\"]) == 1 and now - float(r.get(\"created\", now)) >= 300:\n"
-              "                            solo = r[\"players\"][0]\n"
-              "                            grant_to(solo[\"uid\"], \"stars\", int(solo[\"stake\"]))\n"
-              "                            ARENA[\"round\"] = None\n"
-              "                        elif len(r[\"players\"]) >= 2 and not r.get(\"started\"):\n"
-              "                            r[\"started\"] = now\n"
-              "                        elif r.get(\"started\") and now - r[\"started\"] >= ARENA_WAIT:\n"
-              "                            arena_draw(r)",
+              '                    if r["phase"] == "countdown":\n'
+              '                        if len(r["players"]) >= 2 and not r.get("started"):\n'
+              '                            r["started"] = now\n'
+              '                        if r.get("started") and now - r["started"] >= ARENA_WAIT:\n'
+              '                            arena_draw(r)',
+              '                    if r["phase"] == "countdown":\n'
+              '                        if len(r["players"]) == 1 and now - float(r.get("created", now)) >= 300:\n'
+              '                            solo = r["players"][0]\n'
+              '                            grant_to(solo["uid"], "stars", int(solo["stake"]))\n'
+              '                            ARENA["round"] = None\n'
+              '                        elif len(r["players"]) >= 2 and not r.get("started"):\n'
+              '                            r["started"] = now\n'
+              '                        elif r.get("started") and now - r["started"] >= ARENA_WAIT:\n'
+              '                            arena_draw(r)',
           )
           b = b.replace(
-              "left = max(0, int(ARENA_WAIT - (now - r[\"started\"])))",
-              "left = max(0, int(math.ceil(ARENA_WAIT - (now - r[\"started\"]))))",
+              'left = max(0, int(ARENA_WAIT - (now - r["started"])))',
+              'left = max(0, int(math.ceil(ARENA_WAIT - (now - r["started"]))))',
           )
 
-          # 5. Честный бросок двух кубиков в Костях (без подгонки под готовый исход)
-          old_dice_roll = '''                    win_roll = random.random() < DICE_WIN_CHANCE
-                              pairs = [(a + b, a, b) for a in range(1, 7) for b in range(1, 7)]
-                              valid = [(s1, s2) for s1 in pairs for s2 in pairs if (s1[0] > s2[0] if win_roll else s1[0] < s2[0])]
-                              p_me, p_bot = random.choice(valid)
-                              mine, bots = p_me[0], p_bot[0]'''
-          new_dice_roll = '''                    rng = secrets.SystemRandom()
-                              while True:
-                                  d1, d2 = rng.randint(1, 6), rng.randint(1, 6)
-                                  b1, b2 = rng.randint(1, 6), rng.randint(1, 6)
-                                  if d1 + d2 != b1 + b2:
-                                      break
-                              p_me = (d1 + d2, d1, d2)
-                              p_bot = (b1 + b2, b1, b2)
-                              mine, bots = p_me[0], p_bot[0]
-                              win_roll = mine > bots'''
+          # 5. Честный бросок кубиков в Костях
+          old_dice_roll = (
+              '                    win_roll = random.random() < DICE_WIN_CHANCE\n'
+              '                    pairs = [(a + b, a, b) for a in range(1, 7) for b in range(1, 7)]\n'
+              '                    valid = [(s1, s2) for s1 in pairs for s2 in pairs if (s1[0] > s2[0] if win_roll else s1[0] < s2[0])]\n'
+              '                    p_me, p_bot = random.choice(valid)\n'
+              '                    mine, bots = p_me[0], p_bot[0]'
+          )
+          new_dice_roll = (
+              '                    rng = secrets.SystemRandom()\n'
+              '                    while True:\n'
+              '                        d1, d2 = rng.randint(1, 6), rng.randint(1, 6)\n'
+              '                        b1, b2 = rng.randint(1, 6), rng.randint(1, 6)\n'
+              '                        if d1 + d2 != b1 + b2:\n'
+              '                            break\n'
+              '                    p_me = (d1 + d2, d1, d2)\n'
+              '                    p_bot = (b1 + b2, b1, b2)\n'
+              '                    mine, bots = p_me[0], p_bot[0]\n'
+              '                    win_roll = mine > bots'
+          )
           b = must_replace(b, old_dice_roll, new_dice_roll, "fair dice roll")
 
-          # 6. Храним rate-limit Костей в памяти RATE_MEM вместо players.json
+          # 6. Rate-limit Костей в памяти RATE_MEM
           b = b.replace(
               '                    now_d = time.time()\n'
               '                    if now_d - float(me.get("_lastDice", 0) or 0) < 1.2:\n'
@@ -212,7 +227,7 @@ jobs:
               '                        return',
           )
 
-          # 7. Защита merge_user от накрутки skins и нереалистичного скачка best
+          # 7. Защита merge_user от накрутки skins и скачка best
           b = must_replace(
               b,
               '        best_new = max(prev_best, int(data.get("best", 0) or 0))',
@@ -229,7 +244,7 @@ jobs:
               "merge_user preserve server skins",
           )
 
-          # 8. Блокировка LOCK внутри qprog()
+          # 8. LOCK внутри qprog()
           b = must_replace(
               b,
               'def qprog(uid, kind, val=1, mode="inc"):\n    try:\n        uid = str(uid)\n        st = _quests_today(uid)',
@@ -252,7 +267,7 @@ jobs:
           if _n9 == 0 and 'GIFT_MARKET.get("list") or []' not in b:
               raise RuntimeError("Pattern not found: inv sell avoid network under lock")
 
-          # 10. Кэш-заголовок на GET /api/giftimg и авторизация + rate-limit на POST /api/gifts
+          # 10. Кэш на GET /api/giftimg и авторизация + rate-limit на POST /api/gifts
           b = b.replace(
               '                self._reply(200, gdata, "image/webp")',
               '                self.send_response(200)\n'
@@ -276,63 +291,57 @@ jobs:
               "gifts auth and rate limit",
           )
 
-          # 11. Фоновая отправка подарков в /api/pass/claim_all (без таймаута HTTP)
-          old_pass_send = '''                for gid, glabel in gifts_to_send:
-                    sent = send_real_gift(uid, gid)
-                    if sent:
-                        try:
-                            bot.send_message(int(uid), f"👑 Награда Mishka Pass: подарок {glabel} отправлен тебе!")
-                        except Exception:
-                            pass
-                        notify_admin(f"👑 Mishka Pass подарок выдан авто: {esc(display_name(user))} — {glabel}")
-                    else:
-                        req = {
-                            "uid": uid, "type": "gift", "id": gid, "id_gift": gid,
-                            "gift": f"Pass: {glabel}", "stars": 0,
-                            "name": display_name(user),
-                            "username": (user.get("username") or "").lstrip("@"),
-                        }
-                        add_request(req)
-                        notify_admin_request(req)'''
-          new_pass_send = '''                def _deliver_pass_gifts(_uid, _user, _items):
-                    for _gid, _glabel in _items:
-                        sent = send_real_gift(_uid, _gid)
-                        if sent:
-                            try:
-                                bot.send_message(int(_uid), f"👑 Награда Mishka Pass: подарок {_glabel} отправлен тебе!")
-                            except Exception:
-                                pass
-                            notify_admin(f"👑 Mishka Pass подарок выдан авто: {esc(display_name(_user))} — {_glabel}")
-                        else:
-                            req = {
-                                "uid": _uid, "type": "gift", "id": _gid, "id_gift": _gid,
-                                "gift": f"Pass: {_glabel}", "stars": 0,
-                                "name": display_name(_user),
-                                "username": (_user.get("username") or "").lstrip("@"),
-                            }
-                            add_request(req)
-                            notify_admin_request(req)
-                if gifts_to_send:
-                    threading.Thread(target=_deliver_pass_gifts, args=(uid, dict(user), list(gifts_to_send)), daemon=True).start()'''
-          b = must_replace(b, old_pass_send, new_pass_send, "pass claim_all async gift delivery")
+          # 11. Фоновая отправка подарков в /api/pass/claim_all
+          def _repl_pass_send(m):
+              ind = m.group(1)
+              return (
+                  f'{ind}def _deliver_pass_gifts(_uid, _user, _items):\n'
+                  f'{ind}    for _gid, _glabel in _items:\n'
+                  f'{ind}        sent = send_real_gift(_uid, _gid)\n'
+                  f'{ind}        if sent:\n'
+                  f'{ind}            try:\n'
+                  f'{ind}                bot.send_message(int(_uid), f"👑 Награда Mishka Pass: подарок {{_glabel}} отправлен тебе!")\n'
+                  f'{ind}            except Exception:\n'
+                  f'{ind}                pass\n'
+                  f'{ind}            notify_admin(f"👑 Mishka Pass подарок выдан авто: {{esc(display_name(_user))}} — {{_glabel}}")\n'
+                  f'{ind}        else:\n'
+                  f'{ind}            req = {{\n'
+                  f'{ind}                "uid": _uid, "type": "gift", "id": _gid, "id_gift": _gid,\n'
+                  f'{ind}                "gift": f"Pass: {{_glabel}}", "stars": 0,\n'
+                  f'{ind}                "name": display_name(_user),\n'
+                  f'{ind}                "username": (_user.get("username") or "").lstrip("@"),\n'
+                  f'{ind}            }}\n'
+                  f'{ind}            add_request(req)\n'
+                  f'{ind}            notify_admin_request(req)\n'
+                  f'{ind}if gifts_to_send:\n'
+                  f'{ind}    threading.Thread(target=_deliver_pass_gifts, args=(uid, dict(user), list(gifts_to_send)), daemon=True).start()'
+              )
 
-          # 12. Возврат подарка в инвентарь при отклонении через inline-кнопку gft_no_
-          old_gft_no = '''            else:
-                try:
-                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
-                except Exception:
-                    pass'''
-          new_gft_no = '''            else:
-                for _r_back in list(REQUESTS):
-                    if _r_back.get("uid") == uid and _r_back.get("type") == "gift":
-                        _gid_back = _r_back.get("id_gift") or _r_back.get("gid")
-                        if _gid_back:
-                            grant_to(uid, "gift", _gid_back)
-                try:
-                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом — подарок возвращён в инвентарь.")
-                except Exception:
-                    pass'''
-          b = must_replace(b, old_gft_no, new_gft_no, "gft_no refund gift")
+          b, _n11 = re.subn(
+              r'([ \t]+)for gid, glabel in gifts_to_send:\r?\n'
+              r'(?:[ \t]+.*\r?\n)*?'
+              r'[ \t]+notify_admin_request\(req\)',
+              _repl_pass_send,
+              b,
+              count=1,
+          )
+          if _n11 == 0 and "def _deliver_pass_gifts" not in b:
+              raise RuntimeError("Pattern not found: pass claim_all async gift delivery")
+
+          # 12. Возврат подарка в инвентарь при отклонении через gft_no_
+          b, _n12 = re.subn(
+              r'([ \t]+)bot\.send_message\(int\(uid\), "❌ Твоя заявка на вывод отклонена админом\."\)',
+              r'\1for _r_back in list(REQUESTS):\n'
+              r'\1    if _r_back.get("uid") == uid and _r_back.get("type") == "gift":\n'
+              r'\1        _gid_back = _r_back.get("id_gift") or _r_back.get("gid")\n'
+              r'\1        if _gid_back:\n'
+              r'\1            grant_to(uid, "gift", _gid_back)\n'
+              r'\1bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом — подарок возвращён в инвентарь.")',
+              b,
+              count=1,
+          )
+          if _n12 == 0 and "подарок возвращён в инвентарь" not in b:
+              raise RuntimeError("Pattern not found: gft_no refund gift")
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
