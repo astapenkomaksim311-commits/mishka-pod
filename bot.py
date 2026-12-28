@@ -3484,8 +3484,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/dice/catalog"):
                 self._reply(200, json.dumps({
                     "ok": True,
-                    "version": "v860",
-                    "changesCount": 300,
+                    "version": "v861",
+                    "changesCount": 600, "presetCount": 300,
                     "min": DICE_MIN,
                     "max": DICE_MAX,
                     "payout": DICE_PAYOUT,
@@ -3513,7 +3513,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players()
                 self._reply(200, json.dumps({
                     "ok": True,
-                    "version": "v860",
+                    "version": "v861",
                     "commit": cm,
                     "nonce": nonce,
                     "stats": st,
@@ -3658,7 +3658,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     ).start()
                 _d_resp = {
                     "ok": True,
-                    "version": "v860",
+                    "version": "v861",
                     "you": mine,
                     "bot": bots,
                     "myDice": [d1, d2],
@@ -4536,9 +4536,9 @@ def _dice_roll_provably_fair(seed, canonical):
     return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()
 
 DICE_THEORY_PACKS = [
-    {"id": "prob_2d6", "title": "Комбинаторика 2d6 (36 исходов)", "count": 50},
-    {"id": "duel_cond", "title": "Условная дуэль без ничьих (575/1296)", "count": 50},
-    {"id": "staking", "title": "Теории управления ставкой", "count": 50},
+    {"id": "prob_2d6", "title": "Распределение 2d6 (36 исходов)", "count": 50},
+    {"id": "duel_cond", "title": "Баланс дуэли без ничьих (575/1296)", "count": 50},
+    {"id": "staking", "title": "Режимы управления ставкой", "count": 50},
     {"id": "variance", "title": "Дисперсия, разорение и серии", "count": 50},
     {"id": "fairness", "title": "Криптография HMAC-SHA256 и аудит", "count": 50},
     {"id": "ux_audio", "title": "Физика пипсов, звук и отклик", "count": 50},

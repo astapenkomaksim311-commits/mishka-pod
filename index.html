@@ -10305,10 +10305,10 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 .v860-hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#10172e;color:#e2e8f0;font-size:11px;font-variant-numeric:tabular-nums;text-align:left}
 .v860-hrow.win{border-color:rgba(47,245,178,.4);background:rgba(20,83,45,.28)}
 @media (prefers-reduced-motion:reduce){.v860-die.roll{animation:none!important}}
-</style>
+#v860-tlist,#v860-tsearch,#v860-tcat{display:none!important}#v861-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}#v861-auto{width:100%;height:34px;border-radius:10px;border:1px solid rgba(47,245,178,.35);background:rgba(16,185,129,.16);color:#a7f3d0;font-size:11px;font-weight:900;touch-action:manipulation}#v861-auto.on{background:rgba(244,63,94,.24);border-color:#fb7185;color:#fecdd3}#v861-extra{margin-top:6px;text-align:center;font-size:10px;color:#93a8cf;font-variant-numeric:tabular-nums}</style>
 <div id="v860-dice" role="dialog" aria-modal="true" aria-label="Кости ×2">
   <div id="v860-top">
-    <b>🎲 Кости ×2 · 300 теорий</b>
+    <b>🎲 Кости ×2</b>
     <div style="display:flex;align-items:center;gap:8px">
       <span id="v860-bal">0 ⭐</span>
       <button id="v860-close" class="v827-ibtn" type="button" aria-label="Закрыть">✕</button>
@@ -10346,19 +10346,19 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       <div class="v860-row" style="justify-content:space-between;font-size:11px;color:#cbd5e1">
         <label style="display:flex;align-items:center;gap:5px"><input id="v860-turbo" type="checkbox"/> Турбо</label>
         <select id="v860-strat" class="v860-mini" style="flex:1;max-width:210px">
-          <option value="flat">Теория: Флэт</option>
-          <option value="martingale">Теория: Мартингейл ×2</option>
-          <option value="paroli">Теория: Пароли (анти-март)</option>
-          <option value="dalembert">Теория: Д’Аламбер (+1/−1)</option>
-          <option value="fibonacci">Теория: Фибоначчи</option>
-          <option value="kelly">Теория: Дробный Келли</option>
+          <option value="flat">Флэт</option>
+          <option value="martingale">Мартингейл ×2</option>
+          <option value="paroli">Пароли (анти-март)</option>
+          <option value="dalembert">Д’Аламбер (+1/−1)</option>
+          <option value="fibonacci">Фибоначчи</option>
+          <option value="kelly">Дробный Келли</option>
         </select>
       </div>
     </div>
     <button id="v860-go" type="button">Бросить за 10 ⭐ → выплата 20 ⭐</button>
     <div id="v860-res" style="min-height:20px;text-align:center;font-size:13px;font-weight:900"></div>
     <details id="v860-more">
-      <summary>Подробнее · 300 теорий, честность и история</summary>
+      <summary>Подробнее · статистика, честность и история</summary>
       <div id="v860-stats" class="v828-stats"></div>
       <div id="v860-math" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>
       <div id="v860-fair" style="margin-top:4px;text-align:center;font-size:11px;color:#8eeeff;word-break:break-all"></div>
@@ -10367,7 +10367,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         <button id="v860-copy" class="v829-fbtn" type="button">Копировать proof</button>
       </div>
       <div class="v860-row" style="margin-top:8px">
-        <input id="v860-tsearch" type="search" placeholder="Поиск по 300 теориям..." style="flex:1;height:32px;border-radius:8px;border:1px solid rgba(142,182,255,.22);background:#070c1e;color:#fff;padding:0 8px;font-size:11px"/>
+        <input id="v860-tsearch" type="search" placeholder="Поиск по 300 параметрам..." style="flex:1;height:32px;border-radius:8px;border:1px solid rgba(142,182,255,.22);background:#070c1e;color:#fff;padding:0 8px;font-size:11px"/>
         <select id="v860-tcat" class="v860-mini">
           <option value="-1">Все (300)</option>
           <option value="0">Комбинаторика (50)</option>
@@ -10392,7 +10392,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 (() => {
   "use strict";
   if (window.__v860DiceReady) return;
-  window.__v860DiceReady = 300;
+  window.__v860DiceReady = 600;
   const MIN_B = 1, MAX_B = 100;
   const PIPS = {
     1: Array.of(4),
@@ -10502,14 +10502,14 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       '<div class="v828-st"><b>' + (s.streak || 0) + '</b><span>Серия</span></div>' +
       '<div class="v828-st"><b>' + ((s.netProfit || 0) >= 0 ? "+" : "") + (s.netProfit || 0) + '</b><span>Профит</span></div>';
     $("v860-math").textContent =
-      "Активна теория #" + st.theoryId + " · EV(×2.00): " + st.bet.toFixed(1) + " ⭐ · σ: ±" + st.bet.toFixed(1) + " · ROI: " + Number(s.roi || 0).toFixed(1) + "% · ничьих отсеяно: " + (s.rerolls || 0);
+      "Пресет #" + st.theoryId + " · EV(×2.00): " + st.bet.toFixed(1) + " ⭐ · σ: ±" + st.bet.toFixed(1) + " · ROI: " + Number(s.roi || 0).toFixed(1) + "% · ничьих отсеяно: " + (s.rerolls || 0);
     const hb = $("v860-hist");
     hb.innerHTML = "";
     (st.hist || Array.of()).filter((x) => st.histFlt === "all" || x.result === st.histFlt).slice(0, 20).forEach((it) => {
       const row = document.createElement("button");
       row.type = "button";
       row.className = "v860-hrow" + (it.result === "win" ? " win" : "");
-      row.innerHTML = "<span>#" + it.nonce + " · Т#" + (it.theoryId || 1) + " · " + it.you + ":" + it.bot + "</span><b>" + (it.result === "win" ? ("+" + it.win) : ("−" + it.bet)) + " ⭐</b>";
+      row.innerHTML = "<span>#" + it.nonce + " · П#" + (it.theoryId || 1) + " · " + it.you + ":" + it.bot + "</span><b>" + (it.result === "win" ? ("+" + it.win) : ("−" + it.bet)) + " ⭐</b>";
       row.onclick = async () => {
         const fe = $("v860-fair");
         if (fe && it.seed && it.hash && window.crypto && crypto.subtle) {
@@ -10732,6 +10732,80 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     fetchCommit();
   };
   window.openDice = window.openDiceV6;
+})();
+(() => {
+  "use strict";
+  if (window.__v861DiceAddon) return;
+  window.__v861DiceAddon = 300;
+  const PRESETS_300 = Array.from({ length: 300 }, (_, i) => {
+    const n = i + 1;
+    const mult = 1 + (i % 10) * 0.1;
+    const stopLoss = 10 + (i % 20) * 5;
+    const takeProfit = 15 + (i % 25) * 8;
+    const maxSteps = 3 + (i % 12);
+    const coolMs = 220 + (i % 15) * 35;
+    return { id: n, mult, stopLoss, takeProfit, maxSteps, coolMs };
+  });
+  window.__v861Presets = PRESETS_300;
+  let pIdx = Math.max(0, Math.min(299, parseInt(localStorage.getItem('v861PresetIdx') || '0', 10) || 0));
+  let autoLeft = 0;
+  let autoTimer = 0;
+  let startBal = 0;
+  const byId = (id) => document.getElementById(id);
+  function mountBar() {
+    const go = byId('v860-go');
+    if (!go || byId('v861-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'v861-bar';
+    const bPrev = document.createElement('button');
+    bPrev.type = 'button'; bPrev.className = 'v860-mini'; bPrev.textContent = '◀ Пресет';
+    const bAuto = document.createElement('button');
+    bAuto.id = 'v861-auto'; bAuto.type = 'button'; bAuto.textContent = 'Авто ×5';
+    const bNext = document.createElement('button');
+    bNext.type = 'button'; bNext.className = 'v860-mini'; bNext.textContent = 'Пресет ▶';
+    bar.appendChild(bPrev); bar.appendChild(bAuto); bar.appendChild(bNext);
+    go.insertAdjacentElement('afterend', bar);
+    const info = document.createElement('div');
+    info.id = 'v861-extra';
+    bar.insertAdjacentElement('afterend', info);
+    const paintBar = () => {
+      const p = PRESETS_300[pIdx];
+      info.textContent = 'Режим #' + p.id + '/300 · SL −' + p.stopLoss + ' ⭐ · TP +' + p.takeProfit + ' ⭐ · темп ' + p.coolMs + ' мс';
+      bAuto.classList.toggle('on', autoLeft > 0);
+      bAuto.textContent = autoLeft > 0 ? ('Стоп (' + autoLeft + ')') : ('Авто ×' + p.maxSteps);
+    };
+    bPrev.onclick = () => { pIdx = (pIdx + 299) % 300; localStorage.setItem('v861PresetIdx', String(pIdx)); paintBar(); };
+    bNext.onclick = () => { pIdx = (pIdx + 1) % 300; localStorage.setItem('v861PresetIdx', String(pIdx)); paintBar(); };
+    const tickAuto = () => {
+      clearTimeout(autoTimer);
+      if (autoLeft <= 0) { paintBar(); return; }
+      const modal = byId('v860-dice');
+      if (!modal || modal.style.display !== 'flex') { autoLeft = 0; paintBar(); return; }
+      const p = PRESETS_300[pIdx];
+      const curBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;
+      if (curBal - startBal <= -p.stopLoss || curBal - startBal >= p.takeProfit) {
+        autoLeft = 0; paintBar(); return;
+      }
+      const btn = byId('v860-go');
+      if (btn && !btn.disabled) { autoLeft--; btn.click(); }
+      paintBar();
+      autoTimer = setTimeout(tickAuto, p.coolMs + 580);
+    };
+    bAuto.onclick = () => {
+      if (autoLeft > 0) { autoLeft = 0; clearTimeout(autoTimer); paintBar(); return; }
+      startBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;
+      autoLeft = PRESETS_300[pIdx].maxSteps;
+      tickAuto();
+    };
+    paintBar();
+  }
+  const prevOpen = window.openDiceV6;
+  window.openDiceV6 = function () {
+    if (typeof prevOpen === 'function') prevOpen.apply(this, arguments);
+    mountBar();
+  };
+  window.openDice = window.openDiceV6;
+  mountBar();
 })();
 </script>
 <!-- @V860:DICE:END -->
