@@ -18,6 +18,7 @@ import hashlib
 import threading
 import html
 import traceback
+from collections import deque
 import tempfile
 import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1031,16 +1032,14 @@ def _sync_ledger_balance(uid, target_stars, reason="sync", req_id=None):
 
 
 def cr_proof_of(idx):
-    if _runtime_500 is not None:
-        return _runtime_500.crash_proof(CRASH_SECRET, "round_v2", int(idx))
-    digest = hmac.new(
-        CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256
+    seed = hmac.new(
+        CRASH_SECRET.encode(), f"round_seed_v3:{int(idx)}".encode(), hashlib.sha256
     ).hexdigest()
     return {
-        "round_id": "round_v2",
+        "round_id": "round_v3",
         "nonce": int(idx),
-        "commit": hashlib.sha256(digest.encode()).hexdigest(),
-        "proof": digest,
+        "commit": hashlib.sha256(seed.encode()).hexdigest(),
+        "proof": seed,
         "crash_point": cr_mult_of(idx),
     }
 
@@ -1165,21 +1164,22 @@ CRASH_ANCHOR = {"idx": None, "start": 0}
 
 
 def cr_anchor(ms):
-    if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:
-        idx = CRASH_ANCHOR["idx"]
-        start = CRASH_ANCHOR["start"]
-    else:
-        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
-        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
-    while start > ms:
-        idx -= 1
-        start -= cr_round_dur(idx)
-    while ms >= start + cr_round_dur(idx):
-        start += cr_round_dur(idx)
-        idx += 1
-    CRASH_ANCHOR["idx"] = idx
-    CRASH_ANCHOR["start"] = start
-    return idx, start
+    with LOCK:
+        if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:
+            idx = CRASH_ANCHOR["idx"]
+            start = CRASH_ANCHOR["start"]
+        else:
+            idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
+            start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
+        while start > ms:
+            idx -= 1
+            start -= cr_round_dur(idx)
+        while ms >= start + cr_round_dur(idx):
+            start += cr_round_dur(idx)
+            idx += 1
+        CRASH_ANCHOR["idx"] = idx
+        CRASH_ANCHOR["start"] = start
+        return idx, start
 
 
 def cr_phase(ms):
@@ -1251,7 +1251,7 @@ def cr_settle_auto(idx, ms):
 
 
 def crash_auto_loop():
-    settled_lose = set()
+    settled_lose = deque(maxlen=80)
     while True:
         try:
             ms = int(time.time() * 1000)
@@ -1260,15 +1260,16 @@ def crash_auto_loop():
                 cr_settle_auto(idx, ms)
             for prev_idx in range(max(0, idx - 3), idx):
                 if prev_idx not in settled_lose and prev_idx in CRASH_BETS:
-                    settled_lose.add(prev_idx)
-                    if len(settled_lose) > 80:
-                        settled_lose.pop()
+                    settled_lose.append(prev_idx)
                     with LOCK:
                         rd = CRASH_BETS.get(prev_idx) or {}
-                        for uid, b in rd.items():
-                            if b.get("cash") is None and not b.get("xp_paid"):
-                                b["xp_paid"] = True
-                                _pass_add_xp(uid, b["amt"] * 0.15)
+                        for uid, bet_item in rd.items():
+                            if bet_item.get("cash") is None and not bet_item.get("xp_paid"):
+                                bet_item["xp_paid"] = True
+                                _pass_add_xp(uid, bet_item["amt"] * 0.15)
+            with LOCK:
+                for old_k in [k for k in CRASH_BETS if k < idx - 4]:
+                    CRASH_BETS.pop(old_k, None)
         except Exception:
             pass
         time.sleep(0.1)
@@ -1278,7 +1279,6 @@ def cr_state_response(user, ms):
     idx, ph, t, left, prev_idx = cr_phase(ms)
     _, start = cr_anchor(ms)
     if ph == "fly":
-        cr_settle_auto(idx, ms)
         rate = cr_rate_of(idx)
         m = min(cr_mult_of(idx), cr_mult_from_t(t))
         phase = "fly"
@@ -1513,7 +1513,10 @@ def merge_user(user, data):
     with LOCK:
         old = PLAYERS.get(uid, {})
         prev_best = int(old.get("best", 0) or 0)
-        best_new = max(prev_best, int(data.get("best", 0) or 0))
+        raw_best = max(0, int(data.get("best", 0) or 0))
+        elapsed_ts = max(1.0, time.time() - float(old.get("ts", 0) or time.time() - 60))
+        max_gain = int(min(25000, max(500, elapsed_ts * 25)))
+        best_new = max(prev_best, min(raw_best, prev_best + max_gain))
         if old.get("seasonNum") == wk:
             season_start = int(old.get("seasonStart", 0) or 0)
         else:
@@ -1523,7 +1526,7 @@ def merge_user(user, data):
         avatar = av if av in AVATAR_IDS else (old.get("avatar") or "snow")
         stars = int(old.get("stars", 0) or 0)
         inv = list(old.get("inv", []) or [])
-        skins = sorted(set(old.get("skins", []) or []) | set(data.get("skins", []) or []))
+        skins = sorted(set(old.get("skins", []) or []))
         rec = {
             "id": uid,
             "username": (user.get("username") or "").lstrip("@"),
@@ -1935,7 +1938,12 @@ def cb_requests(c):
                     pass
             else:
                 try:
-                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
+                    for _r_back in list(REQUESTS):
+                        if _r_back.get("uid") == uid and _r_back.get("type") == "gift":
+                            _gid_back = _r_back.get("id_gift") or _r_back.get("gid")
+                            if _gid_back:
+                                grant_to(uid, "gift", _gid_back)
+                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом — подарок возвращён в инвентарь.")
                 except Exception:
                     pass
                 try:
@@ -2020,9 +2028,13 @@ def arena_loop():
                 if r:
                     now = time.time()
                     if r["phase"] == "countdown":
-                        if len(r["players"]) >= 2 and not r.get("started"):
+                        if len(r["players"]) == 1 and now - float(r.get("created", now)) >= 300:
+                            solo = r["players"][0]
+                            grant_to(solo["uid"], "stars", int(solo["stake"]))
+                            ARENA["round"] = None
+                        elif len(r["players"]) >= 2 and not r.get("started"):
                             r["started"] = now
-                        if r.get("started") and now - r["started"] >= ARENA_WAIT:
+                        elif r.get("started") and now - r["started"] >= ARENA_WAIT:
                             arena_draw(r)
                     elif r["phase"] == "finished" and r["finished"] and now - r["finished"] >= ARENA_SHOW:
                         ARENA["round"] = None
@@ -2042,7 +2054,7 @@ def arena_state(user):
             total = sum(pl["stake"] for pl in r["players"])
             if r["phase"] == "countdown":
                 if r.get("started"):
-                    left = max(0, int(ARENA_WAIT - (now - r["started"])))
+                    left = max(0, int(math.ceil(ARENA_WAIT - (now - r["started"]))))
                 else:
                     left = None
                 phase = "countdown"
@@ -2186,7 +2198,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 with open(gp, "rb") as f:
                     gdata = f.read()
-                self._reply(200, gdata, "image/webp")
+                self.send_response(200)
+                self.send_header("Content-Type", "image/webp")
+                self.send_header("Content-Length", str(len(gdata)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(gdata)
             elif self.path.startswith("/api/requests"):
                 q_init = dict(parse_qsl(self.path.split("?", 1)[1])).get("initData", "") if "?" in self.path else ""
                 u_adm = validate_init_data(self.headers.get("X-Init-Data", "") or q_init)
@@ -2481,6 +2498,12 @@ class ApiHandler(BaseHTTPRequestHandler):
 
             
             elif self.path.startswith("/api/gifts"):
+                if not validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", "")):
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                if not _rate_ok(f"gifts:{self.client_address[0]}", 1.0):
+                    self._reply(429, b'{"ok": false, "error": "rate"}')
+                    return
                 lst = refresh_gift_market()
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
 
@@ -2986,8 +3009,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     elif gid in GIFT_CATALOG:
                         price = int(GIFT_CATALOG[gid]["price"])
                     else:
-                        mlist = refresh_gift_market()
-                        mg = next((x for x in mlist if x["id"] == gid or "tg_" + x["id"] == gid), None)
+                        mg = next((x for x in (GIFT_MARKET.get("list") or []) if x["id"] == gid or "tg_" + x["id"] == gid), None)
                         if mg:
                             price = int(mg["price"])
                     if price <= 0:
@@ -3060,11 +3082,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
-                    now_d = time.time()
-                    if now_d - float(me.get("_lastDice", 0) or 0) < 1.2:
+                    if not _rate_ok(f"dice:{uid}", 1.2):
                         self._reply(200, b'{"ok": false, "error": "fast"}')
                         return
-                    me["_lastDice"] = now_d
                     try:
                         bet = int(data.get("bet", 0) or 0)
                     except Exception:
@@ -3081,11 +3101,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["stars"] = int(me.get("stars", 0) or 0) - bet
                     me["ts"] = time.time()
                     _pass_add_xp(uid, bet * 0.2)
-                    win_roll = random.random() < DICE_WIN_CHANCE
-                    pairs = [(a + b, a, b) for a in range(1, 7) for b in range(1, 7)]
-                    valid = [(s1, s2) for s1 in pairs for s2 in pairs if (s1[0] > s2[0] if win_roll else s1[0] < s2[0])]
-                    p_me, p_bot = random.choice(valid)
+                    rng = secrets.SystemRandom()
+                    while True:
+                        d1, d2 = rng.randint(1, 6), rng.randint(1, 6)
+                        b1, b2 = rng.randint(1, 6), rng.randint(1, 6)
+                        if d1 + d2 != b1 + b2:
+                            break
+                    p_me = (d1 + d2, d1, d2)
+                    p_bot = (b1 + b2, b1, b2)
                     mine, bots = p_me[0], p_bot[0]
+                    win_roll = mine > bots
                     if win_roll:
                         win = int(bet * DICE_PAYOUT)
                         me["stars"] = int(me.get("stars", 0) or 0) + win
@@ -3268,23 +3293,26 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players()
                     stars = int(me.get("stars", 0) or 0)
 
-                for gid, glabel in gifts_to_send:
-                    sent = send_real_gift(uid, gid)
-                    if sent:
-                        try:
-                            bot.send_message(int(uid), f"👑 Награда Mishka Pass: подарок {glabel} отправлен тебе!")
-                        except Exception:
-                            pass
-                        notify_admin(f"👑 Mishka Pass подарок выдан авто: {esc(display_name(user))} — {glabel}")
-                    else:
-                        req = {
-                            "uid": uid, "type": "gift", "id": gid, "id_gift": gid,
-                            "gift": f"Pass: {glabel}", "stars": 0,
-                            "name": display_name(user),
-                            "username": (user.get("username") or "").lstrip("@"),
-                        }
-                        add_request(req)
-                        notify_admin_request(req)
+                def _deliver_pass_gifts(_uid, _user, _items):
+                    for _gid, _glabel in _items:
+                        sent = send_real_gift(_uid, _gid)
+                        if sent:
+                            try:
+                                bot.send_message(int(_uid), f"👑 Награда Mishka Pass: подарок {_glabel} отправлен тебе!")
+                            except Exception:
+                                pass
+                            notify_admin(f"👑 Mishka Pass подарок выдан авто: {esc(display_name(_user))} — {_glabel}")
+                        else:
+                            req = {
+                                "uid": _uid, "type": "gift", "id": _gid, "id_gift": _gid,
+                                "gift": f"Pass: {_glabel}", "stars": 0,
+                                "name": display_name(_user),
+                                "username": (_user.get("username") or "").lstrip("@"),
+                            }
+                            add_request(req)
+                            notify_admin_request(req)
+                if gifts_to_send:
+                    threading.Thread(target=_deliver_pass_gifts, args=(uid, dict(user), list(gifts_to_send)), daemon=True).start()
 
                 self._reply(200, json.dumps({"ok": True, "stars": stars, "count": claimed_count, "gifts": len(gifts_to_send)}).encode("utf-8"))
 
@@ -3778,7 +3806,8 @@ def _quests_save(uid, st):
 def qprog(uid, kind, val=1, mode="inc"):
     try:
         uid = str(uid)
-        st = _quests_today(uid)
+        with LOCK:
+            st = _quests_today(uid)
         changed = False
         for q in st["qs"]:
             if q["done"] or q["kind"] != kind:
@@ -3800,8 +3829,8 @@ def qprog(uid, kind, val=1, mode="inc"):
                 p = PLAYERS.get(uid)
                 if p:
                     p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS
-            _quests_save(uid, st)
-            save_players()
+                _quests_save(uid, st)
+                save_players()
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
