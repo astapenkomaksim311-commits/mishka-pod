@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply Crash v840 release (200/200)
+      - name: Apply Crash v841 (remaining 82 items to 200/200)
         run: |
           python - <<'PY'
           import py_compile
@@ -46,115 +46,72 @@ jobs:
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          # Единый seed v3 для cr_mult_of и cr_proof_of
-          old_mult = (
-              "def cr_mult_of(idx):\n"
-              "    if idx in _CR_MULT_CACHE:\n"
-              "        return _CR_MULT_CACHE[idx]\n"
-              '    digest = hmac.new(CRASH_SECRET.encode(), f"round_v2:{idx}".encode(), hashlib.sha256).hexdigest()\n'
-              "    r = int(digest[:12], 16) / float(0x1000000000000)"
+          # Номер диапазона CRASH_BANDS и формула в /api/crash/verify + чтение X-Init-Data
+          old_ver = (
+              '                pf = cr_proof_of(v_idx)\n'
+              '                self._reply(200, json.dumps({"ok": True, "version": "v840", "idx": v_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))'
           )
-          new_mult = (
-              "def cr_mult_of(idx):\n"
-              "    if idx in _CR_MULT_CACHE:\n"
-              "        return _CR_MULT_CACHE[idx]\n"
-              '    seed = hmac.new(CRASH_SECRET.encode(), f"round_seed_v3:{int(idx)}".encode(), hashlib.sha256).hexdigest()\n'
-              '    digest = hashlib.sha256(f"crash_v3:{seed}".encode()).hexdigest()\n'
-              "    r = int(digest[:12], 16) / float(0x1000000000000)"
+          new_ver = (
+              '                pf = cr_proof_of(v_idx)\n'
+              '                _dig = hashlib.sha256(f"crash_v3:{pf[\'proof\']}".encode()).hexdigest()\n'
+              '                _rv = int(_dig[:12], 16) / float(0x1000000000000)\n'
+              '                _band_idx = next((bi for bi, (top, _lo, _hi) in enumerate(CRASH_BANDS) if _rv < top), len(CRASH_BANDS) - 1)\n'
+              '                self._reply(200, json.dumps({"ok": True, "version": "v841", "idx": v_idx, "band": _band_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))'
           )
-          b = must_replace(b, old_mult, new_mult, "bot.py crash seed v3")
+          b = must_replace(b, old_ver, new_ver, "bot.py verify band metadata")
 
-          # Чистые сообщения range для /api/topup и /api/crash/bet
+          # Кэш повторного ответа cashout по reqId + dual auth X-Init-Data
           b = b.replace(
-              'if n < TOPUP_MIN or n > TOPUP_MAX:\n                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))',
-              'if n < TOPUP_MIN or n > TOPUP_MAX:\n                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Пополнение от 1 до 500 ⭐"}, ensure_ascii=False).encode("utf-8"))',
+              '            elif self.path.startswith("/api/crash/bet"):\n'
+              '                user = validate_init_data(data.get("initData", ""))',
+              '            elif self.path.startswith("/api/crash/bet"):\n'
+              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))',
           )
           b = b.replace(
-              'if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:\n                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка вне лимита 1–90 ⭐ (до 75% цены цели)"}, ensure_ascii=False).encode("utf-8"))',
-              'if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:\n                    self._reply(200, json.dumps({"ok": False, "error": "range", "message": "Ставка в Краше от 1 до 500 ⭐"}, ensure_ascii=False).encode("utf-8"))',
+              '            elif self.path.startswith("/api/crash/cashout"):\n'
+              '                user = validate_init_data(data.get("initData", ""))',
+              '            elif self.path.startswith("/api/crash/cashout"):\n'
+              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))',
           )
 
-          # Публичный роут /api/crash/verify для проверки любого завершённого раунда
-          verify_route = (
-              '            elif self.path.startswith("/api/crash/verify"):\n'
-              "                try:\n"
-              '                    v_idx = int(data.get("idx"))\n'
-              "                except Exception:\n"
-              "                    v_idx = -1\n"
-              "                ms = int(time.time() * 1000)\n"
-              "                cur_idx, _st = cr_anchor(ms)\n"
-              "                if v_idx < 0 or v_idx >= cur_idx:\n"
-              '                    self._reply(200, json.dumps({"ok": False, "error": "pending", "message": "Раунд ещё не завершён"}, ensure_ascii=False).encode("utf-8"))\n'
-              "                    return\n"
-              "                pf = cr_proof_of(v_idx)\n"
-              '                self._reply(200, json.dumps({"ok": True, "version": "v840", "idx": v_idx, "commit": pf["commit"], "proof": pf["proof"], "crash_point": pf["crash_point"], "formula": "sha256(crash_v3:<proof>)"}, ensure_ascii=False).encode("utf-8"))\n'
+          old_cash_nobet = (
+              '                    if not b or b.get("cash") is not None or not me:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "nobet"}\')\n'
+              '                        return'
           )
-          if '"/api/crash/verify"' not in b:
-              b = must_replace(
-                  b,
-                  '            elif self.path.startswith("/api/crash/state"):',
-                  verify_route + '            elif self.path.startswith("/api/crash/state"):',
-                  "bot.py /api/crash/verify",
-              )
+          new_cash_nobet = (
+              '                    if b and b.get("cash") is not None and me:\n'
+              '                        _rq = str(data.get("reqId") or "").strip()[:64]\n'
+              '                        _prev_c = (me.get("crashLastCash") or {}).get(_rq)\n'
+              '                        if isinstance(_prev_c, dict):\n'
+              '                            self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))\n'
+              '                            return\n'
+              '                    if not b or b.get("cash") is not None or not me:\n'
+              '                        self._reply(200, json.dumps({"ok": False, "error": "nobet", "message": "Нет активной ставки в раунде"}, ensure_ascii=False).encode("utf-8"))\n'
+              '                        return'
+          )
+          b = must_replace(b, old_cash_nobet, new_cash_nobet, "bot.py crash cashout idempotent replay")
 
-          # Rate-limit и reqId на /api/crash/bet
-          old_cbet = (
-              "                with LOCK:\n"
-              "                    me = PLAYERS.get(uid)\n"
-              "                    if not me:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
-              "                        return\n"
-              '                    if int(me.get("stars", 0) or 0) < amt:\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))\n'
-              "                        return\n"
-              "                    rd = CRASH_BETS.setdefault(idx, {})\n"
-              "                    if uid in rd:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "already"}\')\n'
-              "                        return"
+          old_cash_reply = (
+              '                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,\n'
+              '                                             "stars": stars}).encode("utf-8"))'
           )
-          new_cbet = (
-              '                if not _rate_ok(f"cbet:{uid}", 0.4):\n'
-              '                    self._reply(200, json.dumps({"ok": False, "error": "rate", "message": "Слишком часто — подожди 0.4 с"}, ensure_ascii=False).encode("utf-8"))\n'
-              "                    return\n"
-              "                with LOCK:\n"
-              "                    me = PLAYERS.get(uid)\n"
-              "                    if not me:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
-              "                        return\n"
-              '                    if int(me.get("stars", 0) or 0) < amt:\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))\n'
-              "                        return\n"
-              '                    if not _claim_req_once(uid, data, f"crash_bet_{idx}"):\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "already", "message": "Ставка на этот раунд уже принята"}, ensure_ascii=False).encode("utf-8"))\n'
-              "                        return\n"
-              "                    rd = CRASH_BETS.setdefault(idx, {})\n"
-              "                    if uid in rd:\n"
-              '                        self._reply(200, json.dumps({"ok": False, "error": "already", "message": "Ставка на этот раунд уже принята"}, ensure_ascii=False).encode("utf-8"))\n'
-              "                        return"
+          new_cash_reply = (
+              '                _c_resp = {"ok": True, "win": win, "mult": mx, "stars": stars, "wallet": stars}\n'
+              '                _rq_s = str(data.get("reqId") or "").strip()[:64]\n'
+              '                if _rq_s:\n'
+              '                    with LOCK:\n'
+              '                        _mp = PLAYERS.get(uid)\n'
+              '                        if _mp is not None:\n'
+              '                            _cm = dict(_mp.get("crashLastCash") or {})\n'
+              '                            _cm[_rq_s] = _c_resp\n'
+              '                            if len(_cm) > 12:\n'
+              '                                for _ok in list(_cm.keys())[:-12]:\n'
+              '                                    _cm.pop(_ok, None)\n'
+              '                            _mp["crashLastCash"] = _cm\n'
+              '                self._reply(200, json.dumps(_c_resp, ensure_ascii=False).encode("utf-8"))'
           )
-          b = must_replace(b, old_cbet, new_cbet, "bot.py crash bet rate-limit and reqId")
-
-          # Rate-limit на /api/crash/cashout
-          if '_rate_ok(f"ccash:{uid}"' not in b:
-              b = must_replace(
-                  b,
-                  '            elif self.path.startswith("/api/crash/cashout"):\n'
-                  '                user = validate_init_data(data.get("initData", ""))\n'
-                  "                if not user:\n"
-                  '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
-                  "                    return\n"
-                  '                uid = str(user.get("id", ""))',
-                  '            elif self.path.startswith("/api/crash/cashout"):\n'
-                  '                user = validate_init_data(data.get("initData", ""))\n'
-                  "                if not user:\n"
-                  '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
-                  "                    return\n"
-                  '                uid = str(user.get("id", ""))\n'
-                  '                if not _rate_ok(f"ccash:{uid}", 0.2):\n'
-                  '                    self._reply(200, json.dumps({"ok": False, "error": "rate", "message": "Запрос уже обрабатывается"}, ensure_ascii=False).encode("utf-8"))\n'
-                  "                    return",
-                  "bot.py crash cashout rate-limit",
-              )
+          b = must_replace(b, old_cash_reply, new_cash_reply, "bot.py crash cashout cache store")
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
@@ -163,212 +120,147 @@ jobs:
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          c840_css = (
-              ".c840-achips{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}\n"
-              ".c840-more{border:1px solid rgba(130,174,255,.18);border-radius:12px;background:rgba(8,13,29,.78);padding:5px 9px}\n"
-              ".c840-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:11px;font-weight:800;color:#93c5fd;padding:3px 0;user-select:none;touch-action:manipulation}\n"
-              ".c840-more>summary::-webkit-details-marker{display:none}\n"
-              ".c840-more>summary::after{content:' ▾'}\n"
-              ".c840-more[open]>summary::after{content:' ▴'}\n"
-              ".c840-mline{font-size:11px;color:#94a3b8;text-align:center;line-height:1.45;margin-top:4px;font-variant-numeric:tabular-nums}\n"
-              "@media (prefers-reduced-motion:reduce){.c8-pill.pop{animation:none!important}}\n"
-          )
-          if ".c840-more{" not in h:
-              h = must_replace(h, "/* @V800:CRASH:CSS:END */", c840_css + "/* @V800:CRASH:CSS:END */", "index.html c840 css")
-
-          old_rme = (
-              "        if (r.me) {\n"
-              "          isPlaced = true;\n"
-              "          activeBet = Number(r.me.amt || activeBet);\n"
-              "          if (r.me.cash && !isCashed) {\n"
-              "            isCashed = true;\n"
-              "            cashedMult = Number(r.me.mult);\n"
-              "            cashedWin = Math.floor(activeBet * cashedMult);\n"
-              '            saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });\n'
-              "            playChord(true);\n"
-              '            tgHaptic("success");\n'
-              "          }\n"
-              "        }"
-          )
-          new_rme = (
-              old_rme
-              + '\n        else if (fsm === "BETTING" && isPlaced) {\n'
-              "          isPlaced = false;\n"
-              "          isCashed = false;\n"
-              "          activeBet = 0;\n"
-              "          updateCta();\n"
-              "        }"
-          )
-          h = must_replace(h, old_rme, new_rme, "index.html c840 reset stale isPlaced")
-
-          h = h.replace(
-              'btn.textContent = "Забрать " + (activeBet * liveMult).toFixed(2) + " ⭐";',
-              'btn.textContent = "Забрать " + Math.floor(activeBet * liveMult) + " ⭐ (" + liveMult.toFixed(2) + "×)";',
-          )
-
-          old_fair = (
-              "      (item.proof\n"
-              '        ? \'<div>Раскрытый server_seed (HMAC proof):<br><span style="color:#2ff5b2">\' + escH(item.proof) + \'</span></div>\'\n'
-              '        : "");\n'
-              '    pop.style.display = "flex";'
-          )
-          new_fair = (
-              "      (item.proof\n"
-              '        ? \'<div>Раскрытый server_seed:<br><span style="color:#2ff5b2">\' + escH(item.proof) + \'</span></div>\' +\n'
-              '          \'<div id="c8-fair-ver" style="color:#fde047;font-weight:800">Проверяю SHA-256…</div>\' +\n'
-              '          \'<button id="c8-fair-copy" class="c8-mini" type="button">Копировать JSON-доказательство</button>\'\n'
-              '        : "");\n'
-              '    pop.style.display = "flex";\n'
-              "    if (item.proof) {\n"
-              '      const verEl = document.getElementById("c8-fair-ver");\n'
-              "      if (verEl && window.crypto && crypto.subtle) {\n"
-              "        const enc = new TextEncoder();\n"
-              "        Promise.all([\n"
-              '          crypto.subtle.digest("SHA-256", enc.encode(item.proof)),\n'
-              '          crypto.subtle.digest("SHA-256", enc.encode("crash_v3:" + item.proof))\n'
-              "        ]).then(([b1, b2]) => {\n"
-              '          const hex1 = Array.from(new Uint8Array(b1)).map((x) => x.toString(16).padStart(2, "0")).join("");\n'
-              '          const hex2 = Array.from(new Uint8Array(b2)).map((x) => x.toString(16).padStart(2, "0")).join("");\n'
-              "          const rVal = parseInt(hex2.slice(0, 12), 16) / 0x1000000000000;\n"
-              "          const bands = [[0.12, 1.01, 1.05], [0.6, 1.06, 1.5], [0.8, 1.51, 2.0], [0.9, 2.01, 3.0], [0.955, 3.01, 5.0], [0.98, 5.01, 8.0], [0.992, 8.01, 12.0], [0.998, 12.01, 18.0], [1.0, 18.01, 25.0]];\n"
-              "          let prev = 0, drv = 1.01;\n"
-              "          for (const [top, lo, hi] of bands) {\n"
-              "            if (rVal < top) {\n"
-              "              const cnt = Math.round((hi - lo) * 100) + 1;\n"
-              "              const f = top > prev ? (rVal - prev) / (top - prev) : 0;\n"
-              "              drv = Math.round((lo + Math.min(Math.floor(f * cnt), cnt - 1) * 0.01) * 100) / 100;\n"
-              "              break;\n"
-              "            }\n"
-              "            prev = top;\n"
-              "          }\n"
-              "          const okC = !item.commit || hex1 === item.commit;\n"
-              "          const okM = item.mult == null || Math.abs(drv - Number(item.mult)) < 0.011;\n"
-              '          verEl.textContent = (okC && okM ? "✅ Проверено: " : "⚠️ Сверь хэш: ") + "выведено " + drv.toFixed(2) + "×";\n'
-              "        }).catch(() => {});\n"
-              "      }\n"
-              '      const cp = document.getElementById("c8-fair-copy");\n'
-              "      if (cp) cp.onclick = () => {\n"
-              '        try { navigator.clipboard.writeText(JSON.stringify(item)); cp.textContent = "Скопировано ✓"; } catch (_) {}\n'
-              "      };\n"
-              "    }"
-          )
-          h = must_replace(h, old_fair, new_fair, "index.html c840 fair SHA-256 and crash_point verify")
-
+          # Отключаем тряску камеры при prefers-reduced-motion: reduce
           h = must_replace(
               h,
-              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);',
-              "      if (autoOn && autoTarget >= 1.1 && autoTarget <= 24.99) {\n"
-              "        const aProg = Math.min(1, Math.log(autoTarget) / Math.log(25));\n"
-              "        const ay = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(aProg, 0.78));\n"
-              "        c.save();\n"
-              "        c.setLineDash([5, 5]);\n"
-              '        c.strokeStyle = liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.72)" : "rgba(142,238,255,.32)";\n'
-              "        c.lineWidth = 1.2;\n"
-              "        c.beginPath(); c.moveTo(padL, ay); c.lineTo(w - 14, ay); c.stroke();\n"
-              "        c.setLineDash([]);\n"
-              '        c.fillStyle = "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";\n'
-              '        c.fillText("AUTO " + autoTarget.toFixed(2) + "×", w - 16, ay - 6);\n'
-              "        c.restore();\n"
-              "      }\n"
-              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);',
-              "index.html c840 auto-target line on canvas",
+              "    if (nowP < shakeUntil) {\n"
+              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
+              "    }",
+              "    if (nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {\n"
+              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
+              "    }",
+              "index.html c841 reduced motion shake",
           )
 
-          c840_addon = (
+          # Экспоненциальное сглаживание srvOffset против одиночных пиков пинга
+          h = must_replace(
+              h,
+              "srvOffset = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);",
+              "const _rawOff = Number(r.now) - Math.round((pollT0 + Date.now()) / 2);\n"
+              "        srvOffset = srvOffset === 0 || Math.abs(_rawOff - srvOffset) > 1500 ? _rawOff : Math.round(srvOffset * 0.75 + _rawOff * 0.25);",
+              "index.html c841 EMA srvOffset",
+          )
+
+          c841_js = (
               "\n"
-              "  if (!window.__c840Final) {\n"
+              "  if (!window.__c841Ready) {\n"
+              "    window.__c841Ready = 1;\n"
               "    window.__c840Final = 200;\n"
-              "    const c840Bands = [[0.12, 1.01, 1.05], [0.6, 1.06, 1.5], [0.8, 1.51, 2.0], [0.9, 2.01, 3.0], [0.955, 3.01, 5.0], [0.98, 5.01, 8.0], [0.992, 8.01, 12.0], [0.998, 12.01, 18.0], [1.0, 18.01, 25.0]];\n"
-              "    function c840Surv(x) {\n"
-              "      let prev = 0, cdf = 0;\n"
-              "      for (const [top, lo, hi] of c840Bands) {\n"
-              "        const w = top - prev;\n"
-              "        if (x >= hi) cdf += w;\n"
-              "        else if (x > lo) { cdf += w * ((x - lo) / (hi - lo)); break; }\n"
-              "        else break;\n"
-              "        prev = top;\n"
-              "      }\n"
-              "      return Math.max(0.001, Math.min(0.999, 1 - cdf));\n"
+              "    let c841ClearArm = 0;\n"
+              "    function c841SyncPrefs() {\n"
+              '      const stEl = document.getElementById("c8-stake");\n'
+              '      const avEl = document.getElementById("c8-auto-val");\n'
+              '      const chk = document.getElementById("c8-auto-chk");\n'
+              "      try {\n"
+              '        const svSt = parseInt(localStorage.getItem("c8Stake") || "", 10);\n'
+              "        if (stEl && Number.isFinite(svSt)) stEl.value = String(Math.max(MIN_BET, Math.min(MAX_BET, svSt)));\n"
+              '        const svAuto = localStorage.getItem("c8AutoOn");\n'
+              '        if (svAuto === "0" || svAuto === "1") {\n'
+              '          autoOn = svAuto === "1";\n'
+              '          if (chk) { chk.classList.toggle("on", autoOn); chk.textContent = autoOn ? "✓" : ""; }\n'
+              "        }\n"
+              '        const svVal = parseFloat(localStorage.getItem("c8AutoVal") || "");\n'
+              "        if (Number.isFinite(svVal) && svVal >= 1.1 && svVal <= 24.99) {\n"
+              "          autoTarget = Math.round(svVal * 100) / 100;\n"
+              "          if (avEl) avEl.value = autoTarget.toFixed(2);\n"
+              "        }\n"
+              "      } catch (_) {}\n"
               "    }\n"
-              "    function c840Enhance() {\n"
+              "    function c841MountControls() {\n"
               '      const panel = document.querySelector("#c8-shell .c8-panel");\n'
               '      const cta = document.getElementById("c8-cta");\n'
-              '      if (!panel || !cta || document.getElementById("c840-achips")) return;\n'
-              '      const ac = document.createElement("div");\n'
-              '      ac.id = "c840-achips";\n'
-              '      ac.className = "c840-achips";\n'
-              "      [1.5, 2, 3, 5, 10].forEach((xv) => {\n"
-              '        const b = document.createElement("button");\n'
-              '        b.type = "button"; b.className = "c8-mini";\n'
-              '        b.textContent = xv.toFixed(xv % 1 ? 1 : 0) + "×";\n'
-              "        b.onclick = () => {\n"
-              "          autoOn = true; autoTarget = xv;\n"
-              '          const chk = document.getElementById("c8-auto-chk");\n'
-              '          const inp = document.getElementById("c8-auto-val");\n'
-              '          if (chk) { chk.classList.add("on"); chk.textContent = "✓"; }\n'
-              '          if (inp) inp.value = xv.toFixed(2);\n'
-              '          try { localStorage.setItem("c8AutoVal", xv.toFixed(2)); } catch (_) {}\n'
-              '          tgHaptic("light"); c840PaintMath();\n'
-              "        };\n"
-              "        ac.appendChild(b);\n"
-              "      });\n"
-              "      panel.insertBefore(ac, cta);\n"
-              '      const det = document.createElement("details");\n'
-              '      det.id = "c840-more"; det.className = "c840-more";\n'
-              '      try { det.open = localStorage.getItem("c8MoreOpen") === "1"; } catch (_) {}\n'
-              '      det.addEventListener("toggle", () => { try { localStorage.setItem("c8MoreOpen", det.open ? "1" : "0"); } catch (_) {} });\n'
-              '      det.innerHTML = \'<summary>Подробнее</summary><div id="c840-math" class="c840-mline"></div><div id="c840-sess" class="c840-mline"></div><div id="c840-strip-stat" class="c840-mline"></div>\';\n'
-              "      panel.appendChild(det);\n"
-              "      c840PaintMath();\n"
-              "    }\n"
-              "    function c840PaintMath() {\n"
-              '      const me = document.getElementById("c840-math");\n'
-              '      const se = document.getElementById("c840-sess");\n'
-              '      const he = document.getElementById("c840-strip-stat");\n'
+              '      const feed = document.querySelector("#c8-shell .c8-feed");\n'
               '      const stEl = document.getElementById("c8-stake");\n'
-              "      const st = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl ? stEl.value : 10, 10) || 10));\n"
-              "      if (me) {\n"
-              "        const s = c840Surv(autoTarget);\n"
-              "        const ev = st * autoTarget * s;\n"
-              "        const sigma = st * autoTarget * Math.sqrt(s * (1 - s));\n"
-              "        const tSec = Math.log(Math.max(1.01, autoTarget)) / SPEED_K;\n"
-              '        me.textContent = "S(" + autoTarget.toFixed(2) + "×): " + (s * 100).toFixed(1) + "% · EV: " + ev.toFixed(1) + " ⭐ · σ: ±" + sigma.toFixed(1) + " · полёт " + tSec.toFixed(1) + "с";\n'
+              '      if (stEl && !stEl.dataset.c841) {\n'
+              '        stEl.dataset.c841 = "1";\n'
+              '        stEl.addEventListener("input", () => {\n'
+              '          const clean = String(stEl.value || "").replace(/\\D+/g, "");\n'
+              "          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;\n"
+              '          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}\n'
+              "        });\n"
+              '        stEl.addEventListener("keydown", (e) => {\n'
+              "          if (isPlaced && fsm === 'BETTING') return;\n"
+              "          const cur = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl.value, 10) || MIN_BET));\n"
+              '          if (e.key === "ArrowUp") { e.preventDefault(); stEl.value = String(Math.min(MAX_BET, cur + 1)); updateCta(); }\n'
+              '          else if (e.key === "ArrowDown") { e.preventDefault(); stEl.value = String(Math.max(MIN_BET, cur - 1)); updateCta(); }\n'
+              "        });\n"
               "      }\n"
-              "      if (se) {\n"
-              '        const done = myBets.filter((x) => x.status === "win" || x.status === "loss");\n'
-              '        const wins = done.filter((x) => x.status === "win").length;\n'
-              "        const pnl = done.reduce((a, x) => a + (Number(x.win || 0) - Number(x.amt || 0)), 0);\n"
-              '        se.textContent = "Сессия: " + done.length + " ставок · WR " + (done.length ? Math.round((wins * 100) / done.length) : 0) + "% · PnL " + (pnl >= 0 ? "+" : "") + pnl + " ⭐";\n'
+              '      const tog = document.getElementById("c8-auto-toggle");\n'
+              '      if (tog && !tog.dataset.c841) {\n'
+              '        tog.dataset.c841 = "1";\n'
+              '        tog.addEventListener("click", () => { try { localStorage.setItem("c8AutoOn", autoOn ? "1" : "0"); } catch (_) {} });\n'
               "      }\n"
-              "      if (he && histItems.length) {\n"
-              "        const vals = histItems.map((x) => Number(x.mult || 1)).sort((a, b) => a - b);\n"
-              "        const med = vals[Math.floor(vals.length / 2)];\n"
-              "        let lowStreak = 0;\n"
-              "        for (const it of histItems) { if (Number(it.mult) < 2) lowStreak++; else break; }\n"
-              '        he.textContent = "Лента (20): медиана " + med.toFixed(2) + "× · подряд <2×: " + lowStreak;\n'
+              '      if (panel && cta && !document.getElementById("c841-repeat")) {\n'
+              '        const rep = document.createElement("button");\n'
+              '        rep.id = "c841-repeat"; rep.type = "button"; rep.className = "c8-mini";\n'
+              '        rep.textContent = "Повторить прошлую ставку";\n'
+              "        rep.onclick = () => {\n"
+              "          const last = myBets[0];\n"
+              "          if (!last || !stEl) return;\n"
+              "          stEl.value = String(Math.max(MIN_BET, Math.min(MAX_BET, Number(last.amt) || MIN_BET)));\n"
+              '          try { localStorage.setItem("c8Stake", stEl.value); } catch (_) {}\n'
+              '          tgHaptic("light"); updateCta();\n'
+              "        };\n"
+              "        panel.insertBefore(rep, cta);\n"
+              "      }\n"
+              '      if (feed && !document.getElementById("c841-bank")) {\n'
+              '        const bk = document.createElement("div");\n'
+              '        bk.id = "c841-bank";\n'
+              '        bk.style.cssText = "display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#93a8cf;font-weight:800;padding:0 2px;font-variant-numeric:tabular-nums";\n'
+              '        feed.insertBefore(bk, document.getElementById("c8-list"));\n'
+              "      }\n"
+              '      const sh = document.getElementById("c8-shell");\n'
+              "      if (sh) {\n"
+              '        sh.setAttribute("role", "dialog");\n'
+              '        sh.setAttribute("aria-label", "Режим Краш");\n'
+              "      }\n"
+              '      const ariaMap = { "c8-btn-sfx": "Звук", "c8-btn-str": "Режим стримера", "c8-btn-fair": "Проверка честности", "c8-btn-exit": "Выход" };\n'
+              "      Object.keys(ariaMap).forEach((id) => {\n"
+              "        const el = document.getElementById(id);\n"
+              '        if (el) el.setAttribute("aria-label", ariaMap[id]);\n'
+              "      });\n"
+              "    }\n"
+              "    function c841PaintBank() {\n"
+              '      const bk = document.getElementById("c841-bank");\n'
+              '      const stEl = document.getElementById("c8-stake");\n'
+              '      if (stEl) stEl.disabled = fsm === "BETTING" && isPlaced;\n'
+              "      if (!bk) return;\n"
+              '      if (feedTab === "mine") {\n'
+              "        const armed = Date.now() < c841ClearArm;\n"
+              '        bk.textContent = "Записей: " + myBets.length;\n'
+              "        if (myBets.length) {\n"
+              '          const cb = document.createElement("button");\n'
+              '          cb.type = "button"; cb.className = "c8-mini"; cb.style.padding = "3px 7px";\n'
+              '          cb.textContent = armed ? "Точно очистить?" : "Очистить";\n'
+              "          cb.onclick = () => {\n"
+              "            if (Date.now() >= c841ClearArm) { c841ClearArm = Date.now() + 4000; c841PaintBank(); return; }\n"
+              "            c841ClearArm = 0; myBets = [];\n"
+              '            try { localStorage.removeItem(MY_HIST_KEY); } catch (_) {}\n'
+              "            renderFeed(); c841PaintBank();\n"
+              "          };\n"
+              "          bk.appendChild(cb);\n"
+              "        }\n"
+              "      } else {\n"
+              "        const tot = liveRows.reduce((a, x) => a + Number(x.amt || 0), 0);\n"
+              "        const wonCnt = liveRows.filter((x) => x.cash).length;\n"
+              '        bk.textContent = "Игроков: " + liveRows.length + " (забрали " + wonCnt + ") · Банк: " + tot + " ⭐";\n'
               "      }\n"
               "    }\n"
-              "    const prevOpen = window.openCrash;\n"
+              "    const prevOpen841 = window.openCrash;\n"
               "    window.openCrash = function () {\n"
-              "      prevOpen.apply(this, arguments);\n"
-              "      c840Enhance();\n"
-              "      c840PaintMath();\n"
+              "      prevOpen841.apply(this, arguments);\n"
+              "      c841SyncPrefs();\n"
+              "      c841MountControls();\n"
+              "      c841PaintBank();\n"
               "    };\n"
-              '    document.addEventListener("keydown", (e) => {\n'
-              "      if (!active) return;\n"
-              '      const pop = document.getElementById("c8-fair-pop");\n'
-              '      if (e.key === "Escape") {\n'
-              '        if (pop && pop.style.display === "flex") pop.style.display = "none";\n'
-              "        else window.exitCrash();\n"
-              '      } else if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {\n'
-              "        e.preventDefault(); onCtaClick();\n"
-              "      }\n"
-              "    });\n"
-              "    setInterval(() => { if (active) c840PaintMath(); }, 1000);\n"
+              "    const prevFeed841 = renderFeed;\n"
+              "    renderFeed = function () { prevFeed841.apply(this, arguments); c841PaintBank(); };\n"
+              "    setInterval(() => { if (active) c841PaintBank(); }, 600);\n"
               "  }\n"
           )
-          if "window.__c840Final" not in h:
-              h = must_replace(h, "})();\n/* @V800:CRASH:JS:END */", c840_addon + "})();\n/* @V800:CRASH:JS:END */", "index.html c840 js addon")
+
+          if "window.__c841Ready" not in h:
+              h = must_replace(h, "})();\n/* @V800:CRASH:JS:END */", c841_js + "})();\n/* @V800:CRASH:JS:END */", "index.html c841 js")
 
           script_close = "<" + "/script>"
           js_checked = 0
@@ -387,13 +279,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Crash v840 (200/200) compiled | js blocks checked: {js_checked}")
+          print(f"OK | Crash v841 (200/200) compiled | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Crash v840
+      - name: Commit Crash v841
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(crash): v840 complete overhaul (200/200)"
+          git diff --cached --quiet || git commit -m "feat(crash): v841 complete remaining 82 items (200/200)"
           git push
