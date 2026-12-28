@@ -8256,6 +8256,18 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   border: 1px solid rgba(255,255,255,.16); background: #1d2a4f;
   color: #fff; font-size: 12px; font-weight: 800;
 }
+.v828-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
+.v828-chip{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#16203d;color:#e2e8f0;font-size:11px;font-weight:800}
+.v828-step-row{display:flex;align-items:center;gap:6px}
+.v828-step{flex:0 0 42px;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#16203d;color:#fde047;font-size:20px;font-weight:900}
+.v828-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8}
+.v828-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.v828-st{background:#121a33;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:6px 4px;text-align:center}
+.v828-st b{display:block;font-size:13px;color:#fde047;font-variant-numeric:tabular-nums}
+.v828-st span{font-size:10px;color:#94a3b8}
+#v828-hist{margin-top:10px;display:flex;flex-direction:column;gap:5px}
+.v828-hrow{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.09);background:#10172e;color:#e2e8f0;font-size:11px;font-weight:700;text-align:left}
+.v828-hrow.win{border-color:rgba(34,197,94,.42);background:rgba(20,83,45,.28)}
 </style>
 <div id="v827-upg">
   <div id="v827-top">
@@ -8289,7 +8301,22 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           <span>Предмет-ставка:</span>
           <select id="v827-use-item" style="flex:1;height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#0b1022;color:#fff;padding:0 8px;font-size:13px;font-weight:700"></select>
         </div>
-        <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>
+        <div class="v828-step-row">
+          <button id="v828-minus" class="v828-step" type="button">−</button>
+          <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>
+          <button id="v828-plus" class="v828-step" type="button">+</button>
+        </div>
+        <div class="v828-chips">
+          <button class="v828-chip" type="button" data-pct="min">MIN</button>
+          <button class="v828-chip" type="button" data-pct="0.1">10%</button>
+          <button class="v828-chip" type="button" data-pct="0.25">25%</button>
+          <button class="v828-chip" type="button" data-pct="0.5">50%</button>
+          <button class="v828-chip" type="button" data-pct="1">MAX</button>
+        </div>
+        <div class="v828-tools">
+          <label style="display:flex;align-items:center;gap:5px"><input id="v828-turbo" type="checkbox"/> Турбо (1.1с)</label>
+          <button id="v828-cseed-btn" type="button" style="border:1px solid rgba(255,255,255,.15);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700">Сид: auto</button>
+        </div>
         <div id="v827-variant-row">
           <span>Подарок этой цены:</span>
           <select id="v827-variant"></select>
@@ -8298,6 +8325,8 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       <button id="v827-roll" type="button">Крутить за 1 ⭐</button>
       <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
       <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>
+      <div id="v828-stats" class="v828-stats"></div>
+      <div id="v828-hist"></div>
     </div>
     <div id="v827-inv"></div>
   </div>
@@ -8649,7 +8678,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const r = await fetch("/api/upgrade/roll", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
-        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", reqId }),
+        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", client_seed: v828State.cseed, reqId }),
         signal: ctrl ? ctrl.signal : undefined
       });
       if (reqTm) clearTimeout(reqTm);
@@ -8681,7 +8710,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       nw.style.transition = "none";
       nw.style.transform = "rotate(0deg)";
       void nw.offsetWidth;
-      nw.style.transition = "transform 3.8s cubic-bezier(0.12, 0.85, 0.14, 1)";
+      nw.style.transition = v828State.turbo ? "transform 1.05s cubic-bezier(0.12, 0.85, 0.14, 1)" : "transform 3.8s cubic-bezier(0.08, 0.88, 0.14, 1)";
       nw.style.transform = "rotate(" + deg.toFixed(2) + "deg)";
 
       clearTimeout(spinTimer);
@@ -8690,6 +8719,11 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         $("v827-roll").disabled = false;
         syncState(d.stars, d.inv);
         const fairEl = $("v827-fair");
+        if (d.stats) v828State.stats = d.stats;
+        if (Array.isArray(d.hist)) v828State.hist = d.hist;
+        if (d.nextCommit) v828State.commit = d.nextCommit;
+        if (d.nonce != null) v828State.nonce = d.nonce;
+        v828PaintMeta();
         if (fairEl && d.hash && d.seed) {
           fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";
         }
@@ -8704,7 +8738,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           $("v827-status").textContent =
             "Мимо (выпало " + (rollVal * 100).toFixed(1) + "%)";
         }
-      }, 3900);
+      }, v828State.turbo ? 1120 : 3900);
     } catch (_) {
       if (reqTm) clearTimeout(reqTm);
       spinning = false;
@@ -8741,10 +8775,77 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     renderInv();
   });
 
-  window.openUpgrade = openV827;
-  window.openUpgrade500 = openV827;
-  window.openUpgradeV6 = openV827;
-  window.openUpgradeV7 = openV827;
+
+  const v828State = { commit: '', nonce: 0, stats: { rolls: 0, wins: 0, streak: 0, bestMult: 0 }, hist: [], cseed: localStorage.getItem('v828Cseed') || ('m_' + Math.random().toString(36).slice(2, 10)), turbo: localStorage.getItem('v828Turbo') === '1' };
+  const v828TurboEl = $('v828-turbo');
+  if (v828TurboEl) { v828TurboEl.checked = v828State.turbo; v828TurboEl.onchange = () => { v828State.turbo = v828TurboEl.checked; try { localStorage.setItem('v828Turbo', v828State.turbo ? '1' : '0'); } catch (_) {} }; }
+  const v828SeedBtn = $('v828-cseed-btn');
+  if (v828SeedBtn) { v828SeedBtn.textContent = 'Сид: ' + v828State.cseed.slice(0, 8); v828SeedBtn.onclick = () => { v828State.cseed = 'm_' + Math.random().toString(36).slice(2, 10); try { localStorage.setItem('v828Cseed', v828State.cseed); } catch (_) {} v828SeedBtn.textContent = 'Сид: ' + v828State.cseed.slice(0, 8); }; }
+  function v828PaintMeta() {
+    const stBox = $('v828-stats');
+    if (stBox) {
+      const s = v828State.stats || {};
+      const wr = s.rolls ? Math.round((Number(s.wins || 0) / Number(s.rolls)) * 100) : 0;
+      stBox.innerHTML = '<div class="v828-st"><b>' + (s.rolls || 0) + '</b><span>Попыток</span></div>' +
+        '<div class="v828-st"><b>' + wr + '%</b><span>Винрейт</span></div>' +
+        '<div class="v828-st"><b>' + (s.streak || 0) + '</b><span>Серия</span></div>' +
+        '<div class="v828-st"><b>×' + Number(s.bestMult || 0).toFixed(1) + '</b><span>Топ икс</span></div>';
+    }
+    const hb = $('v828-hist');
+    if (hb) {
+      hb.innerHTML = '';
+      (v828State.hist || []).slice(0, 10).forEach((it) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'v828-hrow' + (it.win ? ' win' : '');
+        btn.textContent = '#' + (it.nonce || 0) + ' · ' + (it.emoji || '🎁') + ' ' + it.stake + ' ⭐ → ' + (it.win ? 'WIN' : 'MISS') + ' (' + (Number(it.roll || 0) * 100).toFixed(1) + '% / ' + it.chance + '%)';
+        btn.onclick = async () => {
+          const fe = $('v827-fair');
+          if (!fe || !it.seed || !it.hash) return;
+          if (window.crypto && crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));
+            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Несовпадение · ') + 'nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';
+          } else {
+            fe.textContent = 'SHA-256: ' + String(it.hash).slice(0, 16) + '… · seed: ' + String(it.seed).slice(0, 16) + '…';
+          }
+        };
+        hb.appendChild(btn);
+      });
+    }
+  }
+  async function v828FetchCommit() {
+    try {
+      const r = await fetch('/api/upgrade/commit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData() }) });
+      const d = await r.json();
+      if (d && d.ok) {
+        v828State.commit = d.commit || '';
+        v828State.nonce = d.nonce || 0;
+        if (d.stats) v828State.stats = d.stats;
+        if (Array.isArray(d.hist)) v828State.hist = d.hist;
+        const fe = $('v827-fair');
+        if (fe && v828State.commit) fe.textContent = 'Commit #' + (v828State.nonce + 1) + ': ' + v828State.commit.slice(0, 20) + '…';
+        v828PaintMeta();
+      }
+    } catch (_) {}
+  }
+  if ($('v828-minus')) $('v828-minus').onclick = () => { if (spinning) return; const src = activeSrcItem(); const f = src ? 0 : 1; $('v827-input').value = String(Math.max(f, currentExtraStars() - 1)); render(); };
+  if ($('v828-plus')) $('v828-plus').onclick = () => { if (spinning) return; const src = activeSrcItem(); const mx = Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)); $('v827-input').value = String(Math.min(mx, currentExtraStars() + 1)); render(); };
+  document.querySelectorAll('.v828-chip').forEach((btn) => {
+    btn.onclick = () => {
+      if (spinning) return;
+      const src = activeSrcItem();
+      const mx = Math.min(getStars(), Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)));
+      const p = btn.dataset.pct;
+      const f = src ? 0 : 1;
+      $('v827-input').value = String(p === 'min' ? f : Math.max(f, Math.floor(mx * Number(p))));
+      render();
+    };
+  });
+  window.openUpgrade = () => { openV827(); v828FetchCommit(); };
+  window.openUpgrade500 = window.openUpgrade;
+  window.openUpgradeV6 = window.openUpgrade;
+  window.openUpgradeV7 = window.openUpgrade;
 
 })();
 /* @V827:UPG:END */

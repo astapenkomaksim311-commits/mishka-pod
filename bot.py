@@ -191,6 +191,34 @@ def _inv_pop_item(player_rec, item_uid="", gid="", index=None):
     player_rec["inv"] = norm
     return picked
 
+
+def _upg_clean_cseed(raw):
+    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")
+    return s[:32] or "default"
+
+def _upg_next_seed(player_rec):
+    pending = str(player_rec.get("upgPendingSeed") or "")
+    if len(pending) != 32:
+        pending = secrets.token_hex(16)
+        player_rec["upgPendingSeed"] = pending
+    return pending, hashlib.sha256(pending.encode()).hexdigest()
+
+def _upg_stats_norm(player_rec):
+    st = player_rec.get("upgStats")
+    if not isinstance(st, dict):
+        st = {}
+    out = {
+        "rolls": int(st.get("rolls", 0) or 0),
+        "wins": int(st.get("wins", 0) or 0),
+        "wagered": int(st.get("wagered", 0) or 0),
+        "wonValue": int(st.get("wonValue", 0) or 0),
+        "bestMult": round(float(st.get("bestMult", 0) or 0), 2),
+        "streak": int(st.get("streak", 0) or 0),
+        "maxStreak": int(st.get("maxStreak", 0) or 0),
+    }
+    player_rec["upgStats"] = out
+    return out
+
 UPG_MIN = 1
 UPG_MAX = 90
 UPG_EDGE = 1.0
@@ -3041,6 +3069,52 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "winIdx": 28,
                     "odds": [{"v": v, "p": round(w * 100, 2)} for w, v in table],
                 }).encode("utf-8"))
+            elif self.path.startswith("/api/upgrade/commit"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    _seed, commit_hex = _upg_next_seed(me)
+                    nonce = int(me.get("upgNonce", 0) or 0)
+                    stats = dict(_upg_stats_norm(me))
+                    hist = list(me.get("upgHist", []) or [])[:15]
+                    save_players()
+                self._reply(200, json.dumps({"ok": True, "commit": commit_hex, "nonce": nonce, "stats": stats, "hist": hist}, ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/inv/sell_all"):
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        return
+                    norm = _inv_norm_list(me.get("inv", []))
+                    keep, sold_sum, sold_cnt = [], 0, 0
+                    for it in norm:
+                        pr = int(it.get("price") or _upg_item_meta(it["gid"])["price"])
+                        if pr > 0:
+                            sold_sum += pr
+                            sold_cnt += 1
+                        else:
+                            keep.append(it)
+                    if sold_cnt == 0:
+                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        return
+                    me["inv"] = keep
+                    me["stars"] = int(me.get("stars", 0) or 0) + sold_sum
+                    me["ts"] = time.time()
+                    save_players(immediate=True)
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "sold": sold_sum, "count": sold_cnt, "stars": stars, "inv": keep}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/roll"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -3083,24 +3157,48 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if int(me.get("stars", 0) or 0) < extra_stars:
                         self._reply(200, b'{"ok": false, "error": "stars"}')
                         return
+                    if not _rate_ok(f"upg:{uid}", 0.5):
+                        self._reply(200, b'{"ok": false, "error": "rate"}')
+                        return
                     if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId
                         self._reply(200, b'{"ok": false, "error": "duplicate"}')
                         return
                     if src_item:
                         _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])
                     chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))
-                    seed = secrets.token_hex(16)
-                    msg_roll = f"{uid}:{gid}:{use_uid}:{total_stake}:{time.time_ns()}"
-                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
+                    seed, ghash = _upg_next_seed(me)
+                    me["upgPendingSeed"] = secrets.token_hex(16)
+                    next_commit = hashlib.sha256(me["upgPendingSeed"].encode()).hexdigest()
+                    nonce = int(me.get("upgNonce", 0) or 0) + 1
+                    me["upgNonce"] = nonce
+                    cseed = _upg_clean_cseed(data.get("client_seed"))
+                    canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"
+                    roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
                     win = roll < chance
+                    mult_val = round(g["price"] / float(total_stake), 2)
                     me["stars"] = int(me.get("stars", 0) or 0) - extra_stars
                     won_item = _inv_add_item(me, gid) if win else None
                     me["inv"] = _inv_norm_list(me.get("inv", []))
                     inv_out = list(me["inv"])
+                    st_u = _upg_stats_norm(me)
+                    st_u["rolls"] += 1
+                    st_u["wagered"] += int(total_stake)
+                    if win:
+                        st_u["wins"] += 1
+                        st_u["wonValue"] += int(g["price"])
+                        st_u["streak"] += 1
+                        st_u["maxStreak"] = max(st_u["maxStreak"], st_u["streak"])
+                        st_u["bestMult"] = max(st_u["bestMult"], mult_val)
+                    else:
+                        st_u["streak"] = 0
+                    uh = list(me.get("upgHist", []) or [])
+                    uh.insert(0, {"nonce": nonce, "stake": int(total_stake), "emoji": g["emoji"], "name": g["name"], "win": bool(win), "roll": round(roll, 6), "chance": round(chance * 100, 2), "hash": ghash, "seed": seed, "canonical": canonical})
+                    me["upgHist"] = uh[:30]
+                    upg_hist_out = uh[:15]
+                    upg_stats_out = dict(st_u)
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
-                    ghash = hashlib.sha256(seed.encode()).hexdigest()
                     stake = total_stake
                     _pass_add_xp(uid, total_stake * 0.2)
                 if win:
@@ -3119,7 +3217,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                              "mult": round(g["price"] / stake, 2),
                                              "gift": {"id": gid, "name": g["name"],
                                                       "emoji": g["emoji"], "price": g["price"]},
-                                             "stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash},
+                                             "stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash, "nextCommit": next_commit, "nonce": nonce, "canonical": canonical, "stats": upg_stats_out, "hist": upg_hist_out},
                                             ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/inv/sell"):
                 user = validate_init_data(data.get("initData", ""))
