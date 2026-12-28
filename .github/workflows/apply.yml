@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v826 Upgrade 75% Cap & Input-Only Target Selection
+      - name: Install v827 standalone upgrade screen (replaces legacy DOM)
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -35,42 +35,187 @@ jobs:
           import subprocess
           import tempfile
 
-          # 1. bot.py: единый потолок ставки и шанса 75% для каждого подарка
           bot_path = Path("bot.py")
           if bot_path.exists():
               btxt = bot_path.read_text(encoding="utf-8")
-              btxt = btxt.replace("V825_UPG_EDGE = float(globals().get(\"UPG_EDGE\", 0.92))", "V825_UPG_EDGE = 1.0")
+              btxt = re.sub(r"UPG_EDGE\s*=\s*[0-9.]+", "UPG_EDGE = 1.0", btxt)
+              btxt = re.sub(r"UPG_MAX\s*=\s*\d+", "UPG_MAX = 90", btxt)
+              btxt = btxt.replace("0.95", "0.75")
               btxt = btxt.replace("V825_UPG_MAX_CHANCE = 0.95", "V825_UPG_MAX_CHANCE = 0.75")
-              btxt = btxt.replace("V825_UPG_MAX = int(globals().get(\"UPG_MAX\", 100))", "V825_UPG_MAX = 90")
+              btxt = btxt.replace("V825_UPG_MAX = 100", "V825_UPG_MAX = 90")
               bot_path.write_text(btxt, encoding="utf-8")
               py_compile.compile(str(bot_path), doraise=True)
 
-          # 2. index.html: убираем сетку кнопок подарков и сырой текст "gift",
-          #    добавляем заголовок в шапку, ввод звёзд 1..90 с автоподбором подарка
-          #    под потолок 75% от стоимости
           idx_path = Path("index.html")
           txt = idx_path.read_text(encoding="utf-8")
-          marker = "/* @V826:UPG75:START */"
-          if marker not in txt:
-              body_close = "<" + "/body>"
-              style_close = "<" + "/style>"
-              script_close = "<" + "/script>"
-              assert body_close in txt, "body close tag not found"
 
-              css = (
-                  '<style id="v826-upg75-css">'
-                  '#v825-grid,#v825-quick{display:none!important}'
-                  '#v825-upg-title{display:block!important;visibility:visible!important}'
-                  '#v826-tier-note{margin-top:6px;font-size:12px;color:#93c5fd;text-align:center;font-weight:700}'
-                  '#v826-variant-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;font-size:12px;color:#cbd5e1}'
-                  '#v826-variant-sel{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#0b1022;color:#fff;padding:0 8px;font-size:12px;font-weight:700}'
-                  f'{style_close}\n'
-              )
+          # Вырезаем прошлые вставки v825/v826, чтобы ничего не конфликтовало
+          txt = re.sub(
+              r'<style id="v82[56]-[^"]*">.*?</style>\s*',
+              "",
+              txt,
+              flags=re.DOTALL | re.IGNORECASE,
+          )
+          txt = re.sub(
+              r'<div id="v825-upg">.*?</div>\s*</div>\s*',
+              "",
+              txt,
+              flags=re.DOTALL | re.IGNORECASE,
+          )
+          txt = re.sub(
+              r"<script>\s*/\* @V82[56]:.*?@V82[56]:[^*]*:END \*/\s*</script>\s*",
+              "",
+              txt,
+              flags=re.DOTALL | re.IGNORECASE,
+          )
 
-              js = r'''(() => {
+          body_close = "<" + "/body>"
+          style_close = "<" + "/style>"
+          script_close = "<" + "/script>"
+          assert body_close in txt, "body close tag not found"
+
+          block = f'''<style id="v827-upg-css">
+          body.v827-upg-open #hud {{ opacity: 0 !important; pointer-events: none !important; visibility: hidden !important; }}
+          .v827-legacy-hidden {{ display: none !important; }}
+          #v827-upg {{
+            position: fixed; inset: 0; z-index: 9999; display: none; flex-direction: column;
+            background: #0b1022; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
+            overflow: hidden; user-select: none; -webkit-user-select: none;
+          }}
+          #v827-top {{
+            flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+            background: #090d1c; border-bottom: 1px solid rgba(255,255,255,.1);
+          }}
+          #v827-title {{ font-size: 16px; font-weight: 900; color: #f8fafc; }}
+          #v827-right {{ display: flex; align-items: center; gap: 8px; }}
+          #v827-bal {{
+            padding: 5px 10px; border-radius: 999px; background: #16203d;
+            border: 1px solid rgba(250,204,21,.35); color: #fde047; font-size: 13px; font-weight: 800;
+            font-variant-numeric: tabular-nums;
+          }}
+          .v827-ibtn {{
+            width: 32px; height: 32px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16);
+            background: #16203d; color: #fff; font-size: 14px; font-weight: 900; padding: 0;
+          }}
+          #v827-tabs {{
+            flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px 6px;
+          }}
+          .v827-tab {{
+            height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12);
+            background: #121a33; color: #94a3b8; font-size: 13px; font-weight: 800;
+          }}
+          .v827-tab.is-active {{ background: #16a34a; border-color: #22c55e; color: #052e16; }}
+          #v827-body {{
+            flex: 1 1 auto; min-height: 0; overflow-y: auto;
+            padding: 10px 14px calc(20px + env(safe-area-inset-bottom));
+          }}
+          #v827-wheel {{ position: relative; width: 230px; height: 230px; margin: 4px auto 12px; }}
+          #v827-wheel svg {{ width: 230px; height: 230px; display: block; }}
+          #v827-needle-wrap {{
+            position: absolute; inset: 0; transform: rotate(0deg); pointer-events: none;
+            will-change: transform;
+          }}
+          #v827-needle {{
+            position: absolute; left: 50%; top: 2px; width: 4px; height: 28px; margin-left: -2px;
+            border-radius: 99px; background: #facc15; box-shadow: 0 0 12px rgba(250,204,21,.95);
+          }}
+          #v827-center {{
+            position: absolute; inset: 32px; border-radius: 999px; background: #0f172f;
+            border: 1px solid rgba(255,255,255,.1); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center; padding: 8px;
+          }}
+          #v827-emoji {{ font-size: 38px; line-height: 1.05; }}
+          #v827-chance {{ font-size: 28px; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }}
+          #v827-sub {{ font-size: 12px; color: #cbd5e1; font-weight: 700; margin-top: 2px; }}
+          #v827-meta {{
+            text-align: center; font-size: 12px; color: #94a3b8; font-weight: 700; margin-bottom: 10px;
+          }}
+          #v827-card {{
+            background: #121a33; border: 1px solid rgba(255,255,255,.1);
+            border-radius: 14px; padding: 12px; margin-bottom: 12px;
+          }}
+          #v827-input {{
+            width: 100%; height: 42px; box-sizing: border-box; border-radius: 10px;
+            border: 1px solid rgba(255,255,255,.18); background: #0b1022; color: #fff;
+            font-size: 16px; font-weight: 900; text-align: center;
+          }}
+          #v827-variant-row {{
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            margin-top: 10px; font-size: 12px; color: #cbd5e1; font-weight: 700;
+          }}
+          #v827-variant {{
+            flex: 1; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18);
+            background: #0b1022; color: #fff; padding: 0 8px; font-size: 13px; font-weight: 700;
+          }}
+          #v827-roll {{
+            width: 100%; height: 46px; border-radius: 12px; border: 0;
+            background: linear-gradient(90deg, #22c55e, #16a34a); color: #052e16;
+            font-size: 15px; font-weight: 900;
+          }}
+          #v827-roll:disabled {{ opacity: .5; }}
+          #v827-status {{
+            min-height: 20px; margin-top: 10px; text-align: center;
+            font-size: 13px; font-weight: 800; color: #93c5fd;
+          }}
+          #v827-inv {{ display: none; flex-direction: column; gap: 8px; }}
+          .v827-inv-item {{
+            background: #121a33; border: 1px solid rgba(255,255,255,.1); border-radius: 12px;
+            padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          }}
+          .v827-inv-btns {{ display: flex; gap: 6px; }}
+          .v827-ib {{
+            height: 32px; padding: 0 10px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,.16); background: #1d2a4f;
+            color: #fff; font-size: 12px; font-weight: 800;
+          }}
+          {style_close}
+          <div id="v827-upg">
+            <div id="v827-top">
+              <div id="v827-title">Апгрейд подарков</div>
+              <div id="v827-right">
+                <span id="v827-bal">0 ⭐</span>
+                <button id="v827-close" class="v827-ibtn" type="button" aria-label="Закрыть">✕</button>
+              </div>
+            </div>
+            <div id="v827-tabs">
+              <button id="v827-t-upg" class="v827-tab is-active" type="button">Апгрейд</button>
+              <button id="v827-t-inv" class="v827-tab" type="button">Инвентарь (0)</button>
+            </div>
+            <div id="v827-body">
+              <div id="v827-pane">
+                <div id="v827-wheel">
+                  <svg viewBox="0 0 220 220">
+                    <circle cx="110" cy="110" r="96" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>
+                    <circle id="v827-arc" cx="110" cy="110" r="96" fill="none" stroke="#22c55e" stroke-width="14" transform="rotate(-90 110 110)"/>
+                  </svg>
+                  <div id="v827-needle-wrap"><div id="v827-needle"></div></div>
+                  <div id="v827-center">
+                    <div id="v827-emoji">🧸</div>
+                    <div id="v827-chance">5.6%</div>
+                    <div id="v827-sub">Мишка · 18 ⭐</div>
+                  </div>
+                </div>
+                <div id="v827-meta">Множитель ×18.00 · Лимит 75%: до 13 ⭐</div>
+                <div id="v827-card">
+                  <input id="v827-input" type="number" inputmode="numeric" min="1" max="90" value="1" placeholder="Введите звёзды (1–90)"/>
+                  <div id="v827-variant-row">
+                    <span>Подарок этой цены:</span>
+                    <select id="v827-variant"></select>
+                  </div>
+                </div>
+                <button id="v827-roll" type="button">Крутить за 1 ⭐</button>
+                <div id="v827-status">Введите от 1 до 90 ⭐ — подарок подберётся сам</div>
+              </div>
+              <div id="v827-inv"></div>
+            </div>
+          </div>
+          <script>
+          /* @V827:UPG:START */
+          (() => {{
             "use strict";
-            if (window.__v826Upg75) return;
-            window.__v826Upg75 = 1;
+            if (window.__v827Ready) return;
+            window.__v827Ready = 1;
 
             const MAX_RATIO = 0.75;
             const MIN_CHANCE = 0.01;
@@ -78,171 +223,372 @@ jobs:
             const CIRC = 2 * Math.PI * 96;
 
             const GIFTS = [
-              { gid: "5170233102089322756", name: "Мишка", price: 18, emoji: "🧸" },
-              { gid: "5170145012310081615", name: "Сердце", price: 18, emoji: "💝" },
-              { gid: "5170250947678437525", name: "Коробка", price: 30, emoji: "🎁" },
-              { gid: "5168103777563050263", name: "Роза", price: 30, emoji: "🌹" },
-              { gid: "5170144170496491616", name: "Торт", price: 60, emoji: "🎂" },
-              { gid: "5170314324215857265", name: "Букет", price: 60, emoji: "💐" },
-              { gid: "5170564780938756245", name: "Ракета", price: 60, emoji: "🚀" },
-              { gid: "6028601630662853006", name: "Шампанское", price: 60, emoji: "🍾" },
-              { gid: "5170690322832818290", name: "Кольцо", price: 120, emoji: "💍" },
-              { gid: "5170521118301225164", name: "Бриллиант", price: 120, emoji: "💎" },
-              { gid: "5168043875654172773", name: "Кубок", price: 120, emoji: "🏆" }
+              {{ gid: "5170233102089322756", name: "Мишка", price: 18, emoji: "🧸" }},
+              {{ gid: "5170145012310081615", name: "Сердце", price: 18, emoji: "💝" }},
+              {{ gid: "5170250947678437525", name: "Коробка", price: 30, emoji: "🎁" }},
+              {{ gid: "5168103777563050263", name: "Роза", price: 30, emoji: "🌹" }},
+              {{ gid: "5170144170496491616", name: "Торт", price: 60, emoji: "🎂" }},
+              {{ gid: "5170314324215857265", name: "Букет", price: 60, emoji: "💐" }},
+              {{ gid: "5170564780938756245", name: "Ракета", price: 60, emoji: "🚀" }},
+              {{ gid: "6028601630662853006", name: "Шампанское", price: 60, emoji: "🍾" }},
+              {{ gid: "5170690322832818290", name: "Кольцо", price: 120, emoji: "💍" }},
+              {{ gid: "5170521118301225164", name: "Бриллиант", price: 120, emoji: "💎" }},
+              {{ gid: "5168043875654172773", name: "Кубок", price: 120, emoji: "🏆" }}
             ];
 
-            function maxStakeForPrice(price) {
-              return Math.max(1, Math.floor(price * MAX_RATIO));
-            }
+            const maxForPrice = (p) => Math.max(1, Math.floor(p * MAX_RATIO));
+            const MAX_STAKE = Math.max(...GIFTS.map((g) => maxForPrice(g.price)));
 
-            const GLOBAL_MAX_STAKE = Math.max(...GIFTS.map((g) => maxStakeForPrice(g.price)));
             let selectedGid = GIFTS[0].gid;
+            let spinning = false;
+            let spinTimer = 0;
 
-            function matchingGiftsForStake(stake) {
-              const eligible = GIFTS.filter((g) => stake <= maxStakeForPrice(g.price));
-              if (!eligible.length) {
-                const topPrice = Math.max(...GIFTS.map((g) => g.price));
-                return GIFTS.filter((g) => g.price === topPrice);
-              }
-              const bestPrice = Math.min(...eligible.map((g) => g.price));
-              return eligible.filter((g) => g.price === bestPrice);
-            }
+            const $ = (id) => document.getElementById(id);
 
-            function ensureHelpers() {
-              const box = document.getElementById("v825-stake-box");
-              if (!box) return null;
-              let note = document.getElementById("v826-tier-note");
-              if (!note) {
-                note = document.createElement("div");
-                note.id = "v826-tier-note";
-                box.appendChild(note);
-              }
-              let vrow = document.getElementById("v826-variant-row");
-              if (!vrow) {
-                vrow = document.createElement("div");
-                vrow.id = "v826-variant-row";
-                const lbl = document.createElement("span");
-                lbl.textContent = "Подарок:";
-                const sel = document.createElement("select");
-                sel.id = "v826-variant-sel";
-                sel.onchange = () => {
-                  selectedGid = sel.value;
-                  applyStakeUI();
-                };
-                vrow.appendChild(lbl);
-                vrow.appendChild(sel);
-                box.appendChild(vrow);
-              }
-              return { note, sel: document.getElementById("v826-variant-sel") };
-            }
+            function initData() {{
+              try {{
+                return (
+                  (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) ||
+                  (typeof tg !== "undefined" && tg && tg.initData) ||
+                  ""
+                );
+              }} catch (_) {{
+                return "";
+              }}
+            }}
 
-            function applyStakeUI() {
-              const inp = document.getElementById("v825-stake-inp");
-              const rng = document.getElementById("v825-stake-range");
-              if (!inp || !rng) return;
+            function getStars() {{
+              try {{
+                if (typeof state !== "undefined" && typeof state.stars === "number") {{
+                  return Math.max(0, Math.floor(state.stars));
+                }}
+              }} catch (_) {{}}
+              return 0;
+            }}
 
-              inp.min = "1";
-              inp.max = String(GLOBAL_MAX_STAKE);
-              inp.placeholder = "1–" + GLOBAL_MAX_STAKE + " ⭐";
-              rng.min = "1";
-              rng.max = String(GLOBAL_MAX_STAKE);
+            function getInv() {{
+              try {{
+                if (typeof state !== "undefined" && Array.isArray(state.inv)) return state.inv;
+              }} catch (_) {{}}
+              return [];
+            }}
 
-              let stake = Math.round(Number(inp.value) || 1);
-              stake = Math.min(GLOBAL_MAX_STAKE, Math.max(1, stake));
-              inp.value = String(stake);
-              rng.value = String(stake);
+            function syncState(stars, inv) {{
+              try {{
+                if (typeof state !== "undefined") {{
+                  if (typeof stars === "number") state.stars = Math.max(0, Math.floor(stars));
+                  if (Array.isArray(inv)) state.inv = inv;
+                  if (typeof saveState === "function") saveState();
+                }}
+                if (typeof updateHud === "function") updateHud();
+              }} catch (_) {{}}
+            }}
 
-              const group = matchingGiftsForStake(stake);
-              if (!group.some((g) => g.gid === selectedGid)) {
-                selectedGid = group[0].gid;
-              }
-              const target = group.find((g) => g.gid === selectedGid) || group[0];
-              const cap = maxStakeForPrice(target.price);
-              const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / target.price));
-              const mult = (target.price / stake).toFixed(2);
+            function matchTier(stake) {{
+              const ok = GIFTS.filter((g) => stake <= maxForPrice(g.price));
+              const pool = ok.length ? ok : GIFTS.filter((g) => g.price === 120);
+              const best = Math.min(...pool.map((g) => g.price));
+              return pool.filter((g) => g.price === best);
+            }}
 
-              const chEl = document.getElementById("v825-chance");
-              const muEl = document.getElementById("v825-mult");
-              const tpEl = document.getElementById("v825-target-p");
-              const capEl = document.getElementById("v825-stake-cap");
-              const rollBtn = document.getElementById("v825-roll-btn");
-              const stEl = document.getElementById("v825-status");
-              const arc = document.getElementById("v825-arc");
+            function currentStake() {{
+              const raw = parseInt($("v827-input").value, 10);
+              if (!Number.isFinite(raw) || raw < 1) return 1;
+              return Math.min(MAX_STAKE, raw);
+            }}
 
-              if (chEl) chEl.textContent = (chance * 100).toFixed(1) + "%";
-              if (muEl) muEl.textContent = "×" + mult;
-              if (tpEl) tpEl.textContent = target.emoji + " " + target.name + " · " + target.price + " ⭐";
-              if (capEl) capEl.textContent = "Лимит 75%: до " + cap + " ⭐ (всего 1–" + GLOBAL_MAX_STAKE + " ⭐)";
-              if (rollBtn) rollBtn.textContent = "Крутить за " + stake + " ⭐";
-              if (stEl && stEl.textContent.trim().toLowerCase() === "gift") {
-                stEl.textContent = "Введите количество звёзд (до 75% цены подарка)";
-              }
-              if (arc) {
-                arc.setAttribute("stroke-dasharray", (CIRC * chance).toFixed(2) + " " + CIRC.toFixed(2));
-              }
+            function render() {{
+              const stake = currentStake();
+              const tier = matchTier(stake);
+              if (!tier.some((g) => g.gid === selectedGid)) selectedGid = tier[0].gid;
+              const g = tier.find((x) => x.gid === selectedGid) || tier[0];
+              const cap = maxForPrice(g.price);
+              const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
+              const mult = (g.price / stake).toFixed(2);
 
-              const h = ensureHelpers();
-              if (h) {
-                h.note.textContent =
-                  "Цель: " + target.emoji + " " + target.name + " (" + target.price + " ⭐) · ставка до " + cap + " ⭐";
-                const key = group.map((g) => g.gid).join(",");
-                if (h.sel.dataset.key !== key) {
-                  h.sel.dataset.key = key;
-                  h.sel.innerHTML = "";
-                  group.forEach((g) => {
-                    const opt = document.createElement("option");
-                    opt.value = g.gid;
-                    opt.textContent = g.emoji + " " + g.name + " (" + g.price + " ⭐)";
-                    h.sel.appendChild(opt);
-                  });
-                }
-                h.sel.value = target.gid;
-              }
-            }
+              $("v827-bal").textContent = getStars() + " ⭐";
+              $("v827-t-inv").textContent = "Инвентарь (" + getInv().length + ")";
+              $("v827-emoji").textContent = g.emoji;
+              $("v827-chance").textContent = (chance * 100).toFixed(1) + "%";
+              $("v827-sub").textContent = g.name + " · " + g.price + " ⭐";
+              $("v827-meta").textContent =
+                "Множитель ×" + mult + " · Лимит 75%: до " + cap + " ⭐ (ввод 1–" + MAX_STAKE + ")";
+              $("v827-roll").textContent = "Крутить за " + stake + " ⭐";
+              $("v827-arc").setAttribute(
+                "stroke-dasharray",
+                (CIRC * chance).toFixed(2) + " " + CIRC.toFixed(2)
+              );
 
-            document.addEventListener("input", (e) => {
-              if (e.target && (e.target.id === "v825-stake-inp" || e.target.id === "v825-stake-range")) {
-                if (e.target.id === "v825-stake-range") {
-                  const inp = document.getElementById("v825-stake-inp");
-                  if (inp) inp.value = e.target.value;
-                }
-                setTimeout(applyStakeUI, 0);
-              }
-            }, true);
+              const sel = $("v827-variant");
+              const key = tier.map((x) => x.gid).join(",");
+              if (sel.dataset.key !== key) {{
+                sel.dataset.key = key;
+                sel.innerHTML = "";
+                tier.forEach((x) => {{
+                  const o = document.createElement("option");
+                  o.value = x.gid;
+                  o.textContent = x.emoji + " " + x.name + " (" + x.price + " ⭐)";
+                  sel.appendChild(o);
+                }});
+              }}
+              sel.value = g.gid;
+            }}
 
-            const origFetch = window.fetch.bind(window);
-            window.fetch = function (input, init) {
-              try {
-                const url = typeof input === "string" ? input : (input && input.url) || "";
-                if (url.includes("/api/upgrade/roll") && init && typeof init.body === "string") {
-                  const payload = JSON.parse(init.body);
-                  const stake = Math.min(GLOBAL_MAX_STAKE, Math.max(1, Math.round(Number(payload.stake) || 1)));
-                  const group = matchingGiftsForStake(stake);
-                  const chosen = group.find((g) => g.gid === selectedGid) || group[0];
-                  payload.stake = stake;
-                  payload.gid = chosen.gid;
-                  init = Object.assign({}, init, { body: JSON.stringify(payload) });
-                }
-              } catch (_) {}
-              return origFetch(input, init);
-            };
+            function renderInv() {{
+              const box = $("v827-inv");
+              box.innerHTML = "";
+              const inv = getInv();
+              $("v827-t-inv").textContent = "Инвентарь (" + inv.length + ")";
+              if (!inv.length) {{
+                const empty = document.createElement("div");
+                empty.style.cssText =
+                  "text-align:center;color:#94a3b8;font-size:13px;padding:24px 0;font-weight:700";
+                empty.textContent = "Инвентарь пуст";
+                box.appendChild(empty);
+                return;
+              }}
+              inv.forEach((raw, idx) => {{
+                const isObj = raw && typeof raw === "object";
+                const gid = String(isObj ? raw.gid : raw);
+                const meta =
+                  GIFTS.find((g) => g.gid === gid) || {{ name: "Подарок", price: 18, emoji: "🎁" }};
+                const item = isObj
+                  ? Object.assign({{}}, meta, raw)
+                  : Object.assign({{ uid: String(idx), gid }}, meta);
+                const row = document.createElement("div");
+                row.className = "v827-inv-item";
+                const left = document.createElement("div");
+                left.style.cssText = "font-size:13px;font-weight:800";
+                left.textContent = item.emoji + " " + item.name + " · " + item.price + " ⭐";
 
-            const mo = new MutationObserver(() => {
-              const st = document.getElementById("v825-status");
-              if (st && st.textContent.trim().toLowerCase() === "gift") {
-                st.textContent = "Введите количество звёзд (до 75% цены подарка)";
-              }
-            });
-            mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+                const btns = document.createElement("div");
+                btns.className = "v827-inv-btns";
 
-            setTimeout(applyStakeUI, 50);
-          })();'''
+                const sell = document.createElement("button");
+                sell.type = "button";
+                sell.className = "v827-ib";
+                sell.textContent = "Продать (" + item.price + " ⭐)";
+                sell.onclick = async () => {{
+                  sell.disabled = true;
+                  try {{
+                    const r = await fetch("/api/inv/sell", {{
+                      method: "POST",
+                      headers: {{ "Content-Type": "application/json" }},
+                      body: JSON.stringify({{
+                        initData: initData(),
+                        item_uid: item.uid,
+                        gid: item.gid,
+                        index: idx
+                      }})
+                    }});
+                    const d = await r.json();
+                    if (d && d.ok) {{
+                      syncState(d.stars, d.inv);
+                      renderInv();
+                      render();
+                    }} else {{
+                      sell.disabled = false;
+                    }}
+                  }} catch (_) {{
+                    sell.disabled = false;
+                  }}
+                }};
 
-              block = css + "<script>\n" + marker + "\n" + js + "\n/* @V826:UPG75:END */\n" + script_close + "\n"
-              txt = txt.replace(body_close, block + body_close, 1)
-              idx_path.write_text(txt, encoding="utf-8")
+                const wd = document.createElement("button");
+                wd.type = "button";
+                wd.className = "v827-ib";
+                wd.textContent = "Вывести";
+                wd.onclick = async () => {{
+                  wd.disabled = true;
+                  try {{
+                    const r = await fetch("/api/request", {{
+                      method: "POST",
+                      headers: {{ "Content-Type": "application/json" }},
+                      body: JSON.stringify({{
+                        initData: initData(),
+                        type: "gift",
+                        item_uid: item.uid,
+                        gid: item.gid,
+                        index: idx
+                      }})
+                    }});
+                    const d = await r.json();
+                    if (d && d.ok) {{
+                      syncState(d.stars, d.inv);
+                      renderInv();
+                      render();
+                    }} else {{
+                      wd.disabled = false;
+                    }}
+                  }} catch (_) {{
+                    wd.disabled = false;
+                  }}
+                }};
 
-          script_close = "<" + "/script>"
+                btns.appendChild(sell);
+                btns.appendChild(wd);
+                row.appendChild(left);
+                row.appendChild(btns);
+                box.appendChild(row);
+              }});
+            }}
+
+            function hideLegacyScreen() {{
+              document.querySelectorAll("div,section").forEach((el) => {{
+                if (el.id === "v827-upg" || el.closest("#v827-upg")) return;
+                const s = getComputedStyle(el);
+                if (s.position !== "fixed" || s.display === "none") return;
+                const t = el.textContent || "";
+                if (
+                  t.includes("Макс. полезная ставка") ||
+                  (t.includes("Инвентарь") && t.includes("Крутить за"))
+                ) {{
+                  el.classList.add("v827-legacy-hidden");
+                }}
+              }});
+            }}
+
+            function openV827() {{
+              hideLegacyScreen();
+              document.body.classList.add("v827-upg-open");
+              $("v827-upg").style.display = "flex";
+              render();
+              renderInv();
+            }}
+
+            function closeV827() {{
+              document.body.classList.remove("v827-upg-open");
+              $("v827-upg").style.display = "none";
+            }}
+
+            async function roll() {{
+              if (spinning) return;
+              const stake = currentStake();
+              const tier = matchTier(stake);
+              const g = tier.find((x) => x.gid === selectedGid) || tier[0];
+              if (getStars() < stake) {{
+                $("v827-status").style.color = "#f87171";
+                $("v827-status").textContent = "Недостаточно звёзд на балансе";
+                return;
+              }}
+              spinning = true;
+              $("v827-roll").disabled = true;
+              $("v827-status").style.color = "#93c5fd";
+              $("v827-status").textContent = "Крутим...";
+
+              const reqId = "u827_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+              try {{
+                const r = await fetch("/api/upgrade/roll", {{
+                  method: "POST",
+                  headers: {{ "Content-Type": "application/json" }},
+                  body: JSON.stringify({{ initData: initData(), gid: g.gid, stake, reqId }})
+                }});
+                const d = await r.json().catch(() => ({{}}));
+                if (!r.ok || !d || !d.ok) {{
+                  spinning = false;
+                  $("v827-roll").disabled = false;
+                  $("v827-status").style.color = "#f87171";
+                  $("v827-status").textContent =
+                    "Ошибка сервера: " + ((d && (d.error || d.message)) || r.status);
+                  return;
+                }}
+                const chance = Math.min(
+                  MAX_CHANCE,
+                  Math.max(MIN_CHANCE, Number(d.chance || stake / g.price))
+                );
+                const rollVal =
+                  typeof d.roll === "number"
+                    ? Math.min(0.999999, Math.max(0, d.roll))
+                    : d.win
+                      ? chance * 0.45
+                      : Math.min(0.999, chance + (1 - chance) * 0.45);
+                const deg = 5 * 360 + rollVal * 360;
+                const nw = $("v827-needle-wrap");
+                nw.style.transition = "none";
+                nw.style.transform = "rotate(0deg)";
+                void nw.offsetWidth;
+                nw.style.transition = "transform 3.8s cubic-bezier(0.12, 0.85, 0.14, 1)";
+                nw.style.transform = "rotate(" + deg.toFixed(2) + "deg)";
+
+                clearTimeout(spinTimer);
+                spinTimer = setTimeout(() => {{
+                  spinning = false;
+                  $("v827-roll").disabled = false;
+                  syncState(d.stars, d.inv);
+                  render();
+                  renderInv();
+                  if (d.win) {{
+                    $("v827-status").style.color = "#4ade80";
+                    $("v827-status").textContent =
+                      "Выигрыш: " + g.emoji + " " + g.name + " добавлен в инвентарь";
+                  }} else {{
+                    $("v827-status").style.color = "#f87171";
+                    $("v827-status").textContent =
+                      "Мимо (выпало " + (rollVal * 100).toFixed(1) + "%)";
+                  }}
+                }}, 3900);
+              }} catch (_) {{
+                spinning = false;
+                $("v827-roll").disabled = false;
+                $("v827-status").style.color = "#f87171";
+                $("v827-status").textContent = "Нет ответа от сервера";
+              }}
+            }}
+
+            $("v827-input").addEventListener("input", render);
+            $("v827-variant").addEventListener("change", (e) => {{
+              selectedGid = e.target.value;
+              render();
+            }});
+            $("v827-roll").addEventListener("click", roll);
+            $("v827-close").addEventListener("click", closeV827);
+            $("v827-t-upg").addEventListener("click", () => {{
+              $("v827-t-upg").classList.add("is-active");
+              $("v827-t-inv").classList.remove("is-active");
+              $("v827-pane").style.display = "block";
+              $("v827-inv").style.display = "none";
+            }});
+            $("v827-t-inv").addEventListener("click", () => {{
+              $("v827-t-inv").classList.add("is-active");
+              $("v827-t-upg").classList.remove("is-active");
+              $("v827-pane").style.display = "none";
+              $("v827-inv").style.display = "flex";
+              renderInv();
+            }});
+
+            window.openUpgrade = openV827;
+            window.openUpgrade500 = openV827;
+            window.openUpgradeV6 = openV827;
+            window.openUpgradeV7 = openV827;
+
+            const guard = new MutationObserver(() => {{
+              if ($("v827-upg").style.display === "flex") return;
+              document.querySelectorAll("div,section").forEach((el) => {{
+                if (el.id === "v827-upg" || el.classList.contains("v827-legacy-hidden")) return;
+                const s = getComputedStyle(el);
+                if (
+                  s.position === "fixed" &&
+                  s.display !== "none" &&
+                  (el.textContent || "").includes("Макс. полезная ставка")
+                ) {{
+                  openV827();
+                }}
+              }});
+            }});
+            guard.observe(document.body, {{
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["style", "class"]
+            }});
+          }})();
+          /* @V827:UPG:END */
+          {script_close}
+          '''
+
+          txt = txt.replace(body_close, block + "\n" + body_close, 1)
+          idx_path.write_text(txt, encoding="utf-8")
+
           checked = 0
           for attrs, body in re.findall(
               r"<script(\s[^>]*)?>(.*?)" + script_close,
@@ -268,7 +614,7 @@ jobs:
               finally:
                   tpath.unlink(missing_ok=True)
 
-          print(f"OK v826 | 75% cap + input-only selection | js checked: {checked}")
+          print(f"OK v827 | standalone 75% upgrade ready | js checked: {checked}")
           PY
 
       - name: Commit updated files
@@ -276,5 +622,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add -A bot.py index.html
-          git diff --cached --quiet || git commit -m "Apply v826 upgrade 75% cap and input-only gift matching"
+          git diff --cached --quiet || git commit -m "v827: replace legacy upgrade DOM with 75% input-only screen"
           git push
