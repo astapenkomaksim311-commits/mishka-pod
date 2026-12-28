@@ -4640,9 +4640,33 @@ def cmd_sendall(message):
     _prev_bc[_sig] = _now_bc
     save_json(BC_DEDUP_FILE, _prev_bc)
 
+    import fcntl as _bc_fcntl
+    os.makedirs('/data', exist_ok=True)
+    _lock_fd = open('/data/bc_send.lock', 'a+')
+    try:
+        _bc_fcntl.flock(_lock_fd.fileno(), _bc_fcntl.LOCK_EX)
+        _content_raw = f'{src_chat_id}:{src_msg_id}:{text_body.strip()}:{only_new}'
+        _content_sig = hashlib.sha256(_content_raw.encode('utf-8')).hexdigest()
+        _now_ts = time.time()
+        _ded = load_json('/data/bc_dedup.json', {})
+        if not isinstance(_ded, dict):
+            _ded = {}
+        if _now_ts - float(_ded.get(_content_sig, 0) or 0) < 180.0:
+            with _BC_LOCK:
+                _BC_RUNNING = False
+            return
+        _ded = {k: v for k, v in _ded.items() if _now_ts - float(v or 0) < 600.0}
+        _ded[_content_sig] = _now_ts
+        save_json('/data/bc_dedup.json', _ded)
+    finally:
+        try:
+            _bc_fcntl.flock(_lock_fd.fileno(), _bc_fcntl.LOCK_UN)
+            _lock_fd.close()
+        except Exception:
+            pass
     _load_all_users()
     with _ALL_USERS_LOCK:
-        uids = sorted(ALL_USERS)
+        uids = sorted({str(u).strip() for u in ALL_USERS if str(u).strip().isdigit() and int(str(u).strip()) > 0})
     if only_new:
         already_sent = set(str(x) for x in (load_json(BC_SENT_FILE, []) or []))
         uids = [u for u in uids if u not in already_sent]
