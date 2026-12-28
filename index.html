@@ -8405,10 +8405,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 
   function currentExtraStars() {
     const src = activeSrcItem();
+    const srcPrice = src ? Number(src.price || 0) : 0;
+    const maxExtra = Math.max(0, MAX_STAKE - srcPrice);
     const raw = parseInt($("v827-input").value, 10);
     const floorVal = src ? 0 : 1;
     if (!Number.isFinite(raw) || raw < floorVal) return floorVal;
-    return Math.min(MAX_STAKE, raw);
+    return Math.min(maxExtra, raw);
   }
 
   function currentStake() {
@@ -8427,7 +8429,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const it = isObj ? Object.assign({}, meta, raw, { gid }) : Object.assign({ uid: String(i), gid }, meta);
       if (Number(it.price || 0) > 0 && Number(it.price || 0) < 120) eligible.push(it);
     });
-    const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");
+    const sig = eligible.map((x) => x.uid + ":" + x.gid + ":" + x.price).join(",");
     if (sel.dataset.sig !== sig) {
       sel.dataset.sig = sig;
       sel.innerHTML = '<option value="">Только звёзды</option>';
