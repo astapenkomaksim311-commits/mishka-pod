@@ -83,8 +83,8 @@ TOWER_LOG_FILE = "/data/tower_log.jsonl"
 TOWER_GAMES = {}
 # ===== АПГРЕЙД v2 =====
 UPG_MIN = 1
-UPG_MAX = 100
-UPG_EDGE = 0.92
+UPG_MAX = 90
+UPG_EDGE = 1.0
 UPGRADE_GIFTS = {
     "5170233102089322756": {"name": "Мишка 🧸",      "price": 18,  "emoji": "🧸"},
     "5170145012310081615": {"name": "Сердечко 💝",   "price": 18,  "emoji": "💝"},
@@ -2862,7 +2862,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId
                         self._reply(200, b'{"ok": false, "error": "duplicate"}')
                         return
-                    chance = min(0.95, max(0.01, (stake / float(g["price"])) * UPG_EDGE))
+                    chance = min(0.75, max(0.01, (stake / float(g["price"])) * UPG_EDGE))
                     seed = os.urandom(8).hex()
                     roll = int(hashlib.sha256(f"{uid}:{time.time_ns()}:{seed}".encode()).hexdigest()[:12], 16) % 1000000 / 1000000.0
                     win = roll < chance
