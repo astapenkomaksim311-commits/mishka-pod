@@ -2496,6 +2496,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                 changed = True
                         if changed:
                             save_json(REQUESTS_FILE, REQUESTS)
+                _remember_user_id(uid)
                 rec = merge_user(user, data)
                 if not rec:
                     self._reply(400, b'{"ok": false, "error": "bad user"}')
@@ -4554,6 +4555,38 @@ def _bc_send_one(target_id, src_chat_id, src_msg_id, text_body, markup):
             return "err"
     return "err"
 
+
+@bot.message_handler(commands=["addusers", "users"])
+def cmd_addusers(message):
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+    _load_all_users()
+    chunks = [message.text or ""]
+    rep = getattr(message, "reply_to_message", None)
+    if rep:
+        chunks.append(getattr(rep, "text", None) or "")
+        chunks.append(getattr(rep, "caption", None) or "")
+        doc = getattr(rep, "document", None)
+        if doc:
+            try:
+                info = bot.get_file(doc.file_id)
+                chunks.append(bot.download_file(info.file_path).decode("utf-8", errors="ignore"))
+            except Exception:
+                pass
+    found = _re_bc.findall(r"\b\d{6,12}\b", "\n".join(chunks))
+    added = 0
+    with _ALL_USERS_LOCK:
+        for x in found:
+            if x not in ALL_USERS:
+                ALL_USERS.add(x)
+                added += 1
+        snap = sorted(ALL_USERS)
+    if added:
+        save_json(ALL_USERS_FILE, snap)
+    bot.send_message(
+        message.chat.id,
+        f"👥 В реестре рассылки: {len(snap)} ID (добавлено новых: {added})",
+    )
 
 @bot.message_handler(commands=["sendall", "send"])
 def cmd_sendall(message):
