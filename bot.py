@@ -3052,30 +3052,48 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     stake = 0
                 gid = str(data.get("gift_id") or data.get("gid") or "")
+                use_uid = str(data.get("use_item_uid") or "").strip()
                 g = UPGRADE_GIFTS.get(gid)
                 if not g:
                     self._reply(200, b'{"ok": false, "error": "gift"}')
                     return
-                if stake < UPG_MIN or stake > min(UPG_MAX, max(1, int(g['price'] * 0.75))):
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
+                cap_price = min(UPG_MAX, max(1, int(g["price"] * 0.75)))
                 with LOCK:
                     me = PLAYERS.get(uid)
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
-                    if int(me.get("stars", 0) or 0) < stake:
+                    src_item = None
+                    src_val = 0
+                    if use_uid:
+                        norm_now = _inv_norm_list(me.get("inv", []))
+                        src_item = next((x for x in norm_now if x["uid"] == use_uid), None)
+                        if not src_item:
+                            self._reply(200, b'{"ok": false, "error": "nogift"}')
+                            return
+                        src_val = int(src_item.get("price") or _upg_item_meta(src_item["gid"])["price"])
+                        if src_val <= 0 or src_val >= int(g["price"]):
+                            self._reply(200, b'{"ok": false, "error": "range"}')
+                            return
+                    extra_stars = max(0, stake)
+                    total_stake = src_val + extra_stars
+                    if total_stake < UPG_MIN or total_stake > cap_price:
+                        self._reply(200, b'{"ok": false, "error": "range"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < extra_stars:
                         self._reply(200, b'{"ok": false, "error": "stars"}')
                         return
                     if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId
                         self._reply(200, b'{"ok": false, "error": "duplicate"}')
                         return
-                    chance = min(0.75, max(0.01, (stake / float(g["price"])) * UPG_EDGE))
+                    if src_item:
+                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])
+                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))
                     seed = secrets.token_hex(16)
-                    msg_roll = f"{uid}:{gid}:{stake}:{time.time_ns()}"
+                    msg_roll = f"{uid}:{gid}:{use_uid}:{total_stake}:{time.time_ns()}"
                     roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
                     win = roll < chance
-                    me["stars"] = int(me.get("stars", 0) or 0) - stake
+                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars
                     won_item = _inv_add_item(me, gid) if win else None
                     me["inv"] = _inv_norm_list(me.get("inv", []))
                     inv_out = list(me["inv"])
@@ -3083,7 +3101,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players(immediate=True)
                     stars = me["stars"]
                     ghash = hashlib.sha256(seed.encode()).hexdigest()
-                    _pass_add_xp(uid, stake * 0.2)
+                    stake = total_stake
+                    _pass_add_xp(uid, total_stake * 0.2)
                 if win:
                     push_live_win("gift", g["name"], g["emoji"], uid)
                     threading.Timer(

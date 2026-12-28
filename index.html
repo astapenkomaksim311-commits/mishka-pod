@@ -1888,10 +1888,11 @@ return d}catch(e){if(tm)clearTimeout(tm);return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
 async function syncToServer(){try{if(!tg.initData)return;
-const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.g||x.id):x).filter(Boolean),runStars:pendingRunStars})});const d=await res.json();
+const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.gid||x.g||x.id):x).filter(Boolean),runStars:pendingRunStars})});const d=await res.json();
 if(d.ok&&d.you){const sv=d.you.stars||0;
 if(sv!==(state.stars||0)){state.stars=sv}
 if(d.you.best>(state.best||0))state.best=d.you.best;
+if(Array.isArray(d.you.inv))state.inv=d.you.inv;
 pendingRunStars=0;syncDirty=false;saveState()}}catch(e){}}
 setInterval(()=>{if(syncDirty)syncToServer()},15000);
 setInterval(()=>{if(!isCrash)syncToServer()},25000);
@@ -8284,7 +8285,11 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       </div>
       <div id="v827-meta">Множитель ×18.00 · Лимит 75%: до 13 ⭐</div>
       <div id="v827-card">
-        <input id="v827-input" type="number" inputmode="numeric" min="1" max="90" value="1" placeholder="Введите звёзды (1–90)"/>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#cbd5e1;font-weight:700">
+          <span>Предмет-ставка:</span>
+          <select id="v827-use-item" style="flex:1;height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#0b1022;color:#fff;padding:0 8px;font-size:13px;font-weight:700"></select>
+        </div>
+        <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>
         <div id="v827-variant-row">
           <span>Подарок этой цены:</span>
           <select id="v827-variant"></select>
@@ -8327,6 +8332,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   const MAX_STAKE = Math.max(...GIFTS.map((g) => maxForPrice(g.price)));
 
   let selectedGid = GIFTS[0].gid;
+  let useItemUid = "";
   let spinning = false;
   let spinTimer = 0;
 
@@ -8372,27 +8378,81 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     } catch (_) {}
   }
 
-  function matchTier(stake) {
-    const ok = GIFTS.filter((g) => stake <= maxForPrice(g.price));
-    const pool = ok.length ? ok : GIFTS.filter((g) => g.price === 120);
+  function activeSrcItem() {
+    if (!useItemUid) return null;
+    const inv = getInv();
+    for (let i = 0; i < inv.length; i++) {
+      const raw = inv[i];
+      const isObj = raw && typeof raw === "object";
+      const uid = String(isObj && raw.uid ? raw.uid : i);
+      if (uid !== useItemUid) continue;
+      const gid = String(isObj ? raw.gid : raw);
+      const meta = GIFTS.find((g) => g.gid === gid) || { name: "Подарок", price: 18, emoji: "🎁" };
+      return isObj ? Object.assign({}, meta, raw, { uid, gid }) : Object.assign({ uid, gid }, meta);
+    }
+    useItemUid = "";
+    return null;
+  }
+
+  function matchTier(stake, minPrice) {
+    const mp = Number(minPrice || 0);
+    const ok = GIFTS.filter((g) => g.price > mp && stake <= maxForPrice(g.price));
+    const fallback = GIFTS.filter((g) => g.price > mp);
+    const pool = ok.length ? ok : (fallback.length ? fallback : GIFTS.filter((g) => g.price === 120));
     const best = Math.min(...pool.map((g) => g.price));
     return pool.filter((g) => g.price === best);
   }
 
-  function currentStake() {
+  function currentExtraStars() {
+    const src = activeSrcItem();
     const raw = parseInt($("v827-input").value, 10);
-    if (!Number.isFinite(raw) || raw < 1) return 1;
+    const floorVal = src ? 0 : 1;
+    if (!Number.isFinite(raw) || raw < floorVal) return floorVal;
     return Math.min(MAX_STAKE, raw);
   }
 
+  function currentStake() {
+    const src = activeSrcItem();
+    return Math.min(MAX_STAKE, (src ? Number(src.price || 0) : 0) + currentExtraStars());
+  }
+
+  function syncUseItemSelect() {
+    const sel = $("v827-use-item");
+    if (!sel) return;
+    const eligible = [];
+    getInv().forEach((raw, i) => {
+      const isObj = raw && typeof raw === "object";
+      const gid = String(isObj ? raw.gid : raw);
+      const meta = GIFTS.find((x) => x.gid === gid) || { name: "Подарок", price: 18, emoji: "🎁" };
+      const it = isObj ? Object.assign({}, meta, raw, { gid }) : Object.assign({ uid: String(i), gid }, meta);
+      if (Number(it.price || 0) > 0 && Number(it.price || 0) < 120) eligible.push(it);
+    });
+    const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");
+    if (sel.dataset.sig !== sig) {
+      sel.dataset.sig = sig;
+      sel.innerHTML = '<option value="">Только звёзды</option>';
+      eligible.forEach((x) => {
+        const o = document.createElement("option");
+        o.value = x.uid;
+        o.textContent = x.emoji + " " + x.name + " (" + x.price + " ⭐)";
+        sel.appendChild(o);
+      });
+    }
+    sel.value = eligible.some((x) => x.uid === useItemUid) ? useItemUid : "";
+    useItemUid = sel.value;
+  }
+
   function render() {
+    syncUseItemSelect();
+    const src = activeSrcItem();
+    const extra = currentExtraStars();
     const stake = currentStake();
-    const tier = matchTier(stake);
+    const tier = matchTier(stake, src ? src.price : 0);
     if (!tier.some((g) => g.gid === selectedGid)) selectedGid = tier[0].gid;
     const g = tier.find((x) => x.gid === selectedGid) || tier[0];
     const cap = maxForPrice(g.price);
     const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));
-    const mult = (g.price / stake).toFixed(2);
+    const mult = (g.price / Math.max(1, stake)).toFixed(2);
 
     $("v827-bal").textContent = getStars() + " ⭐";
     $("v827-t-inv").textContent = "Инвентарь (" + getInv().length + ")";
@@ -8400,8 +8460,10 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     $("v827-chance").textContent = (chance * 100).toFixed(1) + "%";
     $("v827-sub").textContent = g.name + " · " + g.price + " ⭐";
     $("v827-meta").textContent =
-      "Множитель ×" + mult + " · Лимит 75%: до " + cap + " ⭐ (ввод 1–" + MAX_STAKE + ")";
-    $("v827-roll").textContent = "Крутить за " + stake + " ⭐";
+      "Множитель ×" + mult + " · Лимит 75%: до " + cap + " ⭐ (ставка " + stake + " ⭐)";
+    $("v827-roll").textContent = src
+      ? ("Апгрейд " + src.emoji + (extra > 0 ? " + " + extra + " ⭐" : ""))
+      : ("Крутить за " + extra + " ⭐");
     $("v827-arc").setAttribute(
       "stroke-dasharray",
       (CIRC * chance).toFixed(2) + " " + CIRC.toFixed(2)
@@ -8554,10 +8616,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 
   async function roll() {
     if (spinning) return;
+    const src = activeSrcItem();
+    const extra = currentExtraStars();
     const stake = currentStake();
-    const tier = matchTier(stake);
+    const tier = matchTier(stake, src ? src.price : 0);
     const g = tier.find((x) => x.gid === selectedGid) || tier[0];
-    if (getStars() < stake) {
+    if (getStars() < extra) {
       $("v827-status").style.color = "#f87171";
       $("v827-status").textContent = "Недостаточно звёзд на балансе";
       return;
@@ -8577,7 +8641,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       const r = await fetch("/api/upgrade/roll", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
-        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake, reqId }),
+        body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", reqId }),
         signal: ctrl ? ctrl.signal : undefined
       });
       if (reqTm) clearTimeout(reqTm);
@@ -8643,6 +8707,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   }
 
   $("v827-input").addEventListener("input", render);
+  $("v827-use-item").addEventListener("change", (e) => {
+    useItemUid = e.target.value;
+    if (useItemUid) $("v827-input").value = "0";
+    else if ((parseInt($("v827-input").value, 10) || 0) < 1) $("v827-input").value = "1";
+    render();
+  });
   $("v827-variant").addEventListener("change", (e) => {
     selectedGid = e.target.value;
     render();
