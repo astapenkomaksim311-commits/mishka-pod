@@ -10893,5 +10893,254 @@ maskAllBalancesNow();
 })();
 /* @V824:WINTER_SUBWAY:END */
 </script>
+<style id="v825-css">body.v825-open #hud{display:none!important}#v825-upg{position:fixed;inset:0;z-index:95;display:none;flex-direction:column;background:#0b1120;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;touch-action:pan-y;user-select:none;-webkit-user-select:none}#v825-top{flex:0 0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#090e1c;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:8px}#v825-bal{font-size:14px;font-weight:900;color:#fde047;font-variant-numeric:tabular-nums}#v825-actions{display:flex;align-items:center;gap:6px}.v825-ico{height:32px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#1e293b;color:#fff;font-size:12px;font-weight:800}#v825-body{flex:1 1 auto;overflow-y:auto;padding:12px 12px calc(18px + env(safe-area-inset-bottom))}#v825-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.v825-tab{height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#131c31;color:#cbd5e1;font-size:13px;font-weight:800}.v825-tab.active{background:#0f766e;color:#fff;border-color:#2dd4bf}#v825-wheel-wrap{position:relative;width:210px;height:210px;margin:8px auto 12px}#v825-arc{position:absolute;inset:0;border-radius:50%}#v825-core{position:absolute;inset:20px;border-radius:50%;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}#v825-arrow-box{position:absolute;inset:-8px;pointer-events:none;transition:transform 4.1s cubic-bezier(.12,.82,.18,1)}#v825-arrow{width:0;height:0;margin:0 auto;border-left:9px solid transparent;border-right:9px solid transparent;border-top:16px solid #facc15}#v825-meta{display:flex;justify-content:center;gap:10px;font-size:12px;color:#cbd5e1;margin-bottom:10px}#v825-stake-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.v825-chip{height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#162038;color:#fff;font-size:12px;font-weight:800}#v825-input{width:100%;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0f172a;color:#fff;font-size:15px;font-weight:800;text-align:center;margin-bottom:8px;box-sizing:border-box}#v825-roll{width:100%;height:44px;border-radius:12px;border:0;background:#10b981;color:#052e16;font-size:15px;font-weight:900}#v825-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.v825-card{padding:10px;border-radius:12px;background:#131c31;border:1px solid rgba(255,255,255,.12);text-align:center}.v825-card.sel{border-color:#10b981;box-shadow:0 0 0 1px #10b981 inset}#v825-msg{min-height:20px;margin:8px 0 0;text-align:center;font-size:13px;font-weight:800;color:#fde047}#v825-fair{display:none;margin-top:8px;padding:8px;border-radius:10px;background:#0f172a;font-size:11px;color:#94a3b8;word-break:break-all}</style>
+<div id="v825-upg"><div id="v825-top"><div id="v825-bal">0 ⭐</div><div id="v825-actions"><button id="v825-fair-btn" class="v825-ico" type="button">Честность</button><button id="v825-close" class="v825-ico" type="button" aria-label="Закрыть">✕</button></div></div><div id="v825-body"><div id="v825-tabs"><button id="v825-tab-upg" class="v825-tab active" type="button">Апгрейд</button><button id="v825-tab-inv" class="v825-tab" type="button">Инвентарь (0)</button></div><div id="v825-pane-upg"><div id="v825-wheel-wrap"><div id="v825-arc"></div><div id="v825-core"><div id="v825-icon" style="font-size:38px">🎁</div><div id="v825-pct" style="font-size:20px;font-weight:900">5.1%</div><div id="v825-name" style="font-size:11px;color:#cbd5e1">Цель</div></div><div id="v825-arrow-box"><div id="v825-arrow"></div></div></div><div id="v825-meta"></div><input id="v825-input" type="number" min="1" max="100" value="1" inputmode="numeric"><div id="v825-stake-row"><button class="v825-chip" data-s="1" type="button">1 ⭐</button><button class="v825-chip" data-s="25" type="button">25 ⭐</button><button class="v825-chip" data-s="50" type="button">50 ⭐</button><button class="v825-chip" data-s="max" type="button">MAX</button></div><button id="v825-roll" type="button">Крутить</button><div id="v825-msg"></div><div id="v825-fair"></div><div id="v825-grid"></div></div><div id="v825-pane-inv" style="display:none"></div></div></div>
+<script>
+/* @V825:UPGRADE_CLIENT:START */
+(() => {
+  "use strict";
+  if (window.__v825UpgLoaded) return;
+  window.__v825UpgLoaded = 1;
+
+  const UPG_MIN = 1;
+  const UPG_MAX = 100;
+  const UPG_EDGE = 0.92;
+
+  const DEFAULT_CATALOG = [
+    { id: "5170233102089322756", name: "Мишка", price: 18, emoji: "🧸" },
+    { id: "5170145012310081615", name: "Сердечко", price: 18, emoji: "💝" },
+    { id: "5168103777563050263", name: "Роза", price: 30, emoji: "🌹" },
+    { id: "5170250947678437525", name: "Подарок", price: 30, emoji: "🎁" },
+    { id: "5170144170496491616", name: "Торт", price: 60, emoji: "🎂" },
+    { id: "6028601630662853006", name: "Шампанское", price: 60, emoji: "🍾" },
+    { id: "5170314324215857265", name: "Букет", price: 60, emoji: "💐" },
+    { id: "5170564780938756245", name: "Ракета", price: 60, emoji: "🚀" },
+    { id: "5170690322832818290", name: "Кольцо", price: 120, emoji: "💍" },
+    { id: "5168043875654172773", name: "Кубок", price: 120, emoji: "🏆" },
+    { id: "5170521118301225164", name: "Бриллиант", price: 120, emoji: "💎" }
+  ];
+
+  const U = {
+    catalog: DEFAULT_CATALOG.slice(),
+    selId: DEFAULT_CATALOG[0].id,
+    stake: 1,
+    spinning: false,
+    angle: 0,
+    inv: [],
+    stars: 0,
+    lastProof: null
+  };
+
+  function currentGift() {
+    return U.catalog.find((g) => String(g.id) === String(U.selId)) || U.catalog[0];
+  }
+
+  function maxUsefulStake(price) {
+    return Math.max(UPG_MIN, Math.min(UPG_MAX, Math.floor((0.95 * price) / UPG_EDGE)));
+  }
+
+  function calcChance(stake, price) {
+    return Math.min(0.95, Math.max(0.01, (stake / Math.max(1, price)) * UPG_EDGE));
+  }
+
+  function syncFromState() {
+    try {
+      if (typeof state !== "undefined" && state) {
+        U.stars = Number(state.stars || 0);
+        if (Array.isArray(state.inv)) U.inv = state.inv.slice();
+      }
+    } catch (_) {}
+  }
+
+  function renderAll() {
+    const g = currentGift();
+    const maxS = maxUsefulStake(g.price);
+    U.stake = Math.max(UPG_MIN, Math.min(maxS, Math.floor(Number(U.stake) || 1)));
+    const chance = calcChance(U.stake, g.price);
+    const mult = (g.price / U.stake).toFixed(2);
+    const deg = (chance * 360).toFixed(2);
+
+    document.getElementById("v825-bal").textContent = Math.floor(U.stars) + " ⭐";
+    document.getElementById("v825-tab-inv").textContent = "Инвентарь (" + U.inv.length + ")";
+    document.getElementById("v825-icon").textContent = g.emoji || "🎁";
+    document.getElementById("v825-pct").textContent = (chance * 100).toFixed(1) + "%";
+    document.getElementById("v825-name").textContent = g.name + " · " + g.price + " ⭐";
+    document.getElementById("v825-arc").style.background =
+      "conic-gradient(#10b981 0deg " + deg + "deg, #1e293b " + deg + "deg 360deg)";
+    document.getElementById("v825-meta").textContent =
+      "Множитель ×" + mult + " · Макс. полезная ставка: " + maxS + " ⭐";
+    const inp = document.getElementById("v825-input");
+    inp.max = String(maxS);
+    inp.value = String(U.stake);
+    document.getElementById("v825-roll").textContent = "Крутить за " + U.stake + " ⭐";
+
+    const grid = document.getElementById("v825-grid");
+    grid.innerHTML = U.catalog.map((item) => {
+      const cls = String(item.id) === String(g.id) ? "v825-card sel" : "v825-card";
+      return '<button type="button" class="' + cls + '" data-gid="' + item.id + '">' +
+        '<div style="font-size:26px">' + (item.emoji || "🎁") + '</div>' +
+        '<div style="font-size:12px;font-weight:800;color:#fff;margin-top:4px">' + item.name + '</div>' +
+        '<div style="font-size:11px;color:#fde047;margin-top:2px">' + item.price + ' ⭐</div>' +
+        '</button>';
+    }).join("");
+
+    const invPane = document.getElementById("v825-pane-inv");
+    if (!U.inv.length) {
+      invPane.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 0;font-size:13px">Инвентарь пуст</div>';
+    } else {
+      invPane.innerHTML = U.inv.map((entry, idx) => {
+        const uid = typeof entry === "object" && entry.uid ? entry.uid : String(idx);
+        const gid = typeof entry === "object" ? entry.gid : String(entry);
+        const meta = U.catalog.find((x) => String(x.id) === String(gid)) || { name: gid, price: 18, emoji: "🎁" };
+        return '<div class="v825-card" style="margin-bottom:8px;text-align:left">' +
+          '<div style="font-size:13px;font-weight:800;margin-bottom:6px">' +
+          (meta.emoji || "🎁") + " " + meta.name + ' · ' + meta.price + ' ⭐</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+          '<button type="button" class="v825-chip" data-sell="' + uid + '" data-gid="' + gid + '">Продать (' + meta.price + ' ⭐)</button>' +
+          '<button type="button" class="v825-chip" data-wd="' + uid + '" data-gid="' + gid + '">Вывести</button>' +
+          '</div></div>';
+      }).join("");
+    }
+  }
+
+  async function loadCatalog() {
+    try {
+      const res = await fetch("/api/upgrade/catalog", { method: "GET" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.gifts) && data.gifts.length) U.catalog = data.gifts;
+      if (typeof data.stars === "number") U.stars = data.stars;
+      if (Array.isArray(data.inv)) U.inv = data.inv;
+      renderAll();
+    } catch (_) {}
+  }
+
+  function openUpgrade() {
+    syncFromState();
+    document.body.classList.add("v825-open");
+    document.getElementById("v825-upg").style.display = "flex";
+    renderAll();
+    loadCatalog();
+  }
+
+  function closeUpgrade() {
+    document.body.classList.remove("v825-open");
+    document.getElementById("v825-upg").style.display = "none";
+  }
+
+  window.openUpgrade500 = openUpgrade;
+  window.openUpgradeV6 = openUpgrade;
+  window.openUpgradeV7 = openUpgrade;
+  window.openUpgrade = openUpgrade;
+
+  async function doRoll() {
+    if (U.spinning) return;
+    const g = currentGift();
+    const msg = document.getElementById("v825-msg");
+    if (U.stars < U.stake) {
+      msg.textContent = "Недостаточно звёзд";
+      return;
+    }
+    U.spinning = true;
+    document.getElementById("v825-roll").disabled = true;
+    msg.textContent = "Крутим...";
+    const reqId = Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+    const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
+    try {
+      const res = await fetch("/api/upgrade/roll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData, gid: g.id, stake: U.stake, reqId })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) {
+        msg.textContent = (data && data.error) || "Ошибка запроса";
+        U.spinning = false;
+        document.getElementById("v825-roll").disabled = false;
+        return;
+      }
+      const chance = Number(data.chance || calcChance(U.stake, g.price));
+      const rollVal = typeof data.roll === "number"
+        ? Math.max(0, Math.min(0.999999, data.roll))
+        : (data.win ? chance * 0.5 : chance + (1 - chance) * 0.5);
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const box = document.getElementById("v825-arrow-box");
+      const target = (Math.floor(U.angle / 360) + 5) * 360 + rollVal * 360;
+      U.angle = target;
+      box.style.transition = reduce ? "none" : "transform 4.1s cubic-bezier(.12,.82,.18,1)";
+      box.style.transform = "rotate(" + target.toFixed(2) + "deg)";
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        U.spinning = false;
+        document.getElementById("v825-roll").disabled = false;
+        if (typeof data.stars === "number") U.stars = data.stars;
+        if (Array.isArray(data.inv)) U.inv = data.inv;
+        else if (data.win) U.inv.push(data.item || { uid: reqId, gid: g.id, name: g.name, price: g.price });
+        U.lastProof = { roll: rollVal, hash: data.hash || "", seed: data.serverSeed || data.seed || "", nonce: data.nonce };
+        try {
+          if (typeof state !== "undefined" && state) {
+            state.stars = U.stars;
+            state.inv = U.inv.slice();
+            if (typeof saveState === "function") saveState();
+          }
+        } catch (_) {}
+        msg.textContent = data.win ? ("Выигрыш: " + g.name + " добавлен в инвентарь") : "Не повезло в этот раз";
+        renderAll();
+      };
+      if (reduce) finish();
+      else {
+        box.addEventListener("transitionend", finish, { once: true });
+        setTimeout(finish, 4350);
+      }
+    } catch (_) {
+      msg.textContent = "Ошибка соединения";
+      U.spinning = false;
+      document.getElementById("v825-roll").disabled = false;
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!el) return;
+    if (el.id === "v825-close") closeUpgrade();
+    else if (el.id === "v825-roll") doRoll();
+    else if (el.id === "v825-tab-upg") {
+      el.classList.add("active");
+      document.getElementById("v825-tab-inv").classList.remove("active");
+      document.getElementById("v825-pane-upg").style.display = "block";
+      document.getElementById("v825-pane-inv").style.display = "none";
+    } else if (el.id === "v825-tab-inv") {
+      el.classList.add("active");
+      document.getElementById("v825-tab-upg").classList.remove("active");
+      document.getElementById("v825-pane-upg").style.display = "none";
+      document.getElementById("v825-pane-inv").style.display = "block";
+    } else if (el.id === "v825-fair-btn") {
+      const box = document.getElementById("v825-fair");
+      box.style.display = box.style.display === "block" ? "none" : "block";
+      box.textContent = U.lastProof
+        ? ("roll=" + U.lastProof.roll.toFixed(6) + " · hash=" + U.lastProof.hash + " · seed=" + U.lastProof.seed)
+        : "Сделай первый бросок, чтобы увидеть seed, hash и roll.";
+    } else if (el.dataset.gid && !el.dataset.sell && !el.dataset.wd) {
+      U.selId = el.dataset.gid;
+      renderAll();
+    } else if (el.dataset.s) {
+      const g = currentGift();
+      U.stake = el.dataset.s === "max" ? maxUsefulStake(g.price) : Number(el.dataset.s);
+      renderAll();
+    }
+  });
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.id === "v825-input") {
+      U.stake = Number(e.target.value || 1);
+      renderAll();
+    }
+  });
+})();
+/* @V825:UPGRADE_CLIENT:END */
+</script>
 </body>
 </html>

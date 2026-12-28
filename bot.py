@@ -3896,3 +3896,33 @@ if __name__ == "__main__":
     threading.Thread(target=arena_loop, daemon=True).start()
     threading.Thread(target=run_api, daemon=True).start()
     run_bot()
+# @V825:UPGRADE_SERVER
+import hashlib as _v825_hl
+import hmac as _v825_hm
+import uuid as _v825_uuid
+
+def _v825_norm_inv(raw_inv, gifts_map):
+    out = []
+    for entry in (raw_inv or []):
+        if isinstance(entry, dict) and entry.get("uid"):
+            out.append(entry)
+        else:
+            gid = str(entry)
+            meta = gifts_map.get(gid, {})
+            out.append({
+                "uid": _v825_uuid.uuid4().hex[:12],
+                "gid": gid,
+                "name": meta.get("name", gid),
+                "price": int(meta.get("price", 18)),
+                "wonAt": int(time.time()) if "time" in globals() else 0,
+                "status": "owned",
+            })
+    return out
+
+def _v825_roll(server_seed, uid, nonce, gid, stake):
+    msg = f"{uid}:{nonce}:{gid}:{stake}".encode("utf-8")
+    digest = _v825_hm.new(str(server_seed).encode("utf-8"), msg, _v825_hl.sha256).hexdigest()
+    roll = int(digest[:12], 16) / float(0x1000000000000)
+    commit = _v825_hl.sha256(str(server_seed).encode("utf-8")).hexdigest()
+    return roll, digest, commit
+
