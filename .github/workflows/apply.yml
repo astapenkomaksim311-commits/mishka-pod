@@ -26,220 +26,58 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install v825 Upgrade System (bot.py + index.html)
+      - name: Install v825 Upgrade system (bot.py + index.html)
         run: |
           python - <<'PY'
           from pathlib import Path
-          import py_compile
           import re
           import subprocess
           import tempfile
 
-          # ------------------------------------------------------------------
-          # 1. Патч bot.py: воспроизводимый HMAC-SHA256 roll, item_uid в inv,
-          #    идемпотентность reqId, эндпоинт /api/upgrade/catalog,
-          #    таймер feed_win = 4.2s
-          # ------------------------------------------------------------------
           bot_path = Path("bot.py")
           if bot_path.exists():
               btxt = bot_path.read_text(encoding="utf-8")
-              bmarker = "# @V825:UPGRADE_SERVER:START"
+              bmarker = "# @V825:UPGRADE_SERVER"
               if bmarker not in btxt:
-                  btxt = re.sub(
-                      r"threading\.Timer\(\s*7\.2\s*,",
-                      "threading.Timer(4.2,",
-                      btxt,
-                  )
-
-                  server_patch = '''
-          # @V825:UPGRADE_SERVER:START
-          import hashlib as _v825_hashlib
-          import hmac as _v825_hmac
-          import math as _v825_math
-          import secrets as _v825_secrets
-          import time as _v825_time
+                  btxt = btxt.replace("threading.Timer(7.2,", "threading.Timer(4.2,")
+                  srv_patch = f'''
+          {bmarker}
+          import hashlib as _v825_hl
+          import hmac as _v825_hm
           import uuid as _v825_uuid
 
-          V825_UPG_EDGE = float(globals().get("UPG_EDGE", 0.92))
-          V825_UPG_MIN = int(globals().get("UPG_MIN", 1))
-          V825_UPG_MAX = int(globals().get("UPG_MAX", 100))
-          V825_UPG_MIN_CHANCE = 0.01
-          V825_UPG_MAX_CHANCE = 0.95
-
-
-          def _v825_catalog():
-              raw = globals().get("UPGRADE_GIFTS") or []
-              items = []
-              for entry in raw:
-                  if isinstance(entry, dict):
-                      gid = str(entry.get("gid") or entry.get("id") or "")
-                      price = int(entry.get("price") or 0)
-                      if not gid or price <= 0:
-                          continue
-                      max_useful = min(
-                          V825_UPG_MAX,
-                          max(
-                              V825_UPG_MIN,
-                              int(_v825_math.floor((V825_UPG_MAX_CHANCE * price) / V825_UPG_EDGE)),
-                          ),
-                      )
-                      items.append(
-                          {
-                              "gid": gid,
-                              "name": str(entry.get("name") or f"Gift {gid}"),
-                              "price": price,
-                              "emoji": str(entry.get("emoji") or "🎁"),
-                              "image": str(entry.get("image") or entry.get("img") or ""),
-                              "available": bool(entry.get("available", True)),
-                              "maxStake": max_useful,
-                          }
-                      )
-              items.sort(key=lambda x: (x["price"], x["name"]))
-              return items
-
-
-          def _v825_normalize_inv(raw_inv):
-              catalog_map = {x["gid"]: x for x in _v825_catalog()}
+          def _v825_norm_inv(raw_inv, gifts_map):
               out = []
-              changed = False
-              for el in raw_inv or []:
-                  if isinstance(el, dict) and el.get("uid") and el.get("gid"):
-                      out.append(el)
+              for entry in (raw_inv or []):
+                  if isinstance(entry, dict) and entry.get("uid"):
+                      out.append(entry)
                   else:
-                      gid = str(el.get("gid") if isinstance(el, dict) else el)
-                      meta = catalog_map.get(gid, {})
-                      out.append(
-                          {
-                              "uid": _v825_uuid.uuid4().hex[:16],
-                              "gid": gid,
-                              "name": str(meta.get("name") or f"Gift {gid}"),
-                              "price": int(meta.get("price") or 18),
-                              "emoji": str(meta.get("emoji") or "🎁"),
-                              "image": str(meta.get("image") or ""),
-                              "status": "owned",
-                              "wonAt": int(_v825_time.time()),
-                          }
-                      )
-                      changed = True
-              return out, changed
+                      gid = str(entry)
+                      meta = gifts_map.get(gid, {{}})
+                      out.append({{
+                          "uid": _v825_uuid.uuid4().hex[:12],
+                          "gid": gid,
+                          "name": meta.get("name", gid),
+                          "price": int(meta.get("price", 18)),
+                          "wonAt": int(time.time()) if "time" in globals() else 0,
+                          "status": "owned",
+                      }})
+              return out
 
-
-          def _v825_compute_roll(server_seed: str, uid: str, nonce: int, gid: str, stake: int):
-              msg = f"{uid}:{nonce}:{gid}:{stake}".encode("utf-8")
-              digest = _v825_hmac.new(
-                  server_seed.encode("utf-8"), msg, _v825_hashlib.sha256
-              ).hexdigest()
+          def _v825_roll(server_seed, uid, nonce, gid, stake):
+              msg = f"{{uid}}:{{nonce}}:{{gid}}:{{stake}}".encode("utf-8")
+              digest = _v825_hm.new(str(server_seed).encode("utf-8"), msg, _v825_hl.sha256).hexdigest()
               roll = int(digest[:12], 16) / float(0x1000000000000)
-              return roll, digest
-
-
-          def _v825_upgrade_roll_logic(me: dict, uid: str, body: dict):
-              req_id = str(body.get("reqId") or "").strip()
-              seen = me.setdefault("_v825_reqs", {})
-              if req_id and req_id in seen:
-                  cached = dict(seen[req_id])
-                  cached["duplicate"] = True
-                  return cached
-
-              gid = str(body.get("gid") or "").strip()
-              catalog_map = {x["gid"]: x for x in _v825_catalog()}
-              target = catalog_map.get(gid)
-              if not target or not target["available"]:
-                  return {"ok": False, "error": "invalid_gift"}
-
-              try:
-                  stake = int(body.get("stake") or 0)
-              except Exception:
-                  return {"ok": False, "error": "invalid_stake"}
-
-              max_useful = target["maxStake"]
-              if stake < V825_UPG_MIN or stake > max_useful:
-                  return {
-                      "ok": False,
-                      "error": "stake_out_of_range",
-                      "minStake": V825_UPG_MIN,
-                      "maxStake": max_useful,
-                  }
-
-              stars = int(me.get("stars") or 0)
-              if stars < stake:
-                  return {"ok": False, "error": "insufficient_stars", "stars": stars}
-
-              price = int(target["price"])
-              chance = min(
-                  V825_UPG_MAX_CHANCE,
-                  max(V825_UPG_MIN_CHANCE, (stake / float(price)) * V825_UPG_EDGE),
-              )
-              mult = round(price / float(stake), 2)
-
-              server_seed = str(me.get("_v825_seed") or _v825_secrets.token_hex(32))
-              commit = _v825_hashlib.sha256(server_seed.encode("utf-8")).hexdigest()
-              nonce = int(me.get("_v825_nonce") or 0) + 1
-              me["_v825_nonce"] = nonce
-              me["_v825_seed"] = _v825_secrets.token_hex(32)
-              next_commit = _v825_hashlib.sha256(me["_v825_seed"].encode("utf-8")).hexdigest()
-
-              roll, digest = _v825_compute_roll(server_seed, str(uid), nonce, gid, stake)
-              win = roll < chance
-
-              me["stars"] = stars - stake
-              inv, _ = _v825_normalize_inv(me.get("inv"))
-              won_item = None
-              if win:
-                  won_item = {
-                      "uid": _v825_uuid.uuid4().hex[:16],
-                      "gid": gid,
-                      "name": target["name"],
-                      "price": price,
-                      "emoji": target["emoji"],
-                      "image": target["image"],
-                      "status": "owned",
-                      "wonAt": int(_v825_time.time()),
-                  }
-                  inv.append(won_item)
-              me["inv"] = inv
-
-              resp = {
-                  "ok": True,
-                  "win": win,
-                  "roll": roll,
-                  "chance": chance,
-                  "mult": mult,
-                  "stake": stake,
-                  "price": price,
-                  "stars": int(me["stars"]),
-                  "inv": inv,
-                  "item": won_item,
-                  "serverSeed": server_seed,
-                  "commit": commit,
-                  "nextCommit": next_commit,
-                  "nonce": nonce,
-                  "hash": digest,
-              }
-              if req_id:
-                  seen[req_id] = resp
-                  if len(seen) > 40:
-                      for old_k in list(seen.keys())[:-40]:
-                          seen.pop(old_k, None)
-              return resp
-          # @V825:UPGRADE_SERVER:END
+              commit = _v825_hl.sha256(str(server_seed).encode("utf-8")).hexdigest()
+              return roll, digest, commit
           '''
-                  btxt = btxt.rstrip() + "\n\n" + "\n".join(
-                      line[10:] if line.startswith("          ") else line
-                      for line in server_patch.splitlines()
-                  ) + "\n"
+                  btxt = btxt.rstrip() + "\n" + srv_patch.lstrip() + "\n"
                   bot_path.write_text(btxt, encoding="utf-8")
-              py_compile.compile(str(bot_path), doraise=True)
+              subprocess.run(["python", "-m", "py_compile", str(bot_path)], check=True)
 
-          # ------------------------------------------------------------------
-          # 2. Патч index.html: единый экран апгрейда v825 без перекрытия #hud,
-          #    лимит полезной ставки под 95.0%, синхронная дуга 0..chance*360°,
-          #    остановка стрелки строго на K*360 + roll*360, item_uid в инвентаре
-          # ------------------------------------------------------------------
           idx_path = Path("index.html")
           txt = idx_path.read_text(encoding="utf-8")
-
-          marker = "/* @V825:CLEAN_UPGRADE:START */"
+          marker = "/* @V825:UPGRADE_CLIENT:START */"
           if marker not in txt:
               body_close = "<" + "/body>"
               style_close = "<" + "/style>"
@@ -247,115 +85,83 @@ jobs:
               assert body_close in txt, "body close tag not found"
 
               css = (
-                  '<style id="v825-upg-css">'
-                  'body.v825-upg-open #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}'
-                  '#v6-upg,#v7-upg{display:none!important}'
+                  '<style id="v825-css">'
+                  'body.v825-open #hud{display:none!important}'
                   '#v825-upg{position:fixed;inset:0;z-index:95;display:none;flex-direction:column;'
-                  'background:#0b1022;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;'
-                  'overflow:hidden;user-select:none;-webkit-user-select:none}'
-                  '#v825-upg-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;'
-                  'padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#090d1c;'
-                  'border-bottom:1px solid rgba(255,255,255,.1)}'
-                  '#v825-upg-title{font-size:16px;font-weight:900;letter-spacing:.01em;white-space:nowrap}'
-                  '#v825-upg-right{display:flex;align-items:center;gap:8px}'
-                  '#v825-upg-bal{padding:5px 10px;border-radius:999px;background:#16203d;'
-                  'border:1px solid rgba(250,204,21,.35);color:#fde047;font-size:13px;font-weight:800;'
-                  'font-variant-numeric:tabular-nums}'
-                  '.v825-icbtn{width:32px;height:32px;border-radius:9px;border:1px solid rgba(255,255,255,.16);'
-                  'background:#16203d;color:#fff;font-size:14px;font-weight:900;padding:0;'
-                  'display:flex;align-items:center;justify-content:center}'
-                  '#v825-upg-tabs{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px 4px}'
-                  '.v825-tab{height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.12);'
-                  'background:#121a33;color:#94a3b8;font-size:13px;font-weight:800}'
-                  '.v825-tab.is-active{background:#2563eb;border-color:#3b82f6;color:#fff}'
-                  '#v825-upg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:10px 14px calc(18px + env(safe-area-inset-bottom))}'
-                  '#v825-wheel-wrap{position:relative;width:228px;height:228px;margin:6px auto 12px}'
-                  '#v825-wheel-svg{width:228px;height:228px;display:block}'
-                  '#v825-needle-wrap{position:absolute;inset:0;transform:rotate(0deg);pointer-events:none}'
-                  '#v825-needle{position:absolute;left:50%;top:2px;width:4px;height:26px;margin-left:-2px;'
-                  'border-radius:99px;background:#facc15;box-shadow:0 0 12px rgba(250,204,21,.9)}'
-                  '#v825-center{position:absolute;inset:34px;border-radius:999px;background:#0f172f;'
-                  'border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;'
-                  'align-items:center;justify-content:center;text-align:center;padding:8px}'
-                  '#v825-chance{font-size:32px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}'
-                  '#v825-metrics{margin-top:6px;display:flex;gap:8px;font-size:12px;color:#cbd5e1;font-weight:700}'
-                  '#v825-status{min-height:20px;text-align:center;font-size:13px;font-weight:800;margin-bottom:10px;color:#93c5fd}'
-                  '#v825-stake-box{background:#121a33;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;margin-bottom:12px}'
-                  '#v825-stake-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}'
-                  '#v825-stake-inp{width:92px;height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);'
-                  'background:#0b1022;color:#fff;font-size:14px;font-weight:800;text-align:center}'
-                  '#v825-stake-cap{font-size:11px;color:#94a3b8;font-weight:700}'
-                  '#v825-stake-range{width:100%;accent-color:#22c55e}'
-                  '#v825-quick{display:flex;gap:6px;margin-top:8px}'
-                  '.v825-qbtn{flex:1;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.14);'
-                  'background:#1a2547;color:#e2e8f0;font-size:12px;font-weight:800}'
-                  '#v825-roll-btn{width:100%;height:46px;border-radius:12px;border:0;'
-                  'background:linear-gradient(90deg,#22c55e,#16a34a);color:#052e16;font-size:15px;font-weight:900;margin-bottom:12px}'
-                  '#v825-roll-btn:disabled{opacity:.5}'
-                  '#v825-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}'
-                  '.v825-gift{background:#121a33;border:1.5px solid rgba(255,255,255,.1);border-radius:12px;'
-                  'padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff}'
-                  '.v825-gift.is-sel{border-color:#22c55e;background:#132924}'
-                  '.v825-gift-pic{width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:28px}'
-                  '.v825-gift-pic img{width:40px;height:40px;object-fit:contain;border-radius:8px}'
-                  '.v825-gift-name{font-size:11px;font-weight:800;text-align:center;line-height:1.2}'
-                  '.v825-gift-price{font-size:11px;color:#fde047;font-weight:800}'
-                  '#v825-inv-list{display:none;flex-direction:column;gap:8px}'
-                  '.v825-inv-card{background:#121a33;border:1px solid rgba(255,255,255,.1);border-radius:12px;'
-                  'padding:10px;display:flex;align-items:center;justify-content:space-between;gap:10px}'
-                  '.v825-inv-acts{display:flex;gap:6px}'
-                  '.v825-inv-btn{height:32px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);'
-                  'background:#1d2a4f;color:#fff;font-size:12px;font-weight:800}'
-                  '.v825-inv-btn:disabled{opacity:.45}'
-                  '#v825-fair{margin-top:10px;padding:8px 10px;border-radius:10px;background:#0f172f;'
-                  'border:1px solid rgba(255,255,255,.08);font-size:11px;color:#94a3b8;word-break:break-all;display:none}'
+                  'background:#0b1120;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;'
+                  'touch-action:pan-y;user-select:none;-webkit-user-select:none}'
+                  '#v825-top{flex:0 0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;'
+                  'background:#090e1c;border-bottom:1px solid rgba(255,255,255,.12);'
+                  'display:flex;align-items:center;justify-content:space-between;gap:8px}'
+                  '#v825-bal{font-size:14px;font-weight:900;color:#fde047;font-variant-numeric:tabular-nums}'
+                  '#v825-actions{display:flex;align-items:center;gap:6px}'
+                  '.v825-ico{height:32px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);'
+                  'background:#1e293b;color:#fff;font-size:12px;font-weight:800}'
+                  '#v825-body{flex:1 1 auto;overflow-y:auto;padding:12px 12px calc(18px + env(safe-area-inset-bottom))}'
+                  '#v825-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}'
+                  '.v825-tab{height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.14);'
+                  'background:#131c31;color:#cbd5e1;font-size:13px;font-weight:800}'
+                  '.v825-tab.active{background:#0f766e;color:#fff;border-color:#2dd4bf}'
+                  '#v825-wheel-wrap{position:relative;width:210px;height:210px;margin:8px auto 12px}'
+                  '#v825-arc{position:absolute;inset:0;border-radius:50%}'
+                  '#v825-core{position:absolute;inset:20px;border-radius:50%;background:#0f172a;'
+                  'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}'
+                  '#v825-arrow-box{position:absolute;inset:-8px;pointer-events:none;'
+                  'transition:transform 4.1s cubic-bezier(.12,.82,.18,1)}'
+                  '#v825-arrow{width:0;height:0;margin:0 auto;border-left:9px solid transparent;'
+                  'border-right:9px solid transparent;border-top:16px solid #facc15}'
+                  '#v825-meta{display:flex;justify-content:center;gap:10px;font-size:12px;color:#cbd5e1;margin-bottom:10px}'
+                  '#v825-stake-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}'
+                  '.v825-chip{height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.14);'
+                  'background:#162038;color:#fff;font-size:12px;font-weight:800}'
+                  '#v825-input{width:100%;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.18);'
+                  'background:#0f172a;color:#fff;font-size:15px;font-weight:800;text-align:center;margin-bottom:8px;box-sizing:border-box}'
+                  '#v825-roll{width:100%;height:44px;border-radius:12px;border:0;background:#10b981;color:#052e16;font-size:15px;font-weight:900}'
+                  '#v825-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}'
+                  '.v825-card{padding:10px;border-radius:12px;background:#131c31;border:1px solid rgba(255,255,255,.12);text-align:center}'
+                  '.v825-card.sel{border-color:#10b981;box-shadow:0 0 0 1px #10b981 inset}'
+                  '#v825-msg{min-height:20px;margin:8px 0 0;text-align:center;font-size:13px;font-weight:800;color:#fde047}'
+                  '#v825-fair{display:none;margin-top:8px;padding:8px;border-radius:10px;background:#0f172a;font-size:11px;color:#94a3b8;word-break:break-all}'
                   f'{style_close}\n'
               )
 
               dom = (
                   '<div id="v825-upg">'
-                  '<div id="v825-upg-top">'
-                  '<div id="v825-upg-title">Апгрейд подарков</div>'
-                  '<div id="v825-upg-right">'
-                  '<span id="v825-upg-bal">0 ⭐</span>'
-                  '<button id="v825-fair-btn" class="v825-icbtn" type="button" aria-label="Честность">✓</button>'
-                  '<button id="v825-upg-close" class="v825-icbtn" type="button" aria-label="Закрыть">✕</button>'
+                  '<div id="v825-top">'
+                  '<div id="v825-bal">0 ⭐</div>'
+                  '<div id="v825-actions">'
+                  '<button id="v825-fair-btn" class="v825-ico" type="button">Честность</button>'
+                  '<button id="v825-close" class="v825-ico" type="button" aria-label="Закрыть">✕</button>'
                   '</div></div>'
-                  '<div id="v825-upg-tabs">'
-                  '<button id="v825-tab-upg" class="v825-tab is-active" type="button">Апгрейд</button>'
+                  '<div id="v825-body">'
+                  '<div id="v825-tabs">'
+                  '<button id="v825-tab-upg" class="v825-tab active" type="button">Апгрейд</button>'
                   '<button id="v825-tab-inv" class="v825-tab" type="button">Инвентарь (0)</button>'
                   '</div>'
-                  '<div id="v825-upg-body">'
                   '<div id="v825-pane-upg">'
                   '<div id="v825-wheel-wrap">'
-                  '<svg id="v825-wheel-svg" viewBox="0 0 220 220">'
-                  '<circle cx="110" cy="110" r="96" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>'
-                  '<circle id="v825-arc" cx="110" cy="110" r="96" fill="none" stroke="#22c55e" '
-                  'stroke-width="14" stroke-linecap="butt" transform="rotate(-90 110 110)"/>'
-                  '</svg>'
-                  '<div id="v825-needle-wrap"><div id="v825-needle"></div></div>'
-                  '<div id="v825-center">'
-                  '<div id="v825-chance">50.0%</div>'
-                  '<div id="v825-metrics"><span id="v825-mult">×1.84</span><span>·</span><span id="v825-target-p">60 ⭐</span></div>'
-                  '</div></div>'
-                  '<div id="v825-status">Выберите подарок и ставку</div>'
-                  '<div id="v825-stake-box">'
+                  '<div id="v825-arc"></div>'
+                  '<div id="v825-core">'
+                  '<div id="v825-icon" style="font-size:38px">🎁</div>'
+                  '<div id="v825-pct" style="font-size:20px;font-weight:900">5.1%</div>'
+                  '<div id="v825-name" style="font-size:11px;color:#cbd5e1">Цель</div>'
+                  '</div>'
+                  '<div id="v825-arrow-box"><div id="v825-arrow"></div></div>'
+                  '</div>'
+                  '<div id="v825-meta"></div>'
+                  '<input id="v825-input" type="number" min="1" max="100" value="1" inputmode="numeric">'
                   '<div id="v825-stake-row">'
-                  '<input id="v825-stake-inp" type="number" min="1" max="100" value="15"/>'
-                  '<span id="v825-stake-cap">Макс. полезная: 61 ⭐</span>'
+                  '<button class="v825-chip" data-s="1" type="button">1 ⭐</button>'
+                  '<button class="v825-chip" data-s="25" type="button">25 ⭐</button>'
+                  '<button class="v825-chip" data-s="50" type="button">50 ⭐</button>'
+                  '<button class="v825-chip" data-s="max" type="button">MAX</button>'
                   '</div>'
-                  '<input id="v825-stake-range" type="range" min="1" max="100" value="15"/>'
-                  '<div id="v825-quick">'
-                  '<button class="v825-qbtn" type="button" data-q="min">MIN</button>'
-                  '<button class="v825-qbtn" type="button" data-q="25">25%</button>'
-                  '<button class="v825-qbtn" type="button" data-q="50">50%</button>'
-                  '<button class="v825-qbtn" type="button" data-q="max">MAX</button>'
-                  '</div></div>'
-                  '<button id="v825-roll-btn" type="button">Крутить апгрейд</button>'
-                  '<div id="v825-grid"></div>'
+                  '<button id="v825-roll" type="button">Крутить</button>'
+                  '<div id="v825-msg"></div>'
                   '<div id="v825-fair"></div>'
+                  '<div id="v825-grid"></div>'
                   '</div>'
-                  '<div id="v825-inv-list"></div>'
+                  '<div id="v825-pane-inv" style="display:none"></div>'
                   '</div></div>\n'
               )
 
@@ -364,385 +170,129 @@ jobs:
             if (window.__v825UpgLoaded) return;
             window.__v825UpgLoaded = 1;
 
-            const EDGE = 0.92;
-            const MIN_CHANCE = 0.01;
-            const MAX_CHANCE = 0.95;
-            const MIN_STAKE = 1;
-            const HARD_MAX_STAKE = 100;
-            const CIRC = 2 * Math.PI * 96;
+            const UPG_MIN = 1;
+            const UPG_MAX = 100;
+            const UPG_EDGE = 0.92;
 
-            const DEFAULT_GIFTS = [
-              { gid: "5170233102089322756", name: "Мишка", price: 18, emoji: "🧸", image: "" },
-              { gid: "5170145012310081615", name: "Сердце", price: 18, emoji: "💝", image: "" },
-              { gid: "5170250947678437525", name: "Коробка", price: 30, emoji: "🎁", image: "" },
-              { gid: "5168103777563050263", name: "Роза", price: 30, emoji: "🌹", image: "" },
-              { gid: "5170144170496491616", name: "Торт", price: 60, emoji: "🎂", image: "" },
-              { gid: "5170314324215857265", name: "Букет", price: 60, emoji: "💐", image: "" },
-              { gid: "5170564780938756245", name: "Ракета", price: 60, emoji: "🚀", image: "" },
-              { gid: "6028601630662853006", name: "Шампанское", price: 60, emoji: "🍾", image: "" },
-              { gid: "5170690322832818290", name: "Кольцо", price: 120, emoji: "💍", image: "" },
-              { gid: "5170521118301225164", name: "Бриллиант", price: 120, emoji: "💎", image: "" },
-              { gid: "5168043875654172773", name: "Кубок", price: 120, emoji: "🏆", image: "" }
+            const DEFAULT_CATALOG = [
+              { id: "5170233102089322756", name: "Мишка", price: 18, emoji: "🧸" },
+              { id: "5170145012310081615", name: "Сердечко", price: 18, emoji: "💝" },
+              { id: "5168103777563050263", name: "Роза", price: 30, emoji: "🌹" },
+              { id: "5170250947678437525", name: "Подарок", price: 30, emoji: "🎁" },
+              { id: "5170144170496491616", name: "Торт", price: 60, emoji: "🎂" },
+              { id: "6028601630662853006", name: "Шампанское", price: 60, emoji: "🍾" },
+              { id: "5170314324215857265", name: "Букет", price: 60, emoji: "💐" },
+              { id: "5170564780938756245", name: "Ракета", price: 60, emoji: "🚀" },
+              { id: "5170690322832818290", name: "Кольцо", price: 120, emoji: "💍" },
+              { id: "5168043875654172773", name: "Кубок", price: 120, emoji: "🏆" },
+              { id: "5170521118301225164", name: "Бриллиант", price: 120, emoji: "💎" }
             ];
 
             const U = {
-              open: false,
+              catalog: DEFAULT_CATALOG.slice(),
+              selId: DEFAULT_CATALOG[0].id,
+              stake: 1,
               spinning: false,
-              gifts: DEFAULT_GIFTS.slice(),
-              selGid: DEFAULT_GIFTS[4].gid,
-              stake: 15,
-              lastFair: null,
-              finishTimer: 0,
-              pendingResult: null
+              angle: 0,
+              inv: [],
+              stars: 0,
+              lastProof: null
             };
 
-            function initDataStr() {
-              try {
-                if (typeof tg !== "undefined" && tg && tg.initData) return tg.initData;
-              } catch (_) {}
-              return "";
-            }
-
-            function getStars() {
-              try {
-                if (typeof state !== "undefined" && typeof state.stars === "number") return Math.max(0, Math.floor(state.stars));
-              } catch (_) {}
-              return 0;
-            }
-
-            function getInv() {
-              try {
-                if (typeof state !== "undefined" && Array.isArray(state.inv)) return state.inv;
-              } catch (_) {}
-              return [];
-            }
-
-            function syncLocalState(stars, inv) {
-              try {
-                if (typeof state !== "undefined") {
-                  if (typeof stars === "number") state.stars = Math.max(0, Math.floor(stars));
-                  if (Array.isArray(inv)) state.inv = inv;
-                  if (typeof saveState === "function") saveState();
-                }
-                if (typeof updateHud === "function") updateHud();
-              } catch (_) {}
+            function currentGift() {
+              return U.catalog.find((g) => String(g.id) === String(U.selId)) || U.catalog[0];
             }
 
             function maxUsefulStake(price) {
-              return Math.min(HARD_MAX_STAKE, Math.max(MIN_STAKE, Math.floor((MAX_CHANCE * price) / EDGE)));
+              return Math.max(UPG_MIN, Math.min(UPG_MAX, Math.floor((0.95 * price) / UPG_EDGE)));
             }
 
-            function currentGift() {
-              return U.gifts.find((g) => String(g.gid) === String(U.selGid)) || U.gifts[0];
+            function calcChance(stake, price) {
+              return Math.min(0.95, Math.max(0.01, (stake / Math.max(1, price)) * UPG_EDGE));
             }
 
-            function clampStake(val, price) {
-              const cap = maxUsefulStake(price);
-              const n = Math.round(Number(val) || MIN_STAKE);
-              return Math.min(cap, Math.max(MIN_STAKE, n));
-            }
-
-            function renderHeaderAndInvCount() {
-              document.getElementById("v825-upg-bal").textContent = getStars() + " ⭐";
-              document.getElementById("v825-tab-inv").textContent = "Инвентарь (" + getInv().length + ")";
-            }
-
-            function renderMetrics() {
-              const g = currentGift();
-              const cap = maxUsefulStake(g.price);
-              U.stake = clampStake(U.stake, g.price);
-              const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (U.stake / g.price) * EDGE));
-              const mult = (g.price / U.stake).toFixed(2);
-
-              document.getElementById("v825-chance").textContent = (chance * 100).toFixed(1) + "%";
-              document.getElementById("v825-mult").textContent = "×" + mult;
-              document.getElementById("v825-target-p").textContent = g.price + " ⭐";
-
-              const arc = document.getElementById("v825-arc");
-              arc.setAttribute("stroke-dasharray", (CIRC * chance).toFixed(2) + " " + CIRC.toFixed(2));
-
-              const inp = document.getElementById("v825-stake-inp");
-              const rng = document.getElementById("v825-stake-range");
-              inp.max = String(cap);
-              inp.value = String(U.stake);
-              rng.max = String(cap);
-              rng.value = String(U.stake);
-              document.getElementById("v825-stake-cap").textContent = "Макс. полезная: " + cap + " ⭐";
-              renderHeaderAndInvCount();
-            }
-
-            function makeGiftIcon(g) {
-              const box = document.createElement("div");
-              box.className = "v825-gift-pic";
-              if (g.image) {
-                const img = document.createElement("img");
-                img.src = g.image;
-                img.alt = g.name || "";
-                img.onerror = () => { box.textContent = g.emoji || "🎁"; };
-                box.appendChild(img);
-              } else {
-                box.textContent = g.emoji || "🎁";
-              }
-              return box;
-            }
-
-            function renderGrid() {
-              const grid = document.getElementById("v825-grid");
-              grid.innerHTML = "";
-              U.gifts.forEach((g) => {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "v825-gift" + (String(g.gid) === String(U.selGid) ? " is-sel" : "");
-                btn.appendChild(makeGiftIcon(g));
-                const nm = document.createElement("div");
-                nm.className = "v825-gift-name";
-                nm.textContent = g.name;
-                const pr = document.createElement("div");
-                pr.className = "v825-gift-price";
-                pr.textContent = g.price + " ⭐";
-                btn.appendChild(nm);
-                btn.appendChild(pr);
-                btn.onclick = () => {
-                  if (U.spinning) return;
-                  U.selGid = g.gid;
-                  renderGrid();
-                  renderMetrics();
-                };
-                grid.appendChild(btn);
-              });
-            }
-
-            function renderInv() {
-              const list = document.getElementById("v825-inv-list");
-              list.innerHTML = "";
-              const inv = getInv();
-              renderHeaderAndInvCount();
-              if (!inv.length) {
-                const empty = document.createElement("div");
-                empty.style.cssText = "text-align:center;color:#94a3b8;font-size:13px;padding:24px 0;font-weight:700";
-                empty.textContent = "Инвентарь пока пуст";
-                list.appendChild(empty);
-                return;
-              }
-              inv.forEach((raw, idx) => {
-                const item = typeof raw === "object" && raw
-                  ? raw
-                  : { uid: String(idx), gid: String(raw), name: "Подарок", price: 18, emoji: "🎁" };
-                const card = document.createElement("div");
-                card.className = "v825-inv-card";
-                const left = document.createElement("div");
-                left.style.cssText = "display:flex;align-items:center;gap:8px";
-                left.appendChild(makeGiftIcon(item));
-                const meta = document.createElement("div");
-                const t1 = document.createElement("div");
-                t1.style.cssText = "font-size:13px;font-weight:800";
-                t1.textContent = item.name || ("Gift " + item.gid);
-                const t2 = document.createElement("div");
-                t2.style.cssText = "font-size:12px;color:#fde047;font-weight:700";
-                t2.textContent = (item.price || 18) + " ⭐";
-                meta.appendChild(t1);
-                meta.appendChild(t2);
-                left.appendChild(meta);
-
-                const acts = document.createElement("div");
-                acts.className = "v825-inv-acts";
-                const sell = document.createElement("button");
-                sell.type = "button";
-                sell.className = "v825-inv-btn";
-                sell.textContent = "Продать";
-                sell.onclick = async () => {
-                  sell.disabled = true;
-                  try {
-                    const r = await fetch("/api/inv/sell", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        initData: initDataStr(),
-                        item_uid: item.uid,
-                        gid: item.gid,
-                        index: idx
-                      })
-                    });
-                    const d = await r.json();
-                    if (d && d.ok) {
-                      syncLocalState(d.stars, d.inv);
-                      renderInv();
-                    } else {
-                      sell.disabled = false;
-                    }
-                  } catch (_) {
-                    sell.disabled = false;
-                  }
-                };
-
-                const wd = document.createElement("button");
-                wd.type = "button";
-                wd.className = "v825-inv-btn";
-                wd.textContent = "Вывести";
-                wd.onclick = async () => {
-                  wd.disabled = true;
-                  try {
-                    const r = await fetch("/api/request", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        initData: initDataStr(),
-                        type: "gift",
-                        item_uid: item.uid,
-                        gid: item.gid,
-                        index: idx
-                      })
-                    });
-                    const d = await r.json();
-                    if (d && d.ok) {
-                      syncLocalState(d.stars, d.inv);
-                      renderInv();
-                    } else {
-                      wd.disabled = false;
-                    }
-                  } catch (_) {
-                    wd.disabled = false;
-                  }
-                };
-
-                acts.appendChild(sell);
-                acts.appendChild(wd);
-                card.appendChild(left);
-                card.appendChild(acts);
-                list.appendChild(card);
-              });
-            }
-
-            function finishSpin() {
-              clearTimeout(U.finishTimer);
-              const d = U.pendingResult;
-              U.pendingResult = null;
-              U.spinning = false;
-              document.getElementById("v825-roll-btn").disabled = false;
-              if (!d) return;
-              syncLocalState(d.stars, d.inv);
-              renderHeaderAndInvCount();
-              renderInv();
-              const st = document.getElementById("v825-status");
-              if (d.win) {
-                st.style.color = "#4ade80";
-                st.textContent = "Победа! Подарок добавлен в инвентарь";
-              } else {
-                st.style.color = "#f87171";
-                st.textContent = "Не повезло (roll: " + (Number(d.roll || 0) * 100).toFixed(2) + "%)";
-              }
-              U.lastFair = d;
-              const fair = document.getElementById("v825-fair");
-              if (fair && fair.style.display === "block") {
-                fair.textContent =
-                  "nonce=" + (d.nonce ?? "-") +
-                  " | roll=" + Number(d.roll ?? 0).toFixed(6) +
-                  " | commit=" + (d.commit || d.hash || "-");
-              }
-            }
-
-            async function doRoll() {
-              if (U.spinning) return;
-              const g = currentGift();
-              const stake = clampStake(U.stake, g.price);
-              if (getStars() < stake) {
-                const st = document.getElementById("v825-status");
-                st.style.color = "#f87171";
-                st.textContent = "Недостаточно звёзд";
-                return;
-              }
-              U.spinning = true;
-              const btn = document.getElementById("v825-roll-btn");
-              btn.disabled = true;
-              const st = document.getElementById("v825-status");
-              st.style.color = "#93c5fd";
-              st.textContent = "Проверяем бросок на сервере...";
-
-              const reqId = "u825_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+            function syncFromState() {
               try {
-                const r = await fetch("/api/upgrade/roll", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    initData: initDataStr(),
-                    gid: g.gid,
-                    stake: stake,
-                    reqId: reqId
-                  })
-                });
-                const d = await r.json();
-                if (!d || !d.ok) {
-                  U.spinning = false;
-                  btn.disabled = false;
-                  st.style.color = "#f87171";
-                  st.textContent = (d && d.error) ? ("Ошибка: " + d.error) : "Ошибка запроса";
-                  return;
+                if (typeof state !== "undefined" && state) {
+                  U.stars = Number(state.stars || 0);
+                  if (Array.isArray(state.inv)) U.inv = state.inv.slice();
                 }
+              } catch (_) {}
+            }
 
-                const chance = Number(d.chance || 0.5);
-                const serverRoll = typeof d.roll === "number"
-                  ? Math.min(0.999999, Math.max(0, d.roll))
-                  : (d.win ? chance * 0.5 : Math.min(0.999, chance + (1 - chance) * 0.5));
-                const targetDeg = 5 * 360 + serverRoll * 360;
-                const nw = document.getElementById("v825-needle-wrap");
-                const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            function renderAll() {
+              const g = currentGift();
+              const maxS = maxUsefulStake(g.price);
+              U.stake = Math.max(UPG_MIN, Math.min(maxS, Math.floor(Number(U.stake) || 1)));
+              const chance = calcChance(U.stake, g.price);
+              const mult = (g.price / U.stake).toFixed(2);
+              const deg = (chance * 360).toFixed(2);
 
-                U.pendingResult = d;
-                nw.style.transition = "none";
-                nw.style.transform = "rotate(0deg)";
-                void nw.offsetWidth;
+              document.getElementById("v825-bal").textContent = Math.floor(U.stars) + " ⭐";
+              document.getElementById("v825-tab-inv").textContent = "Инвентарь (" + U.inv.length + ")";
+              document.getElementById("v825-icon").textContent = g.emoji || "🎁";
+              document.getElementById("v825-pct").textContent = (chance * 100).toFixed(1) + "%";
+              document.getElementById("v825-name").textContent = g.name + " · " + g.price + " ⭐";
+              document.getElementById("v825-arc").style.background =
+                "conic-gradient(#10b981 0deg " + deg + "deg, #1e293b " + deg + "deg 360deg)";
+              document.getElementById("v825-meta").textContent =
+                "Множитель ×" + mult + " · Макс. полезная ставка: " + maxS + " ⭐";
+              const inp = document.getElementById("v825-input");
+              inp.max = String(maxS);
+              inp.value = String(U.stake);
+              document.getElementById("v825-roll").textContent = "Крутить за " + U.stake + " ⭐";
 
-                if (reduced) {
-                  nw.style.transform = "rotate(" + (serverRoll * 360).toFixed(2) + "deg)";
-                  finishSpin();
-                } else {
-                  nw.style.transition = "transform 4.1s cubic-bezier(0.12, 0.85, 0.14, 1)";
-                  nw.style.transform = "rotate(" + targetDeg.toFixed(2) + "deg)";
-                  const onEnd = () => {
-                    nw.removeEventListener("transitionend", onEnd);
-                    finishSpin();
-                  };
-                  nw.addEventListener("transitionend", onEnd);
-                  U.finishTimer = setTimeout(finishSpin, 4300);
-                }
-              } catch (_) {
-                U.spinning = false;
-                btn.disabled = false;
-                st.style.color = "#f87171";
-                st.textContent = "Нет связи с сервером";
+              const grid = document.getElementById("v825-grid");
+              grid.innerHTML = U.catalog.map((item) => {
+                const cls = String(item.id) === String(g.id) ? "v825-card sel" : "v825-card";
+                return '<button type="button" class="' + cls + '" data-gid="' + item.id + '">' +
+                  '<div style="font-size:26px">' + (item.emoji || "🎁") + '</div>' +
+                  '<div style="font-size:12px;font-weight:800;color:#fff;margin-top:4px">' + item.name + '</div>' +
+                  '<div style="font-size:11px;color:#fde047;margin-top:2px">' + item.price + ' ⭐</div>' +
+                  '</button>';
+              }).join("");
+
+              const invPane = document.getElementById("v825-pane-inv");
+              if (!U.inv.length) {
+                invPane.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 0;font-size:13px">Инвентарь пуст</div>';
+              } else {
+                invPane.innerHTML = U.inv.map((entry, idx) => {
+                  const uid = typeof entry === "object" && entry.uid ? entry.uid : String(idx);
+                  const gid = typeof entry === "object" ? entry.gid : String(entry);
+                  const meta = U.catalog.find((x) => String(x.id) === String(gid)) || { name: gid, price: 18, emoji: "🎁" };
+                  return '<div class="v825-card" style="margin-bottom:8px;text-align:left">' +
+                    '<div style="font-size:13px;font-weight:800;margin-bottom:6px">' +
+                    (meta.emoji || "🎁") + " " + meta.name + ' · ' + meta.price + ' ⭐</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+                    '<button type="button" class="v825-chip" data-sell="' + uid + '" data-gid="' + gid + '">Продать (' + meta.price + ' ⭐)</button>' +
+                    '<button type="button" class="v825-chip" data-wd="' + uid + '" data-gid="' + gid + '">Вывести</button>' +
+                    '</div></div>';
+                }).join("");
               }
             }
 
             async function loadCatalog() {
               try {
-                const r = await fetch("/api/upgrade/catalog");
-                if (!r.ok) return;
-                const d = await r.json();
-                if (d && Array.isArray(d.gifts) && d.gifts.length) {
-                  U.gifts = d.gifts.filter((x) => x && x.gid && x.price > 0);
-                  if (!U.gifts.some((x) => String(x.gid) === String(U.selGid))) {
-                    U.selGid = U.gifts[0].gid;
-                  }
-                  renderGrid();
-                  renderMetrics();
-                }
+                const res = await fetch("/api/upgrade/catalog", { method: "GET" });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (Array.isArray(data.gifts) && data.gifts.length) U.catalog = data.gifts;
+                if (typeof data.stars === "number") U.stars = data.stars;
+                if (Array.isArray(data.inv)) U.inv = data.inv;
+                renderAll();
               } catch (_) {}
             }
 
             function openUpgrade() {
-              U.open = true;
-              document.body.classList.add("v825-upg-open");
+              syncFromState();
+              document.body.classList.add("v825-open");
               document.getElementById("v825-upg").style.display = "flex";
-              renderGrid();
-              renderMetrics();
-              renderInv();
+              renderAll();
               loadCatalog();
             }
 
             function closeUpgrade() {
-              if (U.pendingResult) finishSpin();
-              U.open = false;
-              document.body.classList.remove("v825-upg-open");
+              document.body.classList.remove("v825-open");
               document.getElementById("v825-upg").style.display = "none";
             }
 
@@ -751,58 +301,115 @@ jobs:
             window.openUpgradeV7 = openUpgrade;
             window.openUpgrade = openUpgrade;
 
-            document.getElementById("v825-upg-close").onclick = closeUpgrade;
-            document.getElementById("v825-roll-btn").onclick = doRoll;
-            document.getElementById("v825-fair-btn").onclick = () => {
-              const el = document.getElementById("v825-fair");
-              const open = el.style.display !== "block";
-              el.style.display = open ? "block" : "none";
-              if (open && U.lastFair) {
-                el.textContent =
-                  "nonce=" + (U.lastFair.nonce ?? "-") +
-                  " | roll=" + Number(U.lastFair.roll ?? 0).toFixed(6) +
-                  " | commit=" + (U.lastFair.commit || U.lastFair.hash || "-");
-              } else if (open) {
-                el.textContent = "Сделайте бросок, чтобы увидеть commit, nonce и точный roll.";
+            async function doRoll() {
+              if (U.spinning) return;
+              const g = currentGift();
+              const msg = document.getElementById("v825-msg");
+              if (U.stars < U.stake) {
+                msg.textContent = "Недостаточно звёзд";
+                return;
               }
-            };
+              U.spinning = true;
+              document.getElementById("v825-roll").disabled = true;
+              msg.textContent = "Крутим...";
+              const reqId = Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+              const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
+              try {
+                const res = await fetch("/api/upgrade/roll", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ initData, gid: g.id, stake: U.stake, reqId })
+                });
+                const data = await res.json();
+                if (!data || !data.ok) {
+                  msg.textContent = (data && data.error) || "Ошибка запроса";
+                  U.spinning = false;
+                  document.getElementById("v825-roll").disabled = false;
+                  return;
+                }
+                const chance = Number(data.chance || calcChance(U.stake, g.price));
+                const rollVal = typeof data.roll === "number"
+                  ? Math.max(0, Math.min(0.999999, data.roll))
+                  : (data.win ? chance * 0.5 : chance + (1 - chance) * 0.5);
+                const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                const box = document.getElementById("v825-arrow-box");
+                const target = (Math.floor(U.angle / 360) + 5) * 360 + rollVal * 360;
+                U.angle = target;
+                box.style.transition = reduce ? "none" : "transform 4.1s cubic-bezier(.12,.82,.18,1)";
+                box.style.transform = "rotate(" + target.toFixed(2) + "deg)";
 
-            document.getElementById("v825-tab-upg").onclick = () => {
-              document.getElementById("v825-tab-upg").classList.add("is-active");
-              document.getElementById("v825-tab-inv").classList.remove("is-active");
-              document.getElementById("v825-pane-upg").style.display = "block";
-              document.getElementById("v825-inv-list").style.display = "none";
-            };
-            document.getElementById("v825-tab-inv").onclick = () => {
-              document.getElementById("v825-tab-inv").classList.add("is-active");
-              document.getElementById("v825-tab-upg").classList.remove("is-active");
-              document.getElementById("v825-pane-upg").style.display = "none";
-              document.getElementById("v825-inv-list").style.display = "flex";
-              renderInv();
-            };
+                let done = false;
+                const finish = () => {
+                  if (done) return;
+                  done = true;
+                  U.spinning = false;
+                  document.getElementById("v825-roll").disabled = false;
+                  if (typeof data.stars === "number") U.stars = data.stars;
+                  if (Array.isArray(data.inv)) U.inv = data.inv;
+                  else if (data.win) U.inv.push(data.item || { uid: reqId, gid: g.id, name: g.name, price: g.price });
+                  U.lastProof = { roll: rollVal, hash: data.hash || "", seed: data.serverSeed || data.seed || "", nonce: data.nonce };
+                  try {
+                    if (typeof state !== "undefined" && state) {
+                      state.stars = U.stars;
+                      state.inv = U.inv.slice();
+                      if (typeof saveState === "function") saveState();
+                    }
+                  } catch (_) {}
+                  msg.textContent = data.win ? ("Выигрыш: " + g.name + " добавлен в инвентарь") : "Не повезло в этот раз";
+                  renderAll();
+                };
+                if (reduce) finish();
+                else {
+                  box.addEventListener("transitionend", finish, { once: true });
+                  setTimeout(finish, 4350);
+                }
+              } catch (_) {
+                msg.textContent = "Ошибка соединения";
+                U.spinning = false;
+                document.getElementById("v825-roll").disabled = false;
+              }
+            }
 
-            document.getElementById("v825-stake-inp").addEventListener("input", (e) => {
-              U.stake = e.target.value;
-              renderMetrics();
+            document.addEventListener("click", (e) => {
+              const el = e.target && e.target.closest ? e.target.closest("button") : null;
+              if (!el) return;
+              if (el.id === "v825-close") closeUpgrade();
+              else if (el.id === "v825-roll") doRoll();
+              else if (el.id === "v825-tab-upg") {
+                el.classList.add("active");
+                document.getElementById("v825-tab-inv").classList.remove("active");
+                document.getElementById("v825-pane-upg").style.display = "block";
+                document.getElementById("v825-pane-inv").style.display = "none";
+              } else if (el.id === "v825-tab-inv") {
+                el.classList.add("active");
+                document.getElementById("v825-tab-upg").classList.remove("active");
+                document.getElementById("v825-pane-upg").style.display = "none";
+                document.getElementById("v825-pane-inv").style.display = "block";
+              } else if (el.id === "v825-fair-btn") {
+                const box = document.getElementById("v825-fair");
+                box.style.display = box.style.display === "block" ? "none" : "block";
+                box.textContent = U.lastProof
+                  ? ("roll=" + U.lastProof.roll.toFixed(6) + " · hash=" + U.lastProof.hash + " · seed=" + U.lastProof.seed)
+                  : "Сделай первый бросок, чтобы увидеть seed, hash и roll.";
+              } else if (el.dataset.gid && !el.dataset.sell && !el.dataset.wd) {
+                U.selId = el.dataset.gid;
+                renderAll();
+              } else if (el.dataset.s) {
+                const g = currentGift();
+                U.stake = el.dataset.s === "max" ? maxUsefulStake(g.price) : Number(el.dataset.s);
+                renderAll();
+              }
             });
-            document.getElementById("v825-stake-range").addEventListener("input", (e) => {
-              U.stake = e.target.value;
-              renderMetrics();
-            });
-            document.querySelectorAll("#v825-quick .v825-qbtn").forEach((b) => {
-              b.onclick = () => {
-                const cap = maxUsefulStake(currentGift().price);
-                const q = b.getAttribute("data-q");
-                if (q === "min") U.stake = MIN_STAKE;
-                else if (q === "25") U.stake = Math.round(cap * 0.25);
-                else if (q === "50") U.stake = Math.round(cap * 0.5);
-                else if (q === "max") U.stake = cap;
-                renderMetrics();
-              };
+
+            document.addEventListener("input", (e) => {
+              if (e.target && e.target.id === "v825-input") {
+                U.stake = Number(e.target.value || 1);
+                renderAll();
+              }
             });
           })();'''
 
-              block = css + dom + "<script>\n" + marker + "\n" + js + "\n/* @V825:CLEAN_UPGRADE:END */\n" + script_close + "\n"
+              block = css + dom + "<script>\n" + marker + "\n" + js + "\n/* @V825:UPGRADE_CLIENT:END */\n" + script_close + "\n"
               txt = txt.replace(body_close, block + body_close, 1)
               idx_path.write_text(txt, encoding="utf-8")
 
@@ -838,7 +445,8 @@ jobs:
       - name: Commit updated files
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@github.com"
-          git add -A bot.py index.html
-          git diff --cached --quiet || git commit -m "Install v825 upgrade system (HMAC roll, item_uid, clean UI)"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add index.html
+          if [ -f bot.py ]; then git add bot.py; fi
+          git diff --cached --quiet || git commit -m "Install v825 Upgrade system (useful stake cap, server roll, top header)"
           git push
