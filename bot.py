@@ -4704,7 +4704,6 @@ def cmd_sendall(message):
 
         try:
             with ThreadPoolExecutor(max_workers=24) as pool:
-                futs = [pool.submit(_task, u) for u in uids]
                 fut_map = {pool.submit(_task, u): u for u in uids}
                 for f in as_completed(fut_map):
                     res = f.result()
