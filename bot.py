@@ -1081,7 +1081,7 @@ def _claim_id_json(key):
         return True
 
 def _claim_req_once(uid, data, scope):  # v807: idempotent reqId
-    if LEDGER_500 is None or not isinstance(data, dict):
+    if not isinstance(data, dict):
         return True
     raw = str(data.get("reqId") or "").strip()[:64]
     if not raw:
@@ -1920,11 +1920,11 @@ def cb_requests(c):
             parts = d.split("_")
             uid = parts[2]
             with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
+                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
+                rids = [r["id"] for r in _removed_gifts]
             for rid in rids:
-                with LOCK:
-                    _greq = next((r for r in REQUESTS if r.get("id") == rid), None)
-                if _greq:
+                _greq = next((r for r in _removed_gifts if r.get("id") == rid), None)
+                if _greq and d.startswith("gft_ok_"):
                     log_withdraw(uid, _greq.get("name") or "", int(_greq.get("stars", 0) or 0))
                 remove_request(rid)
             if d.startswith("gft_ok_"):
@@ -1938,8 +1938,8 @@ def cb_requests(c):
                     pass
             else:
                 try:
-                    for _r_back in list(REQUESTS):
-                        if _r_back.get("uid") == uid and _r_back.get("type") == "gift":
+                    for _r_back in _removed_gifts:
+                        if _r_back.get("type") == "gift":
                             _gid_back = _r_back.get("id_gift") or _r_back.get("gid")
                             if _gid_back:
                                 grant_to(uid, "gift", _gid_back)
@@ -3829,8 +3829,8 @@ def qprog(uid, kind, val=1, mode="inc"):
                 p = PLAYERS.get(uid)
                 if p:
                     p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS
-                _quests_save(uid, st)
-                save_players()
+            _quests_save(uid, st)
+            save_players()
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
