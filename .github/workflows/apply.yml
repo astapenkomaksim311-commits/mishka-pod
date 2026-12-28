@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Lock /sendall with OS fcntl.flock and 180s content dedup
+      - name: Remove duplicate pool.submit in cmd_sendall
         run: |
           python - <<'PY'
           import py_compile
@@ -30,57 +30,19 @@ jobs:
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          anchor = "    _load_all_users()\n    with _ALL_USERS_LOCK:\n        uids = sorted(ALL_USERS)"
-          if anchor not in b:
-              raise RuntimeError("Pattern not found: _load_all_users in cmd_sendall")
-
-          guard = "\n".join([
-              "    import fcntl as _bc_fcntl",
-              "    os.makedirs('/data', exist_ok=True)",
-              "    _lock_fd = open('/data/bc_send.lock', 'a+')",
-              "    try:",
-              "        _bc_fcntl.flock(_lock_fd.fileno(), _bc_fcntl.LOCK_EX)",
-              "        _content_raw = f'{src_chat_id}:{src_msg_id}:{text_body.strip()}:{only_new}'",
-              "        _content_sig = hashlib.sha256(_content_raw.encode('utf-8')).hexdigest()",
-              "        _now_ts = time.time()",
-              "        _ded = load_json('/data/bc_dedup.json', {})",
-              "        if not isinstance(_ded, dict):",
-              "            _ded = {}",
-              "        if _now_ts - float(_ded.get(_content_sig, 0) or 0) < 180.0:",
-              "            with _BC_LOCK:",
-              "                _BC_RUNNING = False",
-              "            return",
-              "        _ded = {k: v for k, v in _ded.items() if _now_ts - float(v or 0) < 600.0}",
-              "        _ded[_content_sig] = _now_ts",
-              "        save_json('/data/bc_dedup.json', _ded)",
-              "    finally:",
-              "        try:",
-              "            _bc_fcntl.flock(_lock_fd.fileno(), _bc_fcntl.LOCK_UN)",
-              "            _lock_fd.close()",
-              "        except Exception:",
-              "            pass",
-              "",
-          ])
-
-          if "_bc_fcntl.flock" not in b:
-              b = b.replace(anchor, guard + anchor, 1)
-
-          # Дедуплицируем итоговый список uids через set и отбрасываем пустые/нечисловые ID
-          b = b.replace(
-              "        uids = sorted(ALL_USERS)",
-              "        uids = sorted({str(u).strip() for u in ALL_USERS if str(u).strip().isdigit() and int(str(u).strip()) > 0})",
-              1,
-          )
+          dup_line = "                futs = [pool.submit(_task, u) for u in uids]\n"
+          if dup_line in b:
+              b = b.replace(dup_line, "", 1)
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print("OK | fcntl.flock broadcast lock compiled")
+          print("OK | duplicate pool.submit removed")
           PY
 
-      - name: Commit broadcast flock fix
+      - name: Commit duplicate broadcast fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py
-          git diff --cached --quiet || git commit -m "fix(bot): lock /sendall with fcntl.flock and 180s content dedup"
+          git diff --cached --quiet || git commit -m "fix(bot): remove duplicate pool.submit in /sendall"
           git push
