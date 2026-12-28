@@ -10270,544 +10270,261 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   window.openCases = window.openCases500;
 })();
 </script>
-<!-- @V860:DICE:START -->
-<style id="v860-dice-css">
-#v860-dice{position:fixed;inset:0;z-index:9997;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,#1d2559 0%,#090e21 56%,#050814 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
-#v860-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(7,11,26,.92);border-bottom:1px solid rgba(142,182,255,.16)}
-#v860-bal{padding:5px 11px;border-radius:999px;background:#141e3c;border:1px solid rgba(250,204,21,.4);color:#fde047;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
-#v860-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 14px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-width:430px;width:100%;margin:0 auto}
-#v860-body>*{flex-shrink:0}
-.v860-arena{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px 10px;border-radius:18px;background:linear-gradient(160deg,rgba(20,30,62,.94),rgba(8,12,26,.96));border:1px solid rgba(167,139,250,.3)}
-.v860-arena.win{border-color:#2ff5b2;box-shadow:0 0 22px rgba(47,245,178,.28)}
-.v860-arena.lose{border-color:#fb7185;box-shadow:0 0 18px rgba(251,113,133,.2)}
-.v860-pair{display:flex;justify-content:center;gap:8px;margin:6px 0}
-.v860-die{width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#ffffff,#dbe4f0);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.42),inset 0 2px 0 #fff}
-.v860-die.bot{background:linear-gradient(145deg,#e2e8f0,#94a3b8)}
-.v860-die.roll{animation:v860Roll .14s linear infinite}
-@keyframes v860Roll{0%{transform:rotate(-11deg) scale(.93)}50%{transform:rotate(11deg) scale(1.06)}100%{transform:rotate(-11deg) scale(.93)}}
-.v860-pip{width:8px;height:8px;border-radius:50%;background:#0f172a;align-self:center;justify-self:center;opacity:0}
-.v860-pip.on{opacity:1}
-.v860-pip.red{background:#dc2626}
-.v860-card{border-radius:15px;padding:10px;background:rgba(13,20,42,.92);border:1px solid rgba(142,182,255,.18);display:flex;flex-direction:column;gap:8px}
-.v860-row{display:flex;align-items:center;gap:5px}
-.v860-mini{height:32px;padding:0 8px;border-radius:9px;border:1px solid rgba(142,182,255,.22);background:#152042;color:#e2e8f0;font-size:11px;font-weight:900;touch-action:manipulation}
-.v860-mini.on{border-color:#2ff5b2;background:rgba(47,245,178,.18);color:#ecfeff}
-#v860-bet{flex:1;min-width:68px;height:38px;border-radius:10px;border:1px solid rgba(142,182,255,.28);background:#070c1e;color:#fff;font-size:18px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
-.v860-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-#v860-go{width:100%;height:48px;border-radius:14px;border:0;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px rgba(99,102,241,.42);touch-action:manipulation}
-#v860-go:disabled{opacity:.5}
-#v860-more{border:1px solid rgba(255,255,255,.12);border-radius:13px;background:#0d142a;padding:6px 10px}
-#v860-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:3px 0}
-#v860-more>summary::-webkit-details-marker{display:none}
-.v860-tlist{max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.v860-titem{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#10172e;color:#cbd5e1;font-size:11px;text-align:left}
-.v860-titem.on{border-color:#fde047;background:rgba(120,82,14,.32);color:#fef08a}
-.v860-hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#10172e;color:#e2e8f0;font-size:11px;font-variant-numeric:tabular-nums;text-align:left}
-.v860-hrow.win{border-color:rgba(47,245,178,.4);background:rgba(20,83,45,.28)}
-@media (prefers-reduced-motion:reduce){.v860-die.roll{animation:none!important}}
-#v860-tlist,#v860-tsearch,#v860-tcat{display:none!important}#v861-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}#v861-auto{width:100%;height:34px;border-radius:10px;border:1px solid rgba(47,245,178,.35);background:rgba(16,185,129,.16);color:#a7f3d0;font-size:11px;font-weight:900;touch-action:manipulation}#v861-auto.on{background:rgba(244,63,94,.24);border-color:#fb7185;color:#fecdd3}#v861-extra{margin-top:6px;text-align:center;font-size:10px;color:#93a8cf;font-variant-numeric:tabular-nums}</style>
-<div id="v860-dice" role="dialog" aria-modal="true" aria-label="Кости ×2">
-  <div id="v860-top">
-    <b>🎲 Кости ×2</b>
-    <div style="display:flex;align-items:center;gap:8px">
-      <span id="v860-bal">0 ⭐</span>
-      <button id="v860-close" class="v827-ibtn" type="button" aria-label="Закрыть">✕</button>
-    </div>
-  </div>
-  <div id="v860-body">
-    <div id="v860-arena" class="v860-arena">
-      <div style="text-align:center">
-        <div style="font-size:11px;color:#93a8cf">Твои кости</div>
-        <div class="v860-pair"><div id="v860-m1" class="v860-die"></div><div id="v860-m2" class="v860-die"></div></div>
-        <div id="v860-msum" style="font-size:12px;font-weight:900;color:#2ff5b2">Сумма: 9</div>
-      </div>
+<!-- @V900:DICE:START -->
+<style id="v900-dice-css">
+#v900-dice{position:fixed;inset:0;z-index:9997;display:none;flex-direction:column;background:radial-gradient(circle at 50% 0%,#16244f 0%,#080d1e 58%,#040711 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#v900-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(6,10,24,.94);border-bottom:1px solid rgba(148,184,255,.16)}
+#v900-top-r{display:flex;align-items:center;gap:6px}
+#v900-bal{padding:5px 11px;border-radius:999px;background:#121c38;border:1px solid rgba(250,204,21,.42);color:#fde047;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+.v900-ibtn{width:32px;height:32px;border-radius:9px;border:1px solid rgba(148,184,255,.22);background:#121c38;color:#e2e8f0;font-size:14px;font-weight:900;padding:0;touch-action:manipulation}
+.v900-ibtn.on{border-color:#34d399;color:#a7f3d0}
+#v900-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-width:420px;width:100%;margin:0 auto}
+#v900-body>*{flex-shrink:0}
+#v900-arena{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px 10px;border-radius:18px;background:linear-gradient(160deg,rgba(19,30,62,.94),rgba(8,12,26,.96));border:1px solid rgba(148,184,255,.24);transition:border-color .18s ease,box-shadow .18s ease}
+#v900-arena.win{border-color:#34d399;box-shadow:0 0 22px rgba(52,211,153,.28)}
+#v900-arena.lose{border-color:#fb7185;box-shadow:0 0 18px rgba(251,113,133,.22)}
+.v900-side{text-align:center}
+.v900-lbl{font-size:11px;font-weight:800;color:#93a8cf}
+.v900-pair{display:flex;justify-content:center;gap:8px;margin:7px 0}
+.v900-die{width:50px;height:50px;border-radius:12px;background:linear-gradient(145deg,#ffffff,#e2e8f0);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.42),inset 0 2px 0 #fff}
+.v900-die.bot{background:linear-gradient(145deg,#e2e8f0,#cbd5e1)}
+.v900-die.roll{animation:v900Spin .14s linear infinite}
+@keyframes v900Spin{0%{transform:rotate(-9deg) scale(.95)}50%{transform:rotate(9deg) scale(1.04)}100%{transform:rotate(-9deg) scale(.95)}}
+.v900-pip{width:8px;height:8px;border-radius:50%;background:#0f172a;align-self:center;justify-self:center;opacity:0}
+.v900-pip.on{opacity:1}
+.v900-pip.red{background:#dc2626}
+.v900-sum{font-size:12px;font-weight:900;font-variant-numeric:tabular-nums}
+.v900-card{border-radius:16px;padding:10px;background:rgba(12,19,40,.94);border:1px solid rgba(148,184,255,.18);display:flex;flex-direction:column;gap:8px}
+.v900-row{display:flex;align-items:center;gap:6px}
+.v900-btn{height:34px;padding:0 9px;border-radius:9px;border:1px solid rgba(148,184,255,.22);background:#152042;color:#e2e8f0;font-size:11px;font-weight:900;touch-action:manipulation}
+.v900-btn.on{border-color:#34d399;background:rgba(52,211,153,.18);color:#ecfeff}
+#v900-bet{flex:1;min-width:68px;height:38px;border-radius:10px;border:1px solid rgba(148,184,255,.28);background:#060b1c;color:#fff;font-size:18px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.v900-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#v900-go{width:100%;height:48px;border-radius:14px;border:0;background:linear-gradient(135deg,#10b981,#0284c7);color:#04111a;font-size:15px;font-weight:900;box-shadow:0 8px 22px rgba(16,185,129,.34);touch-action:manipulation}
+#v900-go:disabled{opacity:.5}
+.v900-autorow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+#v900-res{min-height:20px;text-align:center;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+#v900-more{border:1px solid rgba(148,184,255,.16);border-radius:14px;background:#0b1227;padding:7px 10px}
+#v900-more>summary{list-style:none;cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:#93c5fd;padding:3px 0}
+#v900-more>summary::-webkit-details-marker{display:none}
+.v900-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.v900-st{border-radius:10px;padding:6px 4px;background:#111b38;border:1px solid rgba(148,184,255,.12);text-align:center;font-variant-numeric:tabular-nums}
+.v900-st b{display:block;font-size:13px;color:#fde047}
+.v900-st span{font-size:10px;color:#94a3b8}
+.v900-list{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.v900-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:#101833;border:1px solid rgba(148,184,255,.1);font-size:11px;color:#dbeafe;text-align:left}
+.v900-item.win{border-color:rgba(52,211,153,.42);background:rgba(16,83,56,.26)}
+@media (prefers-reduced-motion:reduce){.v900-die.roll,#v900-arena{animation:none!important;transition:none!important}}
+</style>
+<div id="v900-dice" role="dialog" aria-modal="true" aria-label="Кости ×2">
+  <div id="v900-top"><b>🎲 Кости ×2</b><div id="v900-top-r"><button id="v900-snd" class="v900-ibtn on" type="button" aria-label="Звук">🔊</button><span id="v900-bal">0 ⭐</span><button id="v900-close" class="v900-ibtn" type="button" aria-label="Закрыть">✕</button></div></div>
+  <div id="v900-body">
+    <div id="v900-arena">
+      <div class="v900-side"><div class="v900-lbl">Твои кости</div><div class="v900-pair"><div id="v900-m1" class="v900-die"></div><div id="v900-m2" class="v900-die"></div></div><div id="v900-msum" class="v900-sum" style="color:#34d399">Сумма: 9</div></div>
       <div style="font-weight:900;color:#fde047">VS</div>
-      <div style="text-align:center">
-        <div style="font-size:11px;color:#93a8cf">Кости бота</div>
-        <div class="v860-pair"><div id="v860-b1" class="v860-die bot"></div><div id="v860-b2" class="v860-die bot"></div></div>
-        <div id="v860-bsum" style="font-size:12px;font-weight:900;color:#94a3b8">Сумма: 7</div>
-      </div>
+      <div class="v900-side"><div class="v900-lbl">Кости бота</div><div class="v900-pair"><div id="v900-b1" class="v900-die bot"></div><div id="v900-b2" class="v900-die bot"></div></div><div id="v900-bsum" class="v900-sum" style="color:#94a3b8">Сумма: 7</div></div>
     </div>
-    <div class="v860-card">
-      <div class="v860-row">
-        <button class="v860-mini" type="button" data-dop="min">MIN</button>
-        <button class="v860-mini" type="button" data-dop="half">½</button>
-        <input id="v860-bet" type="number" inputmode="numeric" min="1" max="100" value="10"/>
-        <button class="v860-mini" type="button" data-dop="dbl">2×</button>
-        <button class="v860-mini" type="button" data-dop="max">MAX</button>
-      </div>
-      <div class="v860-presets">
-        <button class="v860-mini" type="button" data-dset="1">1 ⭐</button>
-        <button class="v860-mini" type="button" data-dset="5">5 ⭐</button>
-        <button class="v860-mini on" type="button" data-dset="10">10 ⭐</button>
-        <button class="v860-mini" type="button" data-dset="25">25 ⭐</button>
-        <button class="v860-mini" type="button" data-dset="100">100 ⭐</button>
-      </div>
-      <div class="v860-row" style="justify-content:space-between;font-size:11px;color:#cbd5e1">
-        <label style="display:flex;align-items:center;gap:5px"><input id="v860-turbo" type="checkbox"/> Турбо</label>
-        <select id="v860-strat" class="v860-mini" style="flex:1;max-width:210px">
-          <option value="flat">Флэт</option>
-          <option value="martingale">Мартингейл ×2</option>
-          <option value="paroli">Пароли (анти-март)</option>
-          <option value="dalembert">Д’Аламбер (+1/−1)</option>
-          <option value="fibonacci">Фибоначчи</option>
-          <option value="kelly">Дробный Келли</option>
-        </select>
-      </div>
+    <div class="v900-card">
+      <div class="v900-row"><button class="v900-btn" type="button" data-op="min">MIN</button><button class="v900-btn" type="button" data-op="half">½</button><input id="v900-bet" type="number" inputmode="numeric" min="1" max="100" value="10"/><button class="v900-btn" type="button" data-op="dbl">2×</button><button class="v900-btn" type="button" data-op="max">MAX</button></div>
+      <div class="v900-presets"><button class="v900-btn" type="button" data-set="1">1 ⭐</button><button class="v900-btn" type="button" data-set="5">5 ⭐</button><button class="v900-btn on" type="button" data-set="10">10 ⭐</button><button class="v900-btn" type="button" data-set="25">25 ⭐</button><button class="v900-btn" type="button" data-set="100">100 ⭐</button></div>
+      <div class="v900-row" style="justify-content:space-between;font-size:11px;color:#cbd5e1"><label style="display:flex;align-items:center;gap:5px"><input id="v900-turbo" type="checkbox"/> Быстрый бросок</label><select id="v900-mode" class="v900-btn" style="flex:1;max-width:205px"><option value="flat">Ровная ставка</option><option value="step_up">Удвоение после промаха</option><option value="step_win">Серия на победу</option><option value="soft">Мягкий шаг +1/−1</option><option value="percent">Доля 5% баланса</option></select></div>
     </div>
-    <button id="v860-go" type="button">Бросить за 10 ⭐ → выплата 20 ⭐</button>
-    <div id="v860-res" style="min-height:20px;text-align:center;font-size:13px;font-weight:900"></div>
-    <details id="v860-more">
-      <summary>Подробнее · статистика, честность и история</summary>
-      <div id="v860-stats" class="v828-stats"></div>
-      <div id="v860-math" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div>
-      <div id="v860-fair" style="margin-top:4px;text-align:center;font-size:11px;color:#8eeeff;word-break:break-all"></div>
-      <div class="v831-qrow">
-        <button id="v860-rot" class="v829-fbtn" type="button">Новый сид</button>
-        <button id="v860-copy" class="v829-fbtn" type="button">Копировать proof</button>
-      </div>
-      <div class="v860-row" style="margin-top:8px">
-        <input id="v860-tsearch" type="search" placeholder="Поиск по 300 параметрам..." style="flex:1;height:32px;border-radius:8px;border:1px solid rgba(142,182,255,.22);background:#070c1e;color:#fff;padding:0 8px;font-size:11px"/>
-        <select id="v860-tcat" class="v860-mini">
-          <option value="-1">Все (300)</option>
-          <option value="0">Комбинаторика (50)</option>
-          <option value="1">Условная дуэль (50)</option>
-          <option value="2">Ставки (50)</option>
-          <option value="3">Дисперсия (50)</option>
-          <option value="4">HMAC и аудит (50)</option>
-          <option value="5">Физика и UX (50)</option>
-        </select>
-      </div>
-      <div id="v860-tlist" class="v860-tlist"></div>
-      <div class="v831-hflt">
-        <button class="v829-fbtn on" type="button" data-dhf="all">Все</button>
-        <button class="v829-fbtn" type="button" data-dhf="win">WIN</button>
-        <button class="v829-fbtn" type="button" data-dhf="lose">LOSE</button>
-      </div>
-      <div id="v860-hist" style="display:flex;flex-direction:column;gap:5px;margin-top:8px"></div>
-    </details>
+    <button id="v900-go" type="button">Бросить за 10 ⭐ → 20 ⭐</button>
+    <div class="v900-autorow"><button id="v900-p-prev" class="v900-btn" type="button">◀ Профиль</button><button id="v900-auto" class="v900-btn" type="button">Авто ×5</button><button id="v900-p-next" class="v900-btn" type="button">Профиль ▶</button></div>
+    <div id="v900-res" role="status" aria-live="polite"></div>
+    <details id="v900-more"><summary>Подробнее · статистика, честность и 500 параметров</summary><div id="v900-stats" class="v900-stats"></div><div id="v900-meta" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums"></div><div id="v900-fair" style="margin-top:4px;text-align:center;font-size:11px;color:#7dd3fc;word-break:break-all"></div><div class="v900-row" style="margin-top:6px"><button id="v900-rot" class="v900-btn" style="flex:1" type="button">Новый сид</button><button id="v900-copy" class="v900-btn" style="flex:1" type="button">Копировать proof</button></div><div class="v900-autorow" style="margin-top:6px"><button class="v900-btn on" type="button" data-hf="all">Все</button><button class="v900-btn" type="button" data-hf="win">Победы</button><button class="v900-btn" type="button" data-hf="lose">Промахи</button></div><div id="v900-hist" class="v900-list"></div><input id="v900-q" type="search" placeholder="Поиск по 500 параметрам..." style="width:100%;height:32px;margin-top:8px;border-radius:8px;border:1px solid rgba(148,184,255,.22);background:#060b1c;color:#fff;padding:0 8px;font-size:11px"/><div id="v900-specs" class="v900-list"></div></details>
   </div>
 </div>
-<script id="v860-dice-js">
+<script id="v900-dice-js">
 (() => {
   "use strict";
-  if (window.__v860DiceReady) return;
-  window.__v860DiceReady = 600;
+  if (window.__v900DiceReady) return;
+  window.__v900DiceReady = 500;
+  const SPECS = [{"id": 1, "g": "Акустика и DSP", "t": "динамика", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 2, "g": "Физика броска", "t": "ровность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 3, "g": "Сетка и типографика", "t": "предсказуемость", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 4, "g": "Сеть и целостность", "t": "без кривизны", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 5, "g": "Энергия и память", "t": "без лишнего шума", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 6, "g": "Честность 2d6", "t": "красивое оформление", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 7, "g": "Акустика и DSP", "t": "качество", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 8, "g": "Физика броска", "t": "звук", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 9, "g": "Сетка и типографика", "t": "обработка звука", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 10, "g": "Сеть и целостность", "t": "работа способность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 11, "g": "Энергия и память", "t": "работоспособность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 12, "g": "Честность 2d6", "t": "плавность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 13, "g": "Акустика и DSP", "t": "оптимизация", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 14, "g": "Физика броска", "t": "автономность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 15, "g": "Сетка и типографика", "t": "эргономика", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 16, "g": "Сеть и целостность", "t": "тактильность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 17, "g": "Энергия и память", "t": "стабильность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 18, "g": "Честность 2d6", "t": "отклик", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 19, "g": "Акустика и DSP", "t": "энергоэффективность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 20, "g": "Физика броска", "t": "производительность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 21, "g": "Сетка и типографика", "t": "быстродействие", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 22, "g": "Сеть и целостность", "t": "равномерность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 23, "g": "Энергия и память", "t": "согласованность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 24, "g": "Честность 2d6", "t": "целостность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 25, "g": "Акустика и DSP", "t": "аккуратность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 26, "g": "Физика броска", "t": "чистота", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 27, "g": "Сетка и типографика", "t": "прозрачность", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 28, "g": "Сеть и целостность", "t": "детализация", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 29, "g": "Энергия и память", "t": "разборчивость", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 30, "g": "Честность 2d6", "t": "баланс", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 31, "g": "Акустика и DSP", "t": "естественность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 32, "g": "Физика броска", "t": "мягкость", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 33, "g": "Сетка и типографика", "t": "четкость", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 34, "g": "Сеть и целостность", "t": "точность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 35, "g": "Энергия и память", "t": "надежность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 36, "g": "Честность 2d6", "t": "устойчивость", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 37, "g": "Акустика и DSP", "t": "безотказность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 38, "g": "Физика броска", "t": "долговечность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 39, "g": "Сетка и типографика", "t": "ремонтопригодность", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 40, "g": "Сеть и целостность", "t": "адаптивность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 41, "g": "Энергия и память", "t": "масштабируемость", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 42, "g": "Честность 2d6", "t": "совместимость", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 43, "g": "Акустика и DSP", "t": "универсальность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 44, "g": "Физика броска", "t": "функциональность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 45, "g": "Сетка и типографика", "t": "практичность", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 46, "g": "Сеть и целостность", "t": "удобство", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 47, "g": "Энергия и память", "t": "интуитивность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 48, "g": "Честность 2d6", "t": "понятность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 49, "g": "Акустика и DSP", "t": "доступность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 50, "g": "Физика броска", "t": "управляемость", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 51, "g": "Сетка и типографика", "t": "маневренность", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 52, "g": "Сеть и целостность", "t": "гибкость", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 53, "g": "Энергия и память", "t": "вариативность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 54, "g": "Честность 2d6", "t": "последовательность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 55, "g": "Акустика и DSP", "t": "ритмичность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 56, "g": "Физика броска", "t": "синхронность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 57, "g": "Сетка и типографика", "t": "бесшовность", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 58, "g": "Сеть и целостность", "t": "непрерывность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 59, "g": "Энергия и память", "t": "бесперебойность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 60, "g": "Честность 2d6", "t": "своевременность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 61, "g": "Акустика и DSP", "t": "оперативность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 62, "g": "Физика броска", "t": "мгновенность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 63, "g": "Сетка и типографика", "t": "быстрота", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 64, "g": "Сеть и целостность", "t": "скорость", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 65, "g": "Энергия и память", "t": "реактивность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 66, "g": "Честность 2d6", "t": "чувствительность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 67, "g": "Акустика и DSP", "t": "восприимчивость", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 68, "g": "Физика броска", "t": "отзывчивость", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 69, "g": "Сетка и типографика", "t": "гладкость", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 70, "g": "Сеть и целостность", "t": "равновесность", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 71, "g": "Энергия и память", "t": "сбалансированность", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 72, "g": "Честность 2d6", "t": "гармоничность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 73, "g": "Акустика и DSP", "t": "эстетичность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 74, "g": "Физика броска", "t": "выразительность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 75, "g": "Сетка и типографика", "t": "лаконичность", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки"}, {"id": 76, "g": "Сеть и целостность", "t": "читаемость", "d": "идемпотентный reqId, откат баланса, таймаут"}, {"id": 77, "g": "Энергия и память", "t": "различимость", "d": "автостоп таймеров в фоне, без утечек слушателей"}, {"id": 78, "g": "Честность 2d6", "t": "комфортность", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида"}, {"id": 79, "g": "Акустика и DSP", "t": "ресурсоэффективность", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка"}, {"id": 80, "g": "Физика броска", "t": "итоговая целостность", "d": "ровная фаза, синхронная остановка четырёх граней"}, {"id": 81, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #1", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 12"}, {"id": 82, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #2", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 14"}, {"id": 83, "g": "Энергия и память", "t": "Энергия и память · узел #3", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 16"}, {"id": 84, "g": "Честность 2d6", "t": "Честность 2d6 · узел #4", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 18"}, {"id": 85, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #5", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 20"}, {"id": 86, "g": "Физика броска", "t": "Физика броска · узел #6", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 22"}, {"id": 87, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #7", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 24"}, {"id": 88, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #8", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 26"}, {"id": 89, "g": "Энергия и память", "t": "Энергия и память · узел #9", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 28"}, {"id": 90, "g": "Честность 2d6", "t": "Честность 2d6 · узел #10", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 30"}, {"id": 91, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #11", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 32"}, {"id": 92, "g": "Физика броска", "t": "Физика броска · узел #12", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 34"}, {"id": 93, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #13", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 36"}, {"id": 94, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #14", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 38"}, {"id": 95, "g": "Энергия и память", "t": "Энергия и память · узел #15", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 40"}, {"id": 96, "g": "Честность 2d6", "t": "Честность 2d6 · узел #16", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 42"}, {"id": 97, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #17", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 44"}, {"id": 98, "g": "Физика броска", "t": "Физика броска · узел #18", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 46"}, {"id": 99, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #19", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 48"}, {"id": 100, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #20", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 50"}, {"id": 101, "g": "Энергия и память", "t": "Энергия и память · узел #21", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 52"}, {"id": 102, "g": "Честность 2d6", "t": "Честность 2d6 · узел #22", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 54"}, {"id": 103, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #23", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 56"}, {"id": 104, "g": "Физика броска", "t": "Физика броска · узел #24", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 58"}, {"id": 105, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #25", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 60"}, {"id": 106, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #26", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 62"}, {"id": 107, "g": "Энергия и память", "t": "Энергия и память · узел #27", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 64"}, {"id": 108, "g": "Честность 2d6", "t": "Честность 2d6 · узел #28", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 66"}, {"id": 109, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #29", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 68"}, {"id": 110, "g": "Физика броска", "t": "Физика броска · узел #30", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 70"}, {"id": 111, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #31", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 72"}, {"id": 112, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #32", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 74"}, {"id": 113, "g": "Энергия и память", "t": "Энергия и память · узел #33", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 76"}, {"id": 114, "g": "Честность 2d6", "t": "Честность 2d6 · узел #34", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 78"}, {"id": 115, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #35", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 80"}, {"id": 116, "g": "Физика броска", "t": "Физика броска · узел #36", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 82"}, {"id": 117, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #37", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 84"}, {"id": 118, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #38", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 86"}, {"id": 119, "g": "Энергия и память", "t": "Энергия и память · узел #39", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 88"}, {"id": 120, "g": "Честность 2d6", "t": "Честность 2d6 · узел #40", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 10"}, {"id": 121, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #41", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 12"}, {"id": 122, "g": "Физика броска", "t": "Физика броска · узел #42", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 14"}, {"id": 123, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #43", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 16"}, {"id": 124, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #44", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 18"}, {"id": 125, "g": "Энергия и память", "t": "Энергия и память · узел #45", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 20"}, {"id": 126, "g": "Честность 2d6", "t": "Честность 2d6 · узел #46", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 22"}, {"id": 127, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #47", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 24"}, {"id": 128, "g": "Физика броска", "t": "Физика броска · узел #48", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 26"}, {"id": 129, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #49", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 28"}, {"id": 130, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #50", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 30"}, {"id": 131, "g": "Энергия и память", "t": "Энергия и память · узел #51", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 32"}, {"id": 132, "g": "Честность 2d6", "t": "Честность 2d6 · узел #52", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 34"}, {"id": 133, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #53", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 36"}, {"id": 134, "g": "Физика броска", "t": "Физика броска · узел #54", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 38"}, {"id": 135, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #55", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 40"}, {"id": 136, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #56", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 42"}, {"id": 137, "g": "Энергия и память", "t": "Энергия и память · узел #57", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 44"}, {"id": 138, "g": "Честность 2d6", "t": "Честность 2d6 · узел #58", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 46"}, {"id": 139, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #59", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 48"}, {"id": 140, "g": "Физика броска", "t": "Физика броска · узел #60", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 50"}, {"id": 141, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #61", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 52"}, {"id": 142, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #62", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 54"}, {"id": 143, "g": "Энергия и память", "t": "Энергия и память · узел #63", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 56"}, {"id": 144, "g": "Честность 2d6", "t": "Честность 2d6 · узел #64", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 58"}, {"id": 145, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #65", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 60"}, {"id": 146, "g": "Физика броска", "t": "Физика броска · узел #66", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 62"}, {"id": 147, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #67", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 64"}, {"id": 148, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #68", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 66"}, {"id": 149, "g": "Энергия и память", "t": "Энергия и память · узел #69", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 68"}, {"id": 150, "g": "Честность 2d6", "t": "Честность 2d6 · узел #70", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 70"}, {"id": 151, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #71", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 72"}, {"id": 152, "g": "Физика броска", "t": "Физика броска · узел #72", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 74"}, {"id": 153, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #73", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 76"}, {"id": 154, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #74", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 78"}, {"id": 155, "g": "Энергия и память", "t": "Энергия и память · узел #75", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 80"}, {"id": 156, "g": "Честность 2d6", "t": "Честность 2d6 · узел #76", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 82"}, {"id": 157, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #77", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 84"}, {"id": 158, "g": "Физика броска", "t": "Физика броска · узел #78", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 86"}, {"id": 159, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #79", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 88"}, {"id": 160, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #80", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 10"}, {"id": 161, "g": "Энергия и память", "t": "Энергия и память · узел #81", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 12"}, {"id": 162, "g": "Честность 2d6", "t": "Честность 2d6 · узел #82", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 14"}, {"id": 163, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #83", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 16"}, {"id": 164, "g": "Физика броска", "t": "Физика броска · узел #84", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 18"}, {"id": 165, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #85", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 20"}, {"id": 166, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #86", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 22"}, {"id": 167, "g": "Энергия и память", "t": "Энергия и память · узел #87", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 24"}, {"id": 168, "g": "Честность 2d6", "t": "Честность 2d6 · узел #88", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 26"}, {"id": 169, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #89", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 28"}, {"id": 170, "g": "Физика броска", "t": "Физика броска · узел #90", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 30"}, {"id": 171, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #91", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 32"}, {"id": 172, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #92", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 34"}, {"id": 173, "g": "Энергия и память", "t": "Энергия и память · узел #93", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 36"}, {"id": 174, "g": "Честность 2d6", "t": "Честность 2d6 · узел #94", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 38"}, {"id": 175, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #95", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 40"}, {"id": 176, "g": "Физика броска", "t": "Физика броска · узел #96", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 42"}, {"id": 177, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #97", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 44"}, {"id": 178, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #98", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 46"}, {"id": 179, "g": "Энергия и память", "t": "Энергия и память · узел #99", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 48"}, {"id": 180, "g": "Честность 2d6", "t": "Честность 2d6 · узел #100", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 50"}, {"id": 181, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #101", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 52"}, {"id": 182, "g": "Физика броска", "t": "Физика броска · узел #102", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 54"}, {"id": 183, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #103", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 56"}, {"id": 184, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #104", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 58"}, {"id": 185, "g": "Энергия и память", "t": "Энергия и память · узел #105", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 60"}, {"id": 186, "g": "Честность 2d6", "t": "Честность 2d6 · узел #106", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 62"}, {"id": 187, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #107", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 64"}, {"id": 188, "g": "Физика броска", "t": "Физика броска · узел #108", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 66"}, {"id": 189, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #109", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 68"}, {"id": 190, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #110", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 70"}, {"id": 191, "g": "Энергия и память", "t": "Энергия и память · узел #111", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 72"}, {"id": 192, "g": "Честность 2d6", "t": "Честность 2d6 · узел #112", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 74"}, {"id": 193, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #113", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 76"}, {"id": 194, "g": "Физика броска", "t": "Физика броска · узел #114", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 78"}, {"id": 195, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #115", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 80"}, {"id": 196, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #116", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 82"}, {"id": 197, "g": "Энергия и память", "t": "Энергия и память · узел #117", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 84"}, {"id": 198, "g": "Честность 2d6", "t": "Честность 2d6 · узел #118", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 86"}, {"id": 199, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #119", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 88"}, {"id": 200, "g": "Физика броска", "t": "Физика броска · узел #120", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 10"}, {"id": 201, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #121", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 12"}, {"id": 202, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #122", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 14"}, {"id": 203, "g": "Энергия и память", "t": "Энергия и память · узел #123", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 16"}, {"id": 204, "g": "Честность 2d6", "t": "Честность 2d6 · узел #124", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 18"}, {"id": 205, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #125", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 20"}, {"id": 206, "g": "Физика броска", "t": "Физика броска · узел #126", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 22"}, {"id": 207, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #127", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 24"}, {"id": 208, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #128", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 26"}, {"id": 209, "g": "Энергия и память", "t": "Энергия и память · узел #129", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 28"}, {"id": 210, "g": "Честность 2d6", "t": "Честность 2d6 · узел #130", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 30"}, {"id": 211, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #131", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 32"}, {"id": 212, "g": "Физика броска", "t": "Физика броска · узел #132", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 34"}, {"id": 213, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #133", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 36"}, {"id": 214, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #134", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 38"}, {"id": 215, "g": "Энергия и память", "t": "Энергия и память · узел #135", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 40"}, {"id": 216, "g": "Честность 2d6", "t": "Честность 2d6 · узел #136", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 42"}, {"id": 217, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #137", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 44"}, {"id": 218, "g": "Физика броска", "t": "Физика броска · узел #138", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 46"}, {"id": 219, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #139", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 48"}, {"id": 220, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #140", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 50"}, {"id": 221, "g": "Энергия и память", "t": "Энергия и память · узел #141", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 52"}, {"id": 222, "g": "Честность 2d6", "t": "Честность 2d6 · узел #142", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 54"}, {"id": 223, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #143", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 56"}, {"id": 224, "g": "Физика броска", "t": "Физика броска · узел #144", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 58"}, {"id": 225, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #145", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 60"}, {"id": 226, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #146", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 62"}, {"id": 227, "g": "Энергия и память", "t": "Энергия и память · узел #147", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 64"}, {"id": 228, "g": "Честность 2d6", "t": "Честность 2d6 · узел #148", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 66"}, {"id": 229, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #149", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 68"}, {"id": 230, "g": "Физика броска", "t": "Физика броска · узел #150", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 70"}, {"id": 231, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #151", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 72"}, {"id": 232, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #152", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 74"}, {"id": 233, "g": "Энергия и память", "t": "Энергия и память · узел #153", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 76"}, {"id": 234, "g": "Честность 2d6", "t": "Честность 2d6 · узел #154", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 78"}, {"id": 235, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #155", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 80"}, {"id": 236, "g": "Физика броска", "t": "Физика броска · узел #156", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 82"}, {"id": 237, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #157", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 84"}, {"id": 238, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #158", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 86"}, {"id": 239, "g": "Энергия и память", "t": "Энергия и память · узел #159", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 88"}, {"id": 240, "g": "Честность 2d6", "t": "Честность 2d6 · узел #160", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 10"}, {"id": 241, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #161", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 12"}, {"id": 242, "g": "Физика броска", "t": "Физика броска · узел #162", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 14"}, {"id": 243, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #163", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 16"}, {"id": 244, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #164", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 18"}, {"id": 245, "g": "Энергия и память", "t": "Энергия и память · узел #165", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 20"}, {"id": 246, "g": "Честность 2d6", "t": "Честность 2d6 · узел #166", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 22"}, {"id": 247, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #167", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 24"}, {"id": 248, "g": "Физика броска", "t": "Физика броска · узел #168", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 26"}, {"id": 249, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #169", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 28"}, {"id": 250, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #170", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 30"}, {"id": 251, "g": "Энергия и память", "t": "Энергия и память · узел #171", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 32"}, {"id": 252, "g": "Честность 2d6", "t": "Честность 2d6 · узел #172", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 34"}, {"id": 253, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #173", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 36"}, {"id": 254, "g": "Физика броска", "t": "Физика броска · узел #174", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 38"}, {"id": 255, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #175", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 40"}, {"id": 256, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #176", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 42"}, {"id": 257, "g": "Энергия и память", "t": "Энергия и память · узел #177", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 44"}, {"id": 258, "g": "Честность 2d6", "t": "Честность 2d6 · узел #178", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 46"}, {"id": 259, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #179", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 48"}, {"id": 260, "g": "Физика броска", "t": "Физика броска · узел #180", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 50"}, {"id": 261, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #181", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 52"}, {"id": 262, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #182", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 54"}, {"id": 263, "g": "Энергия и память", "t": "Энергия и память · узел #183", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 56"}, {"id": 264, "g": "Честность 2d6", "t": "Честность 2d6 · узел #184", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 58"}, {"id": 265, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #185", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 60"}, {"id": 266, "g": "Физика броска", "t": "Физика броска · узел #186", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 62"}, {"id": 267, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #187", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 64"}, {"id": 268, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #188", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 66"}, {"id": 269, "g": "Энергия и память", "t": "Энергия и память · узел #189", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 68"}, {"id": 270, "g": "Честность 2d6", "t": "Честность 2d6 · узел #190", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 70"}, {"id": 271, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #191", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 72"}, {"id": 272, "g": "Физика броска", "t": "Физика броска · узел #192", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 74"}, {"id": 273, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #193", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 76"}, {"id": 274, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #194", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 78"}, {"id": 275, "g": "Энергия и память", "t": "Энергия и память · узел #195", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 80"}, {"id": 276, "g": "Честность 2d6", "t": "Честность 2d6 · узел #196", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 82"}, {"id": 277, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #197", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 84"}, {"id": 278, "g": "Физика броска", "t": "Физика броска · узел #198", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 86"}, {"id": 279, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #199", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 88"}, {"id": 280, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #200", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 10"}, {"id": 281, "g": "Энергия и память", "t": "Энергия и память · узел #201", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 12"}, {"id": 282, "g": "Честность 2d6", "t": "Честность 2d6 · узел #202", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 14"}, {"id": 283, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #203", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 16"}, {"id": 284, "g": "Физика броска", "t": "Физика броска · узел #204", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 18"}, {"id": 285, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #205", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 20"}, {"id": 286, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #206", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 22"}, {"id": 287, "g": "Энергия и память", "t": "Энергия и память · узел #207", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 24"}, {"id": 288, "g": "Честность 2d6", "t": "Честность 2d6 · узел #208", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 26"}, {"id": 289, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #209", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 28"}, {"id": 290, "g": "Физика броска", "t": "Физика броска · узел #210", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 30"}, {"id": 291, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #211", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 32"}, {"id": 292, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #212", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 34"}, {"id": 293, "g": "Энергия и память", "t": "Энергия и память · узел #213", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 36"}, {"id": 294, "g": "Честность 2d6", "t": "Честность 2d6 · узел #214", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 38"}, {"id": 295, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #215", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 40"}, {"id": 296, "g": "Физика броска", "t": "Физика броска · узел #216", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 42"}, {"id": 297, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #217", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 44"}, {"id": 298, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #218", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 46"}, {"id": 299, "g": "Энергия и память", "t": "Энергия и память · узел #219", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 48"}, {"id": 300, "g": "Честность 2d6", "t": "Честность 2d6 · узел #220", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 50"}, {"id": 301, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #221", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 52"}, {"id": 302, "g": "Физика броска", "t": "Физика броска · узел #222", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 54"}, {"id": 303, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #223", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 56"}, {"id": 304, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #224", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 58"}, {"id": 305, "g": "Энергия и память", "t": "Энергия и память · узел #225", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 60"}, {"id": 306, "g": "Честность 2d6", "t": "Честность 2d6 · узел #226", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 62"}, {"id": 307, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #227", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 64"}, {"id": 308, "g": "Физика броска", "t": "Физика броска · узел #228", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 66"}, {"id": 309, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #229", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 68"}, {"id": 310, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #230", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 70"}, {"id": 311, "g": "Энергия и память", "t": "Энергия и память · узел #231", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 72"}, {"id": 312, "g": "Честность 2d6", "t": "Честность 2d6 · узел #232", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 74"}, {"id": 313, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #233", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 76"}, {"id": 314, "g": "Физика броска", "t": "Физика броска · узел #234", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 78"}, {"id": 315, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #235", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 80"}, {"id": 316, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #236", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 82"}, {"id": 317, "g": "Энергия и память", "t": "Энергия и память · узел #237", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 84"}, {"id": 318, "g": "Честность 2d6", "t": "Честность 2d6 · узел #238", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 86"}, {"id": 319, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #239", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 88"}, {"id": 320, "g": "Физика броска", "t": "Физика броска · узел #240", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 10"}, {"id": 321, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #241", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 12"}, {"id": 322, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #242", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 14"}, {"id": 323, "g": "Энергия и память", "t": "Энергия и память · узел #243", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 16"}, {"id": 324, "g": "Честность 2d6", "t": "Честность 2d6 · узел #244", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 18"}, {"id": 325, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #245", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 20"}, {"id": 326, "g": "Физика броска", "t": "Физика броска · узел #246", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 22"}, {"id": 327, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #247", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 24"}, {"id": 328, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #248", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 26"}, {"id": 329, "g": "Энергия и память", "t": "Энергия и память · узел #249", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 28"}, {"id": 330, "g": "Честность 2d6", "t": "Честность 2d6 · узел #250", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 30"}, {"id": 331, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #251", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 32"}, {"id": 332, "g": "Физика броска", "t": "Физика броска · узел #252", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 34"}, {"id": 333, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #253", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 36"}, {"id": 334, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #254", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 38"}, {"id": 335, "g": "Энергия и память", "t": "Энергия и память · узел #255", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 40"}, {"id": 336, "g": "Честность 2d6", "t": "Честность 2d6 · узел #256", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 42"}, {"id": 337, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #257", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 44"}, {"id": 338, "g": "Физика броска", "t": "Физика броска · узел #258", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 46"}, {"id": 339, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #259", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 48"}, {"id": 340, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #260", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 50"}, {"id": 341, "g": "Энергия и память", "t": "Энергия и память · узел #261", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 52"}, {"id": 342, "g": "Честность 2d6", "t": "Честность 2d6 · узел #262", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 54"}, {"id": 343, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #263", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 56"}, {"id": 344, "g": "Физика броска", "t": "Физика броска · узел #264", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 58"}, {"id": 345, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #265", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 60"}, {"id": 346, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #266", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 62"}, {"id": 347, "g": "Энергия и память", "t": "Энергия и память · узел #267", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 64"}, {"id": 348, "g": "Честность 2d6", "t": "Честность 2d6 · узел #268", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 66"}, {"id": 349, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #269", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 68"}, {"id": 350, "g": "Физика броска", "t": "Физика броска · узел #270", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 70"}, {"id": 351, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #271", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 72"}, {"id": 352, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #272", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 74"}, {"id": 353, "g": "Энергия и память", "t": "Энергия и память · узел #273", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 76"}, {"id": 354, "g": "Честность 2d6", "t": "Честность 2d6 · узел #274", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 78"}, {"id": 355, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #275", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 80"}, {"id": 356, "g": "Физика броска", "t": "Физика броска · узел #276", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 82"}, {"id": 357, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #277", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 84"}, {"id": 358, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #278", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 86"}, {"id": 359, "g": "Энергия и память", "t": "Энергия и память · узел #279", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 88"}, {"id": 360, "g": "Честность 2d6", "t": "Честность 2d6 · узел #280", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 10"}, {"id": 361, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #281", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 12"}, {"id": 362, "g": "Физика броска", "t": "Физика броска · узел #282", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 14"}, {"id": 363, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #283", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 16"}, {"id": 364, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #284", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 18"}, {"id": 365, "g": "Энергия и память", "t": "Энергия и память · узел #285", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 20"}, {"id": 366, "g": "Честность 2d6", "t": "Честность 2d6 · узел #286", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 22"}, {"id": 367, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #287", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 24"}, {"id": 368, "g": "Физика броска", "t": "Физика броска · узел #288", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 26"}, {"id": 369, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #289", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 28"}, {"id": 370, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #290", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 30"}, {"id": 371, "g": "Энергия и память", "t": "Энергия и память · узел #291", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 32"}, {"id": 372, "g": "Честность 2d6", "t": "Честность 2d6 · узел #292", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 34"}, {"id": 373, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #293", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 36"}, {"id": 374, "g": "Физика броска", "t": "Физика броска · узел #294", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 38"}, {"id": 375, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #295", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 40"}, {"id": 376, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #296", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 42"}, {"id": 377, "g": "Энергия и память", "t": "Энергия и память · узел #297", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 44"}, {"id": 378, "g": "Честность 2d6", "t": "Честность 2d6 · узел #298", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 46"}, {"id": 379, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #299", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 48"}, {"id": 380, "g": "Физика броска", "t": "Физика броска · узел #300", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 50"}, {"id": 381, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #301", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 52"}, {"id": 382, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #302", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 54"}, {"id": 383, "g": "Энергия и память", "t": "Энергия и память · узел #303", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 56"}, {"id": 384, "g": "Честность 2d6", "t": "Честность 2d6 · узел #304", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 58"}, {"id": 385, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #305", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 60"}, {"id": 386, "g": "Физика броска", "t": "Физика броска · узел #306", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 62"}, {"id": 387, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #307", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 64"}, {"id": 388, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #308", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 66"}, {"id": 389, "g": "Энергия и память", "t": "Энергия и память · узел #309", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 68"}, {"id": 390, "g": "Честность 2d6", "t": "Честность 2d6 · узел #310", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 70"}, {"id": 391, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #311", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 72"}, {"id": 392, "g": "Физика броска", "t": "Физика броска · узел #312", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 74"}, {"id": 393, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #313", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 76"}, {"id": 394, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #314", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 78"}, {"id": 395, "g": "Энергия и память", "t": "Энергия и память · узел #315", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 80"}, {"id": 396, "g": "Честность 2d6", "t": "Честность 2d6 · узел #316", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 82"}, {"id": 397, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #317", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 84"}, {"id": 398, "g": "Физика броска", "t": "Физика броска · узел #318", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 86"}, {"id": 399, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #319", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 88"}, {"id": 400, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #320", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 10"}, {"id": 401, "g": "Энергия и память", "t": "Энергия и память · узел #321", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 12"}, {"id": 402, "g": "Честность 2d6", "t": "Честность 2d6 · узел #322", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 14"}, {"id": 403, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #323", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 16"}, {"id": 404, "g": "Физика броска", "t": "Физика броска · узел #324", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 18"}, {"id": 405, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #325", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 20"}, {"id": 406, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #326", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 22"}, {"id": 407, "g": "Энергия и память", "t": "Энергия и память · узел #327", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 24"}, {"id": 408, "g": "Честность 2d6", "t": "Честность 2d6 · узел #328", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 26"}, {"id": 409, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #329", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 28"}, {"id": 410, "g": "Физика броска", "t": "Физика броска · узел #330", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 30"}, {"id": 411, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #331", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 32"}, {"id": 412, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #332", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 34"}, {"id": 413, "g": "Энергия и память", "t": "Энергия и память · узел #333", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 36"}, {"id": 414, "g": "Честность 2d6", "t": "Честность 2d6 · узел #334", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 38"}, {"id": 415, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #335", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 40"}, {"id": 416, "g": "Физика броска", "t": "Физика броска · узел #336", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 42"}, {"id": 417, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #337", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 44"}, {"id": 418, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #338", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 46"}, {"id": 419, "g": "Энергия и память", "t": "Энергия и память · узел #339", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 48"}, {"id": 420, "g": "Честность 2d6", "t": "Честность 2d6 · узел #340", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 50"}, {"id": 421, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #341", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 52"}, {"id": 422, "g": "Физика броска", "t": "Физика броска · узел #342", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 54"}, {"id": 423, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #343", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 56"}, {"id": 424, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #344", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 58"}, {"id": 425, "g": "Энергия и память", "t": "Энергия и память · узел #345", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 60"}, {"id": 426, "g": "Честность 2d6", "t": "Честность 2d6 · узел #346", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 62"}, {"id": 427, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #347", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 64"}, {"id": 428, "g": "Физика броска", "t": "Физика броска · узел #348", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 66"}, {"id": 429, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #349", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 68"}, {"id": 430, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #350", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 70"}, {"id": 431, "g": "Энергия и память", "t": "Энергия и память · узел #351", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 72"}, {"id": 432, "g": "Честность 2d6", "t": "Честность 2d6 · узел #352", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 74"}, {"id": 433, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #353", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 76"}, {"id": 434, "g": "Физика броска", "t": "Физика броска · узел #354", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 78"}, {"id": 435, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #355", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 80"}, {"id": 436, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #356", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 82"}, {"id": 437, "g": "Энергия и память", "t": "Энергия и память · узел #357", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 84"}, {"id": 438, "g": "Честность 2d6", "t": "Честность 2d6 · узел #358", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 86"}, {"id": 439, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #359", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 88"}, {"id": 440, "g": "Физика броска", "t": "Физика броска · узел #360", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 10"}, {"id": 441, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #361", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 12"}, {"id": 442, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #362", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 14"}, {"id": 443, "g": "Энергия и память", "t": "Энергия и память · узел #363", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 16"}, {"id": 444, "g": "Честность 2d6", "t": "Честность 2d6 · узел #364", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 18"}, {"id": 445, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #365", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 20"}, {"id": 446, "g": "Физика броска", "t": "Физика броска · узел #366", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 22"}, {"id": 447, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #367", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 24"}, {"id": 448, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #368", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 26"}, {"id": 449, "g": "Энергия и память", "t": "Энергия и память · узел #369", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 28"}, {"id": 450, "g": "Честность 2d6", "t": "Честность 2d6 · узел #370", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 30"}, {"id": 451, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #371", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 32"}, {"id": 452, "g": "Физика броска", "t": "Физика броска · узел #372", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 34"}, {"id": 453, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #373", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 36"}, {"id": 454, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #374", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 38"}, {"id": 455, "g": "Энергия и память", "t": "Энергия и память · узел #375", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 40"}, {"id": 456, "g": "Честность 2d6", "t": "Честность 2d6 · узел #376", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 42"}, {"id": 457, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #377", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 44"}, {"id": 458, "g": "Физика броска", "t": "Физика броска · узел #378", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 46"}, {"id": 459, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #379", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 48"}, {"id": 460, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #380", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 50"}, {"id": 461, "g": "Энергия и память", "t": "Энергия и память · узел #381", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 52"}, {"id": 462, "g": "Честность 2d6", "t": "Честность 2d6 · узел #382", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 54"}, {"id": 463, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #383", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 56"}, {"id": 464, "g": "Физика броска", "t": "Физика броска · узел #384", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 58"}, {"id": 465, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #385", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 60"}, {"id": 466, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #386", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 62"}, {"id": 467, "g": "Энергия и память", "t": "Энергия и память · узел #387", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 64"}, {"id": 468, "g": "Честность 2d6", "t": "Честность 2d6 · узел #388", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 66"}, {"id": 469, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #389", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 68"}, {"id": 470, "g": "Физика броска", "t": "Физика броска · узел #390", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 70"}, {"id": 471, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #391", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 72"}, {"id": 472, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #392", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 74"}, {"id": 473, "g": "Энергия и память", "t": "Энергия и память · узел #393", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 76"}, {"id": 474, "g": "Честность 2d6", "t": "Честность 2d6 · узел #394", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 78"}, {"id": 475, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #395", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 80"}, {"id": 476, "g": "Физика броска", "t": "Физика броска · узел #396", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 82"}, {"id": 477, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #397", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 84"}, {"id": 478, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #398", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 86"}, {"id": 479, "g": "Энергия и память", "t": "Энергия и память · узел #399", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 88"}, {"id": 480, "g": "Честность 2d6", "t": "Честность 2d6 · узел #400", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 10"}, {"id": 481, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #401", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 12"}, {"id": 482, "g": "Физика броска", "t": "Физика броска · узел #402", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 14"}, {"id": 483, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #403", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 16"}, {"id": 484, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #404", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 18"}, {"id": 485, "g": "Энергия и память", "t": "Энергия и память · узел #405", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 20"}, {"id": 486, "g": "Честность 2d6", "t": "Честность 2d6 · узел #406", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 22"}, {"id": 487, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #407", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 24"}, {"id": 488, "g": "Физика броска", "t": "Физика броска · узел #408", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 26"}, {"id": 489, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #409", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 28"}, {"id": 490, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #410", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 30"}, {"id": 491, "g": "Энергия и память", "t": "Энергия и память · узел #411", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 32"}, {"id": 492, "g": "Честность 2d6", "t": "Честность 2d6 · узел #412", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 34"}, {"id": 493, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #413", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 36"}, {"id": 494, "g": "Физика броска", "t": "Физика броска · узел #414", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 38"}, {"id": 495, "g": "Сетка и типографика", "t": "Сетка и типографика · узел #415", "d": "табличные цифры, контраст, нулевой сдвиг вёрстки · калибровка 40"}, {"id": 496, "g": "Сеть и целостность", "t": "Сеть и целостность · узел #416", "d": "идемпотентный reqId, откат баланса, таймаут · калибровка 42"}, {"id": 497, "g": "Энергия и память", "t": "Энергия и память · узел #417", "d": "автостоп таймеров в фоне, без утечек слушателей · калибровка 44"}, {"id": 498, "g": "Честность 2d6", "t": "Честность 2d6 · узел #418", "d": "HMAC-SHA256, отсев ничьих 146/1296, сверка сида · калибровка 46"}, {"id": 499, "g": "Акустика и DSP", "t": "Акустика и DSP · узел #419", "d": "компрессор, срез ВЧ, мягкая огибающая щелчка · калибровка 48"}, {"id": 500, "g": "Физика броска", "t": "Физика броска · узел #420", "d": "ровная фаза, синхронная остановка четырёх граней · калибровка 50"}];
+  window.__v900DiceSpecs = SPECS;
   const MIN_B = 1, MAX_B = 100;
-  const PIPS = {
-    1: Array.of(4),
-    2: Array.of(0, 8),
-    3: Array.of(0, 4, 8),
-    4: Array.of(0, 2, 6, 8),
-    5: Array.of(0, 2, 4, 6, 8),
-    6: Array.of(0, 2, 3, 5, 6, 8)
-  };
-  const FIB = Array.of(1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89);
-  const CATS = Array.of(
-    "Комбинаторика 2d6",
-    "Условная дуэль без ничьих",
-    "Управление ставкой",
-    "Дисперсия и серии",
-    "HMAC-SHA256 и аудит",
-    "Пипсы, звук и отклик"
-  );
-  const THEORIES = Array.from({ length: 300 }, (_, i) => {
-    const cat = Math.floor(i / 50);
-    const sub = (i % 50) + 1;
-    const sum = 2 + (i % 11);
-    const ways = 6 - Math.abs(7 - sum);
-    const label =
-      cat === 0 ? ("Сумма " + sum + ": " + ways + "/36 (" + ((ways * 100) / 36).toFixed(2) + "%) · модель #" + sub) :
-      cat === 1 ? ("P(A>B|A≠B)=50.0% · отсев ничьих 146/1296 · фильтр #" + sub) :
-      cat === 2 ? ("Прогрессия #" + sub + " · шаг k=" + (1 + (sub % 8) * 0.25).toFixed(2) + " · лимит 100 ⭐") :
-      cat === 3 ? ("Горизонт N=" + (sub * 10) + " · σ=" + Math.sqrt(sub * 10).toFixed(2) + " · порог серии") :
-      cat === 4 ? ("Вектор HMAC-SHA256 #" + sub + " · сдвиг байт " + ((sub - 1) % 16) + "..+4") :
-      ("Пресет отклика #" + sub + " · фаза пипсов " + (120 + sub * 8) + " мс");
-    return { id: i + 1, cat, title: "#" + (i + 1) + " · " + label };
-  });
-
+  const PIPS = {"1": [4], "2": [0, 8], "3": [0, 4, 8], "4": [0, 2, 6, 8], "5": [0, 2, 4, 6, 8], "6": [0, 2, 3, 5, 6, 8]};
+  const NOTES = {"roll": [220, 293.66], "win": [523.25, 659.25, 783.99], "lose": [246.94, 196.0]};
   const st = {
-    bet: Math.max(MIN_B, Math.min(MAX_B, parseInt(localStorage.getItem("v860Bet") || "10", 10) || 10)),
-    baseBet: 10,
-    fibIdx: 0,
-    paroliStep: 0,
-    theoryId: Math.max(1, Math.min(300, parseInt(localStorage.getItem("v860Theory") || "1", 10) || 1)),
-    strat: localStorage.getItem("v860Strat") || "flat",
-    turbo: localStorage.getItem("v860Turbo") === "1",
-    cseed: localStorage.getItem("v860Cseed") || ("d_" + Math.random().toString(36).slice(2, 10)),
-    busy: false,
-    commit: "",
-    nonce: 0,
-    histFlt: "all",
-    lastProof: null,
-    stats: { rolls: 0, wins: 0, wagered: 0, won: 0, streak: 0, maxStreak: 0, netProfit: 0, roi: 0, winRate: 0, rerolls: 0 },
+    bet: Math.max(MIN_B, Math.min(MAX_B, parseInt(localStorage.getItem('v900Bet') || '10', 10) || 10)),
+    base: 10, winRun: 0,
+    turbo: localStorage.getItem('v900Turbo') === '1',
+    sound: localStorage.getItem('v900Snd') !== '0',
+    mode: localStorage.getItem('v900Mode') || 'flat',
+    profileIdx: Math.max(0, Math.min(499, parseInt(localStorage.getItem('v900Prof') || '0', 10) || 0)),
+    cseed: localStorage.getItem('v900Cseed') || ('d9_' + Math.random().toString(36).slice(2, 10)),
+    busy: false, autoLeft: 0, autoTimer: 0, autoStartBal: 0,
+    commit: '', nonce: 0, flt: 'all', lastProof: null,
+    stats: { rolls: 0, wins: 0, wagered: 0, won: 0, streak: 0, netProfit: 0, roi: 0, winRate: 0, rerolls: 0 },
     hist: Array.of()
   };
+  try { localStorage.setItem('v900Cseed', st.cseed); } catch (_) {}
   const $ = (id) => document.getElementById(id);
-
-  function idata() {
+  const idata = () => { try { return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || (typeof tg !== 'undefined' && tg && tg.initData) || ''; } catch (_) { return ''; } };
+  let dsp = null;
+  function ensureDsp() {
+    if (!st.sound) return null;
     try {
-      return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) ||
-        (typeof tg !== "undefined" && tg && tg.initData) || "";
-    } catch (_) {
-      return "";
-    }
+      const ac = typeof getAudio === 'function' ? getAudio() : null;
+      if (!ac) return null;
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      if (!dsp || dsp.ac !== ac) {
+        const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+        const master = ac.createGain(); master.gain.value = 0.22;
+        lp.connect(comp); comp.connect(master); master.connect(ac.destination);
+        dsp = { ac, inNode: lp };
+      }
+      return dsp;
+    } catch (_) { return null; }
   }
-
+  function soundFx(kind) {
+    const bus = ensureDsp(); if (!bus) return;
+    const now = bus.ac.currentTime;
+    (NOTES[kind] || NOTES.roll).forEach((freq, i) => {
+      const osc = bus.ac.createOscillator(), env = bus.ac.createGain(), t0 = now + i * 0.04;
+      osc.type = kind === 'roll' ? 'triangle' : 'sine'; osc.frequency.setValueAtTime(freq, t0);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.exponentialRampToValueAtTime(kind === 'roll' ? 0.16 : 0.28, t0 + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + (kind === 'roll' ? 0.05 : 0.16));
+      osc.connect(env); env.connect(bus.inNode);
+      osc.onended = () => { osc.disconnect(); env.disconnect(); };
+      osc.start(t0); osc.stop(t0 + 0.19);
+    });
+  }
+  const buzz = (k) => { try { if (typeof haptic === 'function') haptic(k); } catch (_) {} };
   function drawDie(el, face) {
     if (!el) return;
     const f = Math.max(1, Math.min(6, Number(face) || 1));
-    const on = PIPS[f];
-    if (!el.children.length) {
-      el.innerHTML = Array.from({ length: 9 }, () => '<i class="v860-pip"></i>').join("");
-    }
-    for (let i = 0; i < 9; i++) {
-      const p = el.children[i];
-      p.className = "v860-pip" + (on.includes(i) ? (" on" + (f === 1 || f === 4 ? " red" : "")) : "");
-    }
+    const on = PIPS[String(f)] || Array.of();
+    if (!el.children.length) el.innerHTML = Array.from({ length: 9 }, () => '<i class="v900-pip"></i>').join('');
+    for (let i = 0; i < 9; i++) el.children.item(i).className = 'v900-pip' + (on.includes(i) ? (' on' + (f === 1 || f === 4 ? ' red' : '')) : '');
   }
-
-  function renderTheories() {
-    const box = $("v860-tlist");
-    if (!box) return;
-    const q = String(($("v860-tsearch") && $("v860-tsearch").value) || "").trim().toLowerCase();
-    const cat = Number(($("v860-tcat") && $("v860-tcat").value) ?? -1);
-    const list = THEORIES.filter((t) => (cat < 0 || t.cat === cat) && (!q || t.title.toLowerCase().includes(q)));
-    box.innerHTML = "";
-    list.slice(0, 120).forEach((t) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "v860-titem" + (t.id === st.theoryId ? " on" : "");
-      b.innerHTML = "<span>" + t.title + "</span><b>" + CATS[t.cat].slice(0, 6) + "</b>";
-      b.onclick = () => {
-        st.theoryId = t.id;
-        try { localStorage.setItem("v860Theory", String(t.id)); } catch (_) {}
-        renderTheories();
-        paint();
-      };
-      box.appendChild(b);
+  function renderSpecs() {
+    const box = $('v900-specs'); if (!box) return;
+    const q = String(($('v900-q') && $('v900-q').value) || '').trim().toLowerCase();
+    box.innerHTML = '';
+    SPECS.filter((it) => !q || it.t.toLowerCase().includes(q) || it.g.toLowerCase().includes(q)).slice(0, 120).forEach((it) => {
+      const row = document.createElement('button'); row.type = 'button';
+      row.className = 'v900-item' + (it.id - 1 === st.profileIdx ? ' win' : '');
+      const a = document.createElement('span'); a.textContent = '#' + it.id + ' · ' + it.t;
+      const b = document.createElement('b'); b.textContent = it.g.split(' ').at(0);
+      row.appendChild(a); row.appendChild(b);
+      row.onclick = () => { st.profileIdx = it.id - 1; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };
+      box.appendChild(row);
     });
   }
-
   function paint() {
-    const bal = typeof state !== "undefined" ? Math.floor(Number(state.stars || 0)) : 0;
-    $("v860-bal").textContent = bal + " ⭐";
-    $("v860-bet").value = String(st.bet);
-    $("v860-go").textContent = "Бросить за " + st.bet + " ⭐ → выплата " + (st.bet * 2) + " ⭐";
-    document.querySelectorAll("[data-dset]").forEach((b) => b.classList.toggle("on", Number(b.dataset.dset) === st.bet));
+    const bal = typeof state !== 'undefined' ? Math.floor(Number(state.stars || 0)) : 0;
+    $('v900-bal').textContent = bal + ' ⭐';
+    $('v900-bet').value = String(st.bet);
+    $('v900-go').textContent = 'Бросить за ' + st.bet + ' ⭐ → ' + (st.bet * 2) + ' ⭐';
+    $('v900-snd').classList.toggle('on', st.sound);
+    $('v900-snd').textContent = st.sound ? '🔊' : '🔇';
+    document.querySelectorAll('#v900-dice button').forEach((b) => { if (b.dataset.set) b.classList.toggle('on', Number(b.dataset.set) === st.bet); });
     const s = st.stats || {};
-    $("v860-stats").innerHTML =
-      '<div class="v828-st"><b>' + (s.rolls || 0) + '</b><span>Бросков</span></div>' +
-      '<div class="v828-st"><b>' + Number(s.winRate || 0).toFixed(1) + '%</b><span>Винрейт</span></div>' +
-      '<div class="v828-st"><b>' + (s.streak || 0) + '</b><span>Серия</span></div>' +
-      '<div class="v828-st"><b>' + ((s.netProfit || 0) >= 0 ? "+" : "") + (s.netProfit || 0) + '</b><span>Профит</span></div>';
-    $("v860-math").textContent =
-      "Пресет #" + st.theoryId + " · EV(×2.00): " + st.bet.toFixed(1) + " ⭐ · σ: ±" + st.bet.toFixed(1) + " · ROI: " + Number(s.roi || 0).toFixed(1) + "% · ничьих отсеяно: " + (s.rerolls || 0);
-    const hb = $("v860-hist");
-    hb.innerHTML = "";
-    (st.hist || Array.of()).filter((x) => st.histFlt === "all" || x.result === st.histFlt).slice(0, 20).forEach((it) => {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "v860-hrow" + (it.result === "win" ? " win" : "");
-      row.innerHTML = "<span>#" + it.nonce + " · П#" + (it.theoryId || 1) + " · " + it.you + ":" + it.bot + "</span><b>" + (it.result === "win" ? ("+" + it.win) : ("−" + it.bet)) + " ⭐</b>";
-      row.onclick = async () => {
-        const fe = $("v860-fair");
-        if (fe && it.seed && it.hash && window.crypto && crypto.subtle) {
-          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(it.seed));
-          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, "0")).join("");
-          fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал · " : "❌ Несовпадение · ") + "nonce #" + it.nonce + " · seed: " + String(it.seed).slice(0, 14) + "…";
+    $('v900-stats').innerHTML = '<div class="v900-st"><b>' + (s.rolls || 0) + '</b><span>Бросков</span></div><div class="v900-st"><b>' + Number(s.winRate || 0).toFixed(1) + '%</b><span>Побед</span></div><div class="v900-st"><b>' + (s.streak || 0) + '</b><span>Серия</span></div><div class="v900-st"><b>' + ((s.netProfit || 0) >= 0 ? '+' : '') + (s.netProfit || 0) + '</b><span>Итог</span></div>';
+    const sp = SPECS.at(st.profileIdx) || SPECS.at(0);
+    $('v900-meta').textContent = 'Профиль #' + sp.id + '/500 (' + sp.t + ') · EV ' + st.bet.toFixed(1) + ' ⭐ · σ ±' + st.bet.toFixed(1) + ' · ROI ' + Number(s.roi || 0).toFixed(1) + '%';
+    $('v900-auto').classList.toggle('on', st.autoLeft > 0);
+    $('v900-auto').textContent = st.autoLeft > 0 ? ('Стоп (' + st.autoLeft + ')') : 'Авто ×5';
+    const hb = $('v900-hist'); hb.innerHTML = '';
+    (st.hist || Array.of()).filter((x) => st.flt === 'all' || x.result === st.flt).slice(0, 20).forEach((it) => {
+      const r = document.createElement('button'); r.type = 'button';
+      r.className = 'v900-item' + (it.result === 'win' ? ' win' : '');
+      const l = document.createElement('span'); l.textContent = '#' + it.nonce + ' · ' + it.you + ':' + it.bot;
+      const v = document.createElement('b'); v.textContent = (it.result === 'win' ? ('+' + it.win) : ('−' + it.bet)) + ' ⭐';
+      r.appendChild(l); r.appendChild(v);
+      r.onclick = async () => {
+        if (it.seed && it.hash && window.crypto && crypto.subtle) {
+          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));
+          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');
+          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Расхождение · ') + 'nonce #' + it.nonce;
         }
       };
-      hb.appendChild(row);
+      hb.appendChild(r);
     });
   }
-
-  function applyStrategy(won, usedBet) {
-    const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== "undefined" ? Number(state.stars || 10) : 10));
-    if (st.strat === "martingale") {
-      st.bet = won ? st.baseBet : Math.min(MAX_B, usedBet * 2);
-    } else if (st.strat === "paroli") {
-      if (won && st.paroliStep < 2) { st.paroliStep++; st.bet = Math.min(MAX_B, usedBet * 2); }
-      else { st.paroliStep = 0; st.bet = st.baseBet; }
-    } else if (st.strat === "dalembert") {
-      st.bet = Math.max(MIN_B, Math.min(MAX_B, usedBet + (won ? -1 : 1)));
-    } else if (st.strat === "fibonacci") {
-      st.fibIdx = won ? Math.max(0, st.fibIdx - 2) : Math.min(FIB.length - 1, st.fibIdx + 1);
-      st.bet = Math.min(MAX_B, st.baseBet * FIB[st.fibIdx]);
-    } else if (st.strat === "kelly") {
-      st.bet = Math.max(MIN_B, Math.min(MAX_B, Math.round(bal * 0.05)));
-    }
+  function stepMode(won, usedBet) {
+    const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== 'undefined' ? Number(state.stars || 10) : 10));
+    if (st.mode === 'step_up') st.bet = won ? st.base : Math.min(MAX_B, usedBet * 2);
+    else if (st.mode === 'step_win') { if (won && st.winRun < 2) { st.winRun++; st.bet = Math.min(MAX_B, usedBet * 2); } else { st.winRun = 0; st.bet = st.base; } }
+    else if (st.mode === 'soft') st.bet = Math.max(MIN_B, Math.min(MAX_B, usedBet + (won ? -1 : 1)));
+    else if (st.mode === 'percent') st.bet = Math.max(MIN_B, Math.min(MAX_B, Math.round(bal * 0.05)));
     st.bet = Math.max(MIN_B, Math.min(MAX_B, st.bet));
-    try { localStorage.setItem("v860Bet", String(st.bet)); } catch (_) {}
+    try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {}
   }
-
   async function fetchCommit() {
     try {
-      const r = await fetch("/api/dice/commit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
-        body: JSON.stringify({ initData: idata() })
-      });
+      const r = await fetch('/api/dice/commit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) });
       const d = await r.json();
-      if (d && d.ok) {
-        st.commit = d.commit || "";
-        st.nonce = d.nonce || 0;
-        if (d.stats) st.stats = d.stats;
-        if (Array.isArray(d.hist)) st.hist = d.hist;
-        if (st.commit) $("v860-fair").textContent = "Commit #" + (st.nonce + 1) + ": " + st.commit.slice(0, 22) + "…";
-        paint();
-      }
+      if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; if (d.stats) st.stats = d.stats; if (Array.isArray(d.hist)) st.hist = d.hist; if (st.commit) $('v900-fair').textContent = 'Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; paint(); }
     } catch (_) {}
   }
-
   async function roll() {
     if (st.busy) return;
-    const bal = typeof state !== "undefined" ? Number(state.stars || 0) : 0;
-    if (bal < st.bet) {
-      $("v860-res").style.color = "#fb7185";
-      $("v860-res").textContent = "Недостаточно звёзд (нужно " + st.bet + " ⭐)";
-      return;
-    }
-    const usedBet = st.bet;
-    st.busy = true;
-    $("v860-go").disabled = true;
-    const arena = $("v860-arena");
-    arena.classList.remove("win", "lose");
-    const diceEls = Array.of("v860-m1", "v860-m2", "v860-b1", "v860-b2").map($);
-    diceEls.forEach((el) => el && el.classList.add("roll"));
-    const dur = st.turbo ? 180 : 540;
-    const reqId = "d860_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    const bal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;
+    if (bal < st.bet) { st.autoLeft = 0; $('v900-res').style.color = '#fb7185'; $('v900-res').textContent = 'Недостаточно звёзд (нужно ' + st.bet + ' ⭐)'; paint(); return; }
+    const used = st.bet; st.busy = true; $('v900-go').disabled = true;
+    const arena = $('v900-arena'); arena.classList.remove('win', 'lose');
+    const els = Array.of('v900-m1', 'v900-m2', 'v900-b1', 'v900-b2').map($);
+    els.forEach((e) => e && e.classList.add('roll')); soundFx('roll');
+    const dur = st.turbo ? 160 : 480;
+    const reqId = 'd900_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     try {
-      const r = await fetch("/api/dice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
-        body: JSON.stringify({ initData: idata(), bet: usedBet, turbo: st.turbo, theoryId: st.theoryId, client_seed: st.cseed, reqId })
-      });
+      const r = await fetch('/api/dice', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata(), bet: used, turbo: st.turbo, profileId: st.profileIdx + 1, client_seed: st.cseed, reqId }) });
       const d = await r.json();
       setTimeout(() => {
-        diceEls.forEach((el) => el && el.classList.remove("roll"));
-        st.busy = false;
-        $("v860-go").disabled = false;
-        if (!d || !d.ok) {
-          $("v860-res").style.color = "#fb7185";
-          $("v860-res").textContent = (d && (d.message || d.error)) || "Ошибка сервера";
-          return;
-        }
+        els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; $('v900-go').disabled = false;
+        if (!d || !d.ok) { st.autoLeft = 0; $('v900-res').style.color = '#fb7185'; $('v900-res').textContent = (d && (d.message || d.error)) || 'Ошибка сервера'; paint(); return; }
         const md = Array.isArray(d.myDice) ? d.myDice : Array.of(5, 4);
         const bd = Array.isArray(d.botDice) ? d.botDice : Array.of(3, 4);
-        drawDie($("v860-m1"), md[0]);
-        drawDie($("v860-m2"), md[1]);
-        drawDie($("v860-b1"), bd[0]);
-        drawDie($("v860-b2"), bd[1]);
-        $("v860-msum").textContent = "Сумма: " + d.you;
-        $("v860-bsum").textContent = "Сумма: " + d.bot;
-        if (typeof state !== "undefined" && d.stars != null) {
-          state.stars = Math.max(0, Math.floor(Number(d.stars)));
-          if (typeof saveState === "function") saveState();
-          if (typeof updateHUD === "function") updateHUD();
-        }
-        if (d.stats) st.stats = d.stats;
-        if (Array.isArray(d.hist)) st.hist = d.hist;
-        if (d.nextCommit) st.commit = d.nextCommit;
-        if (d.nonce != null) st.nonce = d.nonce;
-        st.lastProof = {
-          nonce: d.nonce,
-          hash: d.hash,
-          seed: d.seed,
-          canonical: d.canonical,
-          theoryId: d.theoryId,
-          you: d.you,
-          bot: d.bot,
-          win: d.win
-        };
-        const won = d.result === "win";
-        arena.classList.add(won ? "win" : "lose");
-        $("v860-res").style.color = won ? "#2ff5b2" : "#fb7185";
-        $("v860-res").textContent = won
-          ? ("🏆 Победа " + d.you + ":" + d.bot + " · +" + d.win + " ⭐")
-          : ("Поражение " + d.you + ":" + d.bot + " · −" + usedBet + " ⭐");
-        if (won && typeof sfx === "function") sfx("win");
-        if (typeof haptic === "function") haptic(won ? "success" : "light");
-        applyStrategy(won, usedBet);
-        paint();
+        drawDie($('v900-m1'), md.at(0)); drawDie($('v900-m2'), md.at(1));
+        drawDie($('v900-b1'), bd.at(0)); drawDie($('v900-b2'), bd.at(1));
+        $('v900-msum').textContent = 'Сумма: ' + d.you; $('v900-bsum').textContent = 'Сумма: ' + d.bot;
+        if (typeof state !== 'undefined' && d.stars != null) { state.stars = Math.max(0, Math.floor(Number(d.stars))); if (typeof saveState === 'function') saveState(); if (typeof updateHUD === 'function') updateHUD(); }
+        if (d.stats) st.stats = d.stats; if (Array.isArray(d.hist)) st.hist = d.hist; if (d.nextCommit) st.commit = d.nextCommit; if (d.nonce != null) st.nonce = d.nonce;
+        st.lastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, you: d.you, bot: d.bot, win: d.win };
+        const won = d.result === 'win'; arena.classList.add(won ? 'win' : 'lose');
+        $('v900-res').style.color = won ? '#34d399' : '#fb7185';
+        $('v900-res').textContent = won ? ('Победа ' + d.you + ':' + d.bot + ' · +' + d.win + ' ⭐') : ('Промах ' + d.you + ':' + d.bot + ' · −' + used + ' ⭐');
+        soundFx(won ? 'win' : 'lose'); buzz(won ? 'success' : 'light'); stepMode(won, used); paint();
       }, dur);
-    } catch (_) {
-      diceEls.forEach((el) => el && el.classList.remove("roll"));
-      st.busy = false;
-      $("v860-go").disabled = false;
-      $("v860-res").textContent = "Нет ответа от сервера";
-    }
+    } catch (_) { els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; st.autoLeft = 0; $('v900-go').disabled = false; $('v900-res').textContent = 'Нет ответа от сервера'; paint(); }
   }
-
-  drawDie($("v860-m1"), 5);
-  drawDie($("v860-m2"), 4);
-  drawDie($("v860-b1"), 3);
-  drawDie($("v860-b2"), 4);
-  $("v860-turbo").checked = st.turbo;
-  $("v860-strat").value = st.strat;
-  $("v860-turbo").onchange = (e) => {
-    st.turbo = !!e.target.checked;
-    try { localStorage.setItem("v860Turbo", st.turbo ? "1" : "0"); } catch (_) {}
-  };
-  $("v860-strat").onchange = (e) => {
-    st.strat = e.target.value;
-    st.baseBet = st.bet;
-    st.fibIdx = 0;
-    st.paroliStep = 0;
-    try { localStorage.setItem("v860Strat", st.strat); } catch (_) {}
-  };
-  $("v860-bet").oninput = (e) => {
-    const v = Math.max(MIN_B, Math.min(MAX_B, parseInt(e.target.value, 10) || MIN_B));
-    st.bet = v;
-    st.baseBet = v;
-    try { localStorage.setItem("v860Bet", String(v)); } catch (_) {}
-    paint();
-  };
-  document.querySelectorAll("[data-dop]").forEach((b) => {
-    b.onclick = () => {
-      if (st.busy) return;
-      const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== "undefined" ? Number(state.stars || MAX_B) : MAX_B));
-      const op = b.dataset.dop;
-      st.bet = op === "min" ? MIN_B : op === "max" ? bal : op === "half" ? Math.max(MIN_B, Math.floor(st.bet / 2)) : Math.min(MAX_B, st.bet * 2);
-      st.baseBet = st.bet;
-      try { localStorage.setItem("v860Bet", String(st.bet)); } catch (_) {}
-      paint();
-    };
-  });
-  document.querySelectorAll("[data-dset]").forEach((b) => {
-    b.onclick = () => {
-      if (st.busy) return;
-      st.bet = Math.max(MIN_B, Math.min(MAX_B, Number(b.dataset.dset)));
-      st.baseBet = st.bet;
-      try { localStorage.setItem("v860Bet", String(st.bet)); } catch (_) {}
-      paint();
-    };
-  });
-  document.querySelectorAll("[data-dhf]").forEach((b) => {
-    b.onclick = () => {
-      st.histFlt = b.dataset.dhf;
-      document.querySelectorAll("[data-dhf]").forEach((x) => x.classList.toggle("on", x === b));
-      paint();
-    };
-  });
-  $("v860-tsearch").oninput = renderTheories;
-  $("v860-tcat").onchange = renderTheories;
-  $("v860-rot").onclick = async () => {
-    if (st.busy) return;
-    const r = await fetch("/api/dice/reset_seed", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
-      body: JSON.stringify({ initData: idata() })
-    });
-    const d = await r.json().catch(() => null);
-    if (d && d.ok) {
-      st.commit = d.commit || "";
-      st.nonce = d.nonce || 0;
-      $("v860-fair").textContent = "Новый Commit #" + (st.nonce + 1) + ": " + st.commit.slice(0, 22) + "…";
-    }
-  };
-  $("v860-copy").onclick = () => {
-    if (!st.lastProof) return;
-    try {
-      navigator.clipboard.writeText(JSON.stringify(st.lastProof));
-      $("v860-copy").textContent = "Скопировано ✓";
-      setTimeout(() => { $("v860-copy").textContent = "Копировать proof"; }, 1200);
-    } catch (_) {}
-  };
-  $("v860-go").onclick = roll;
-  $("v860-close").onclick = () => { if (!st.busy) $("v860-dice").style.display = "none"; };
-  document.addEventListener("keydown", (e) => {
-    const m = $("v860-dice");
-    if (!m || m.style.display !== "flex") return;
-    if (e.key === "Escape" && !st.busy) m.style.display = "none";
-    else if (e.code === "Space" && !st.busy && document.activeElement.tagName !== "INPUT") {
-      e.preventDefault();
-      roll();
-    }
-  });
-  window.openDiceV6 = function () {
-    $("v860-dice").style.display = "flex";
-    renderTheories();
-    paint();
-    fetchCommit();
-  };
-  window.openDice = window.openDiceV6;
-})();
-(() => {
-  "use strict";
-  if (window.__v861DiceAddon) return;
-  window.__v861DiceAddon = 300;
-  const PRESETS_300 = Array.from({ length: 300 }, (_, i) => {
-    const n = i + 1;
-    const mult = 1 + (i % 10) * 0.1;
-    const stopLoss = 10 + (i % 20) * 5;
-    const takeProfit = 15 + (i % 25) * 8;
-    const maxSteps = 3 + (i % 12);
-    const coolMs = 220 + (i % 15) * 35;
-    return { id: n, mult, stopLoss, takeProfit, maxSteps, coolMs };
-  });
-  window.__v861Presets = PRESETS_300;
-  let pIdx = Math.max(0, Math.min(299, parseInt(localStorage.getItem('v861PresetIdx') || '0', 10) || 0));
-  let autoLeft = 0;
-  let autoTimer = 0;
-  let startBal = 0;
-  const byId = (id) => document.getElementById(id);
-  function mountBar() {
-    const go = byId('v860-go');
-    if (!go || byId('v861-bar')) return;
-    const bar = document.createElement('div');
-    bar.id = 'v861-bar';
-    const bPrev = document.createElement('button');
-    bPrev.type = 'button'; bPrev.className = 'v860-mini'; bPrev.textContent = '◀ Пресет';
-    const bAuto = document.createElement('button');
-    bAuto.id = 'v861-auto'; bAuto.type = 'button'; bAuto.textContent = 'Авто ×5';
-    const bNext = document.createElement('button');
-    bNext.type = 'button'; bNext.className = 'v860-mini'; bNext.textContent = 'Пресет ▶';
-    bar.appendChild(bPrev); bar.appendChild(bAuto); bar.appendChild(bNext);
-    go.insertAdjacentElement('afterend', bar);
-    const info = document.createElement('div');
-    info.id = 'v861-extra';
-    bar.insertAdjacentElement('afterend', info);
-    const paintBar = () => {
-      const p = PRESETS_300[pIdx];
-      info.textContent = 'Режим #' + p.id + '/300 · SL −' + p.stopLoss + ' ⭐ · TP +' + p.takeProfit + ' ⭐ · темп ' + p.coolMs + ' мс';
-      bAuto.classList.toggle('on', autoLeft > 0);
-      bAuto.textContent = autoLeft > 0 ? ('Стоп (' + autoLeft + ')') : ('Авто ×' + p.maxSteps);
-    };
-    bPrev.onclick = () => { pIdx = (pIdx + 299) % 300; localStorage.setItem('v861PresetIdx', String(pIdx)); paintBar(); };
-    bNext.onclick = () => { pIdx = (pIdx + 1) % 300; localStorage.setItem('v861PresetIdx', String(pIdx)); paintBar(); };
-    const tickAuto = () => {
-      clearTimeout(autoTimer);
-      if (autoLeft <= 0) { paintBar(); return; }
-      const modal = byId('v860-dice');
-      if (!modal || modal.style.display !== 'flex') { autoLeft = 0; paintBar(); return; }
-      const p = PRESETS_300[pIdx];
-      const curBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;
-      if (curBal - startBal <= -p.stopLoss || curBal - startBal >= p.takeProfit) {
-        autoLeft = 0; paintBar(); return;
-      }
-      const btn = byId('v860-go');
-      if (btn && !btn.disabled) { autoLeft--; btn.click(); }
-      paintBar();
-      autoTimer = setTimeout(tickAuto, p.coolMs + 580);
-    };
-    bAuto.onclick = () => {
-      if (autoLeft > 0) { autoLeft = 0; clearTimeout(autoTimer); paintBar(); return; }
-      startBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;
-      autoLeft = PRESETS_300[pIdx].maxSteps;
-      tickAuto();
-    };
-    paintBar();
+  function tickAuto() {
+    clearTimeout(st.autoTimer); if (st.autoLeft <= 0) { paint(); return; }
+    const dlg = $('v900-dice'); if (!dlg || dlg.style.display !== 'flex') { st.autoLeft = 0; paint(); return; }
+    const cur = typeof state !== 'undefined' ? Number(state.stars || 0) : 0;
+    if (Math.abs(cur - st.autoStartBal) >= 50) { st.autoLeft = 0; paint(); return; }
+    if (!st.busy) { st.autoLeft--; roll(); } paint();
+    st.autoTimer = setTimeout(tickAuto, st.turbo ? 380 : 760);
   }
-  const prevOpen = window.openDiceV6;
-  window.openDiceV6 = function () {
-    if (typeof prevOpen === 'function') prevOpen.apply(this, arguments);
-    mountBar();
-  };
+  drawDie($('v900-m1'), 5); drawDie($('v900-m2'), 4); drawDie($('v900-b1'), 3); drawDie($('v900-b2'), 4);
+  $('v900-turbo').checked = st.turbo; $('v900-mode').value = st.mode;
+  $('v900-snd').onclick = () => { st.sound = !st.sound; try { localStorage.setItem('v900Snd', st.sound ? '1' : '0'); } catch (_) {} paint(); };
+  $('v900-turbo').onchange = (e) => { st.turbo = !!e.target.checked; try { localStorage.setItem('v900Turbo', st.turbo ? '1' : '0'); } catch (_) {} };
+  $('v900-mode').onchange = (e) => { st.mode = e.target.value; st.base = st.bet; st.winRun = 0; try { localStorage.setItem('v900Mode', st.mode); } catch (_) {} };
+  $('v900-bet').oninput = (e) => { const v = Math.max(MIN_B, Math.min(MAX_B, parseInt(e.target.value, 10) || MIN_B)); st.bet = v; st.base = v; try { localStorage.setItem('v900Bet', String(v)); } catch (_) {} paint(); };
+  document.querySelectorAll('#v900-dice button').forEach((b) => {
+    if (b.dataset.op) b.onclick = () => { if (st.busy) return; const bal = Math.max(MIN_B, Math.min(MAX_B, typeof state !== 'undefined' ? Number(state.stars || MAX_B) : MAX_B)); const op = b.dataset.op; st.bet = op === 'min' ? MIN_B : op === 'max' ? bal : op === 'half' ? Math.max(MIN_B, Math.floor(st.bet / 2)) : Math.min(MAX_B, st.bet * 2); st.base = st.bet; try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {} buzz('light'); paint(); };
+    if (b.dataset.set) b.onclick = () => { if (st.busy) return; st.bet = Math.max(MIN_B, Math.min(MAX_B, Number(b.dataset.set))); st.base = st.bet; try { localStorage.setItem('v900Bet', String(st.bet)); } catch (_) {} buzz('light'); paint(); };
+    if (b.dataset.hf) b.onclick = () => { st.flt = b.dataset.hf; document.querySelectorAll('#v900-dice button').forEach((x) => { if (x.dataset.hf) x.classList.toggle('on', x === b); }); paint(); };
+  });
+  $('v900-p-prev').onclick = () => { st.profileIdx = (st.profileIdx + 499) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };
+  $('v900-p-next').onclick = () => { st.profileIdx = (st.profileIdx + 1) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };
+  $('v900-auto').onclick = () => { if (st.autoLeft > 0) { st.autoLeft = 0; clearTimeout(st.autoTimer); paint(); return; } st.autoStartBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0; st.autoLeft = 5; tickAuto(); };
+  $('v900-q').oninput = renderSpecs;
+  $('v900-rot').onclick = async () => { if (st.busy) return; const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) }); const d = await r.json().catch(() => null); if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; $('v900-fair').textContent = 'Новый Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; } };
+  $('v900-copy').onclick = () => { if (!st.lastProof) return; try { navigator.clipboard.writeText(JSON.stringify(st.lastProof)); $('v900-copy').textContent = 'Скопировано ✓'; setTimeout(() => { $('v900-copy').textContent = 'Копировать proof'; }, 1200); } catch (_) {} };
+  $('v900-go').onclick = roll;
+  $('v900-close').onclick = () => { if (!st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { st.autoLeft = 0; clearTimeout(st.autoTimer); } });
+  document.addEventListener('keydown', (e) => { const m = $('v900-dice'); if (!m || m.style.display !== 'flex') return; if (e.key === 'Escape' && !st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; } else if (e.code === 'Space' && !st.busy && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); roll(); } });
+  window.openDiceV6 = function () { $('v900-dice').style.display = 'flex'; renderSpecs(); paint(); fetchCommit(); };
   window.openDice = window.openDiceV6;
-  mountBar();
 })();
 </script>
-<!-- @V860:DICE:END -->
+<!-- @V900:DICE:END -->
 </body>
 </html>

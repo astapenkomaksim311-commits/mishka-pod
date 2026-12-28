@@ -3484,15 +3484,15 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/dice/catalog"):
                 self._reply(200, json.dumps({
                     "ok": True,
-                    "version": "v861",
-                    "changesCount": 600, "presetCount": 300,
+                    "version": "v900",
+                    "changesCount": 500, "termsCount": 80,
                     "min": DICE_MIN,
                     "max": DICE_MAX,
                     "payout": DICE_PAYOUT,
                     "exactWinProb": 0.5,
                     "rawWinProb": round(575.0 / 1296.0, 6),
                     "rawTieProb": round(146.0 / 1296.0, 6),
-                    "packs": DICE_THEORY_PACKS,
+                    "terms": DICE_V900_TERMS,
                     "serverTime": int(time.time() * 1000),
                 }, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/dice/commit"):
@@ -3513,7 +3513,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players()
                 self._reply(200, json.dumps({
                     "ok": True,
-                    "version": "v861",
+                    "version": "v900",
                     "commit": cm,
                     "nonce": nonce,
                     "stats": st,
@@ -3583,13 +3583,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     _snap_stars = int(me.get("stars", 0) or 0)
                     try:
                         cseed = _dice_clean_cseed(data.get("client_seed"))
-                        theory_id = max(1, min(300, int(data.get("theoryId") or 1)))
+                        theory_id = max(1, min(500, int(data.get("profileId") or data.get("theoryId") or 1)))
                         seed, ghash = _dice_next_seed(me)
                         me["dicePendingSeed"] = secrets.token_hex(16)
                         next_commit = hashlib.sha256(me["dicePendingSeed"].encode()).hexdigest()
                         nonce = int(me.get("diceNonce", 0) or 0) + 1
                         me["diceNonce"] = nonce
-                        canonical = f"dice_v860:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"
+                        canonical = f"dice_v900:{uid}:{bet}:{nonce}:{cseed}:{theory_id}"
                         d1, d2, b1, b2, rerolls, digest = _dice_roll_provably_fair(seed, canonical)
                         mine, bots = d1 + d2, b1 + b2
                         win_roll = mine > bots
@@ -3658,7 +3658,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     ).start()
                 _d_resp = {
                     "ok": True,
-                    "version": "v861",
+                    "version": "v900",
                     "you": mine,
                     "bot": bots,
                     "myDice": [d1, d2],
@@ -4484,10 +4484,10 @@ def qprog(uid, kind, val=1, mode="inc"):
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
-# @V860:DICE:HELPERS
+# @V900:DICE:HELPERS
 def _dice_clean_cseed(raw):
     s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")
-    return s[:32] or "d_auto"
+    return s[:32] or "d900"
 
 def _dice_next_seed(player_rec):
     pending = str(player_rec.get("dicePendingSeed") or "")
@@ -4499,7 +4499,7 @@ def _dice_next_seed(player_rec):
 def _dice_stats_norm(player_rec):
     st = player_rec.get("diceStats")
     if not isinstance(st, dict):
-        st = {}
+        st = dict()
     out = {
         "rolls": int(st.get("rolls", 0) or 0),
         "wins": int(st.get("wins", 0) or 0),
@@ -4535,15 +4535,9 @@ def _dice_roll_provably_fair(seed, canonical):
         rerolls += 1
     return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()
 
-DICE_THEORY_PACKS = [
-    {"id": "prob_2d6", "title": "Распределение 2d6 (36 исходов)", "count": 50},
-    {"id": "duel_cond", "title": "Баланс дуэли без ничьих (575/1296)", "count": 50},
-    {"id": "staking", "title": "Режимы управления ставкой", "count": 50},
-    {"id": "variance", "title": "Дисперсия, разорение и серии", "count": 50},
-    {"id": "fairness", "title": "Криптография HMAC-SHA256 и аудит", "count": 50},
-    {"id": "ux_audio", "title": "Физика пипсов, звук и отклик", "count": 50},
-]
-# @V860:DICE:HELPERS:END
+DICE_V900_COUNT = 500
+DICE_V900_TERMS = ["динамика", "ровность", "предсказуемость", "без кривизны", "без лишнего шума", "красивое оформление", "качество", "звук", "обработка звука", "работа способность", "работоспособность", "плавность", "оптимизация", "автономность", "эргономика", "тактильность", "стабильность", "отклик", "энергоэффективность", "производительность", "быстродействие", "равномерность", "согласованность", "целостность", "аккуратность", "чистота", "прозрачность", "детализация", "разборчивость", "баланс", "естественность", "мягкость", "четкость", "точность", "надежность", "устойчивость", "безотказность", "долговечность", "ремонтопригодность", "адаптивность", "масштабируемость", "совместимость", "универсальность", "функциональность", "практичность", "удобство", "интуитивность", "понятность", "доступность", "управляемость", "маневренность", "гибкость", "вариативность", "последовательность", "ритмичность", "синхронность", "бесшовность", "непрерывность", "бесперебойность", "своевременность", "оперативность", "мгновенность", "быстрота", "скорость", "реактивность", "чувствительность", "восприимчивость", "отзывчивость", "гладкость", "равновесность", "сбалансированность", "гармоничность", "эстетичность", "выразительность", "лаконичность", "читаемость", "различимость", "комфортность", "ресурсоэффективность", "итоговая целостность"]
+# @V900:DICE:HELPERS:END
 DICE_MIN = 1
 DICE_MAX = 100
 DICE_PAYOUT = 2.0
