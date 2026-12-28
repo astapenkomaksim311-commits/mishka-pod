@@ -11142,5 +11142,180 @@ maskAllBalancesNow();
 })();
 /* @V825:UPGRADE_CLIENT:END */
 </script>
+<style id="v826-upg75-css">#v825-grid,#v825-quick{display:none!important}#v825-upg-title{display:block!important;visibility:visible!important}#v826-tier-note{margin-top:6px;font-size:12px;color:#93c5fd;text-align:center;font-weight:700}#v826-variant-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;font-size:12px;color:#cbd5e1}#v826-variant-sel{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#0b1022;color:#fff;padding:0 8px;font-size:12px;font-weight:700}</style>
+<script>
+/* @V826:UPG75:START */
+(() => {
+  "use strict";
+  if (window.__v826Upg75) return;
+  window.__v826Upg75 = 1;
+
+  const MAX_RATIO = 0.75;
+  const MIN_CHANCE = 0.01;
+  const MAX_CHANCE = 0.75;
+  const CIRC = 2 * Math.PI * 96;
+
+  const GIFTS = [
+    { gid: "5170233102089322756", name: "Мишка", price: 18, emoji: "🧸" },
+    { gid: "5170145012310081615", name: "Сердце", price: 18, emoji: "💝" },
+    { gid: "5170250947678437525", name: "Коробка", price: 30, emoji: "🎁" },
+    { gid: "5168103777563050263", name: "Роза", price: 30, emoji: "🌹" },
+    { gid: "5170144170496491616", name: "Торт", price: 60, emoji: "🎂" },
+    { gid: "5170314324215857265", name: "Букет", price: 60, emoji: "💐" },
+    { gid: "5170564780938756245", name: "Ракета", price: 60, emoji: "🚀" },
+    { gid: "6028601630662853006", name: "Шампанское", price: 60, emoji: "🍾" },
+    { gid: "5170690322832818290", name: "Кольцо", price: 120, emoji: "💍" },
+    { gid: "5170521118301225164", name: "Бриллиант", price: 120, emoji: "💎" },
+    { gid: "5168043875654172773", name: "Кубок", price: 120, emoji: "🏆" }
+  ];
+
+  function maxStakeForPrice(price) {
+    return Math.max(1, Math.floor(price * MAX_RATIO));
+  }
+
+  const GLOBAL_MAX_STAKE = Math.max(...GIFTS.map((g) => maxStakeForPrice(g.price)));
+  let selectedGid = GIFTS[0].gid;
+
+  function matchingGiftsForStake(stake) {
+    const eligible = GIFTS.filter((g) => stake <= maxStakeForPrice(g.price));
+    if (!eligible.length) {
+      const topPrice = Math.max(...GIFTS.map((g) => g.price));
+      return GIFTS.filter((g) => g.price === topPrice);
+    }
+    const bestPrice = Math.min(...eligible.map((g) => g.price));
+    return eligible.filter((g) => g.price === bestPrice);
+  }
+
+  function ensureHelpers() {
+    const box = document.getElementById("v825-stake-box");
+    if (!box) return null;
+    let note = document.getElementById("v826-tier-note");
+    if (!note) {
+      note = document.createElement("div");
+      note.id = "v826-tier-note";
+      box.appendChild(note);
+    }
+    let vrow = document.getElementById("v826-variant-row");
+    if (!vrow) {
+      vrow = document.createElement("div");
+      vrow.id = "v826-variant-row";
+      const lbl = document.createElement("span");
+      lbl.textContent = "Подарок:";
+      const sel = document.createElement("select");
+      sel.id = "v826-variant-sel";
+      sel.onchange = () => {
+        selectedGid = sel.value;
+        applyStakeUI();
+      };
+      vrow.appendChild(lbl);
+      vrow.appendChild(sel);
+      box.appendChild(vrow);
+    }
+    return { note, sel: document.getElementById("v826-variant-sel") };
+  }
+
+  function applyStakeUI() {
+    const inp = document.getElementById("v825-stake-inp");
+    const rng = document.getElementById("v825-stake-range");
+    if (!inp || !rng) return;
+
+    inp.min = "1";
+    inp.max = String(GLOBAL_MAX_STAKE);
+    inp.placeholder = "1–" + GLOBAL_MAX_STAKE + " ⭐";
+    rng.min = "1";
+    rng.max = String(GLOBAL_MAX_STAKE);
+
+    let stake = Math.round(Number(inp.value) || 1);
+    stake = Math.min(GLOBAL_MAX_STAKE, Math.max(1, stake));
+    inp.value = String(stake);
+    rng.value = String(stake);
+
+    const group = matchingGiftsForStake(stake);
+    if (!group.some((g) => g.gid === selectedGid)) {
+      selectedGid = group[0].gid;
+    }
+    const target = group.find((g) => g.gid === selectedGid) || group[0];
+    const cap = maxStakeForPrice(target.price);
+    const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / target.price));
+    const mult = (target.price / stake).toFixed(2);
+
+    const chEl = document.getElementById("v825-chance");
+    const muEl = document.getElementById("v825-mult");
+    const tpEl = document.getElementById("v825-target-p");
+    const capEl = document.getElementById("v825-stake-cap");
+    const rollBtn = document.getElementById("v825-roll-btn");
+    const stEl = document.getElementById("v825-status");
+    const arc = document.getElementById("v825-arc");
+
+    if (chEl) chEl.textContent = (chance * 100).toFixed(1) + "%";
+    if (muEl) muEl.textContent = "×" + mult;
+    if (tpEl) tpEl.textContent = target.emoji + " " + target.name + " · " + target.price + " ⭐";
+    if (capEl) capEl.textContent = "Лимит 75%: до " + cap + " ⭐ (всего 1–" + GLOBAL_MAX_STAKE + " ⭐)";
+    if (rollBtn) rollBtn.textContent = "Крутить за " + stake + " ⭐";
+    if (stEl && stEl.textContent.trim().toLowerCase() === "gift") {
+      stEl.textContent = "Введите количество звёзд (до 75% цены подарка)";
+    }
+    if (arc) {
+      arc.setAttribute("stroke-dasharray", (CIRC * chance).toFixed(2) + " " + CIRC.toFixed(2));
+    }
+
+    const h = ensureHelpers();
+    if (h) {
+      h.note.textContent =
+        "Цель: " + target.emoji + " " + target.name + " (" + target.price + " ⭐) · ставка до " + cap + " ⭐";
+      const key = group.map((g) => g.gid).join(",");
+      if (h.sel.dataset.key !== key) {
+        h.sel.dataset.key = key;
+        h.sel.innerHTML = "";
+        group.forEach((g) => {
+          const opt = document.createElement("option");
+          opt.value = g.gid;
+          opt.textContent = g.emoji + " " + g.name + " (" + g.price + " ⭐)";
+          h.sel.appendChild(opt);
+        });
+      }
+      h.sel.value = target.gid;
+    }
+  }
+
+  document.addEventListener("input", (e) => {
+    if (e.target && (e.target.id === "v825-stake-inp" || e.target.id === "v825-stake-range")) {
+      if (e.target.id === "v825-stake-range") {
+        const inp = document.getElementById("v825-stake-inp");
+        if (inp) inp.value = e.target.value;
+      }
+      setTimeout(applyStakeUI, 0);
+    }
+  }, true);
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (url.includes("/api/upgrade/roll") && init && typeof init.body === "string") {
+        const payload = JSON.parse(init.body);
+        const stake = Math.min(GLOBAL_MAX_STAKE, Math.max(1, Math.round(Number(payload.stake) || 1)));
+        const group = matchingGiftsForStake(stake);
+        const chosen = group.find((g) => g.gid === selectedGid) || group[0];
+        payload.stake = stake;
+        payload.gid = chosen.gid;
+        init = Object.assign({}, init, { body: JSON.stringify(payload) });
+      }
+    } catch (_) {}
+    return origFetch(input, init);
+  };
+
+  const mo = new MutationObserver(() => {
+    const st = document.getElementById("v825-status");
+    if (st && st.textContent.trim().toLowerCase() === "gift") {
+      st.textContent = "Введите количество звёзд (до 75% цены подарка)";
+    }
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
+  setTimeout(applyStakeUI, 50);
+})();
+/* @V826:UPG75:END */
+</script>
 </body>
 </html>
