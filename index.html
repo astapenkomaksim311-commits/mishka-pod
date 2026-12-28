@@ -8407,7 +8407,13 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     const src = activeSrcItem();
     const srcPrice = src ? Number(src.price || 0) : 0;
     const maxExtra = Math.max(0, MAX_STAKE - srcPrice);
-    const raw = parseInt($("v827-input").value, 10);
+    const inp = $("v827-input");
+    if (inp) {
+      inp.min = src ? "0" : "1";
+      inp.max = String(maxExtra);
+      inp.placeholder = src ? ("Доплата звёздами (0–" + maxExtra + ")") : ("Доплата звёздами (1–" + maxExtra + ")");
+    }
+    const raw = parseInt(inp ? inp.value : "0", 10);
     const floorVal = src ? 0 : 1;
     if (!Number.isFinite(raw) || raw < floorVal) return floorVal;
     return Math.min(maxExtra, raw);
