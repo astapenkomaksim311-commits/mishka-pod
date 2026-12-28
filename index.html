@@ -6505,12 +6505,21 @@ maskAllBalancesNow();
         ? '<div>Точка обвала: <b>' + Number(item.mult).toFixed(2) + '×</b></div>'
         : '<div>Статус: <b>Идёт раунд (сид раскроется после финала)</b></div>') +
       '<div>SHA-256 commit:<br><span style="color:#8eeeff">' + escH(item.commit || "ожидание синхронизации") + '</span></div>' +
+      '<div style="font-size:10px;color:#94a3b8">Формула: sha256(crash_v3:&lt;proof&gt;)</div>' +
+      (item.commit ? '<button id="c843-copy-commit" class="c8-mini" type="button">Копировать commit</button>' : "") +
       (item.proof
         ? '<div>Раскрытый server_seed:<br><span style="color:#2ff5b2">' + escH(item.proof) + '</span></div>' +
           '<div id="c8-fair-ver" style="color:#fde047;font-weight:800">Проверяю SHA-256…</div>' +
           '<button id="c8-fair-copy" class="c8-mini" type="button">Копировать JSON-доказательство</button>'
         : "");
     pop.style.display = "flex";
+    const cpc = document.getElementById("c843-copy-commit");
+    if (cpc && item.commit) cpc.onclick = () => { try { navigator.clipboard.writeText(String(item.commit)); cpc.textContent = "Commit скопирован ✓"; } catch (_) {} };
+    if (!item.proof && item.idx != null && item.idx >= 0 && item.idx < roundIdx) {
+      apiPost("/api/crash/verify", { idx: item.idx }).then((vr) => {
+        if (vr && vr.ok && vr.proof) openFairModal({ idx: vr.idx, mult: vr.crash_point, commit: vr.commit, proof: vr.proof });
+      }).catch(() => {});
+    }
     if (item.proof) {
       const verEl = document.getElementById("c8-fair-ver");
       if (verEl && window.crypto && crypto.subtle) {
@@ -6608,7 +6617,7 @@ maskAllBalancesNow();
     box.innerHTML = liveRows.map((x) => {
       const won = Boolean(x.cash);
       const val = won
-        ? Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'
+        ? (x.auto ? 'AUTO ' : '') + Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'
         : (fsm === "FLYING" ? liveMult.toFixed(2) + '×' : "—");
       return (
         '<div class="c8-row' + (won ? " won" : "") + '">' +
@@ -7061,6 +7070,17 @@ maskAllBalancesNow();
         c.fillText("AUTO " + autoTarget.toFixed(2) + "×", w - 16, ay - 6);
         c.restore();
       }
+      if (isCashed && cashedMult >= 1.01) {
+        const cProg = Math.min(1, Math.log(cashedMult) / Math.log(25));
+        const cxp = padL + spanX * Math.min(0.84, 0.14 + 0.72 * Math.pow(cProg, 0.68));
+        const cyp = (h - padB) - spanY * Math.min(0.82, 0.1 + 0.76 * Math.pow(cProg, 0.78));
+        c.save();
+        c.fillStyle = "#ffe083";
+        c.beginPath(); c.arc(cxp, cyp, 5, 0, Math.PI * 2); c.fill();
+        c.font = "900 10px system-ui, sans-serif"; c.textAlign = "left";
+        c.fillText("✓ " + cashedMult.toFixed(2) + "×", Math.min(w - 64, cxp + 8), Math.max(18, cyp - 6));
+        c.restore();
+      }
       if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);
     }
 
@@ -7446,6 +7466,87 @@ maskAllBalancesNow();
       c842Paint();
     };
     setInterval(() => { if (active) c842Paint(); }, 350);
+  }
+
+  if (!window.__c843Ready) {
+    window.__c843Ready = 1;
+    window.__c842Perfect = 100;
+    let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1;
+    try {
+      const svSfx = localStorage.getItem("c8Sfx");
+      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; hapticsEnabled = soundEnabled; }
+      const svQ = JSON.parse(localStorage.getItem("c8Queue") || "null");
+      if (svQ && Number(svQ.amt) >= MIN_BET) queuedBet = svQ;
+      c843Mart = localStorage.getItem("c8Mart") === "1";
+    } catch (_) {}
+    const _origExit843 = window.exitCrash;
+    window.exitCrash = function () {
+      if (active && fsm === "FLYING" && isPlaced && !isCashed && Date.now() >= c843ExitArm) {
+        c843ExitArm = Date.now() + 3000;
+        toast("Ставка в полёте — нажми ещё раз для выхода", true);
+        return;
+      }
+      c843ExitArm = 0;
+      return _origExit843.apply(this, arguments);
+    };
+    const _origCash843 = doCashoutNow;
+    doCashoutNow = async function () {
+      await _origCash843.apply(this, arguments);
+      if (active && isPlaced && !isCashed && !cashoutBusy && fsm === "FLYING" && !window.__c843Retried) {
+        window.__c843Retried = 1;
+        setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 120);
+      }
+    };
+    const _prevOpen843 = window.openCrash;
+    window.openCrash = function () {
+      _prevOpen843.apply(this, arguments);
+      const sfxB = document.getElementById("c8-btn-sfx");
+      if (sfxB && !sfxB.dataset.c843) {
+        sfxB.dataset.c843 = "1";
+        sfxB.classList.toggle("on", soundEnabled);
+        sfxB.textContent = soundEnabled ? "🔊" : "🔇";
+        sfxB.addEventListener("click", () => { try { localStorage.setItem("c8Sfx", soundEnabled ? "1" : "0"); } catch (_) {} });
+      }
+      const more = document.getElementById("c840-more");
+      if (more && !document.getElementById("c843-mart-lbl")) {
+        const lb = document.createElement("label");
+        lb.id = "c843-mart-lbl";
+        lb.className = "c840-mline";
+        lb.style.cssText = "display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer";
+        lb.innerHTML = '<input id="c843-mart" type="checkbox"/> Удваивать ставку (×2) после проигрыша';
+        more.appendChild(lb);
+        const cb = document.getElementById("c843-mart");
+        if (cb) {
+          cb.checked = c843Mart;
+          cb.onchange = () => {
+            c843Mart = cb.checked;
+            const stEl = document.getElementById("c8-stake");
+            c843BaseStake = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stEl ? stEl.value : 10, 10) || 10));
+            try { localStorage.setItem("c8Mart", c843Mart ? "1" : "0"); } catch (_) {}
+          };
+        }
+      }
+    };
+    setInterval(() => {
+      if (!active) return;
+      try {
+        if (queuedBet) localStorage.setItem("c8Queue", JSON.stringify(queuedBet));
+        else localStorage.removeItem("c8Queue");
+      } catch (_) {}
+      if (c843Mart && myBets.length) {
+        const top = myBets[0];
+        if (top && (top.status === "win" || top.status === "loss") && top.idx !== c843LastSettled) {
+          c843LastSettled = top.idx;
+          const stEl = document.getElementById("c8-stake");
+          if (stEl) {
+            const nextVal = top.status === 'win' ? c843BaseStake : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));
+            stEl.value = String(nextVal);
+            try { localStorage.setItem("c8Stake", String(nextVal)); } catch (_) {}
+            updateCta();
+          }
+        }
+      }
+    }, 350);
   }
 })();
 /* @V800:CRASH:JS:END */

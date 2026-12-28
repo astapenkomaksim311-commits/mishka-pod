@@ -3859,7 +3859,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if isinstance(_prev_c, dict):
                             self._reply(200, json.dumps(_prev_c, ensure_ascii=False).encode("utf-8"))
                             return
-                    if b and b.get("cash") is not None and me:
                         _amx = float(b["cash"])
                         _awn = _money_mul(b["amt"], _amx)
                         _ast = int(me.get("stars", 0) or 0)
