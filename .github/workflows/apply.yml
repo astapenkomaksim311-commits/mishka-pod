@@ -37,15 +37,6 @@ jobs:
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          old_fn = (
-              "  function currentExtraStars() {\n"
-              "    const src = activeSrcItem();\n"
-              '    const raw = parseInt($("v827-input").value, 10);\n'
-              "    const floorVal = src ? 0 : 1;\n"
-              "    if (!Number.isFinite(raw) || raw < floorVal) return floorVal;\n"
-              "    return Math.min(MAX_STAKE, raw);\n"
-              "  }"
-          )
           new_fn = (
               "  function currentExtraStars() {\n"
               "    const src = activeSrcItem();\n"
@@ -53,25 +44,30 @@ jobs:
               "    const maxExtra = Math.max(0, MAX_STAKE - srcPrice);\n"
               '    const inp = $("v827-input");\n'
               "    if (inp) {\n"
-              "      inp.min = src ? \"0\" : \"1\";\n"
+              '      inp.min = src ? "0" : "1";\n'
               "      inp.max = String(maxExtra);\n"
               '      inp.placeholder = src ? ("Доплата звёздами (0–" + maxExtra + ")") : ("Доплата звёздами (1–" + maxExtra + ")");\n'
               "    }\n"
-              "    const raw = parseInt(inp ? inp.value : \"0\", 10);\n"
+              '    const raw = parseInt(inp ? inp.value : "0", 10);\n'
               "    const floorVal = src ? 0 : 1;\n"
               "    if (!Number.isFinite(raw) || raw < floorVal) return floorVal;\n"
               "    return Math.min(maxExtra, raw);\n"
               "  }"
           )
-          if old_fn not in h and new_fn not in h:
+          h, n_fn = re.subn(
+              r"  function currentExtraStars\(\) \{.*?\n  \}",
+              new_fn,
+              h,
+              count=1,
+              flags=re.DOTALL,
+          )
+          if n_fn == 0:
               raise RuntimeError("Pattern not found: currentExtraStars")
-          h = h.replace(old_fn, new_fn)
 
-          old_sig = 'const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");'
-          new_sig = 'const sig = eligible.map((x) => x.uid + ":" + x.gid + ":" + x.price).join(",");'
-          if old_sig not in h and new_sig not in h:
-              raise RuntimeError("Pattern not found: syncUseItemSelect sig")
-          h = h.replace(old_sig, new_sig)
+          h = h.replace(
+              'const sig = eligible.map((x) => x.uid + ":" + x.price).join(",");',
+              'const sig = eligible.map((x) => x.uid + ":" + x.gid + ":" + x.price).join(",");',
+          )
 
           script_close = "<" + "/script>"
           js_checked = 0
