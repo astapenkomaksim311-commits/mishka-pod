@@ -26,10 +26,9 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply Upgrade v828 overhaul to bot.py and index.html
+      - name: Apply Upgrade v829 (remaining 70 items)
         run: |
           python - <<'PY'
-          import base64
           import py_compile
           import re
           import subprocess
@@ -47,169 +46,98 @@ jobs:
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          upg_helpers = (
-              "\n"
-              "def _upg_clean_cseed(raw):\n"
-              '    s = "".join(ch for ch in str(raw or "") if ch.isalnum() or ch in "-_")\n'
-              '    return s[:32] or "default"\n'
-              "\n"
-              "def _upg_next_seed(player_rec):\n"
-              '    pending = str(player_rec.get("upgPendingSeed") or "")\n'
-              "    if len(pending) != 32:\n"
-              "        pending = secrets.token_hex(16)\n"
-              '        player_rec["upgPendingSeed"] = pending\n'
-              "    return pending, hashlib.sha256(pending.encode()).hexdigest()\n"
-              "\n"
-              "def _upg_stats_norm(player_rec):\n"
-              '    st = player_rec.get("upgStats")\n'
-              "    if not isinstance(st, dict):\n"
-              "        st = {}\n"
-              "    out = {\n"
-              '        "rolls": int(st.get("rolls", 0) or 0),\n'
-              '        "wins": int(st.get("wins", 0) or 0),\n'
-              '        "wagered": int(st.get("wagered", 0) or 0),\n'
-              '        "wonValue": int(st.get("wonValue", 0) or 0),\n'
-              '        "bestMult": round(float(st.get("bestMult", 0) or 0), 2),\n'
-              '        "streak": int(st.get("streak", 0) or 0),\n'
-              '        "maxStreak": int(st.get("maxStreak", 0) or 0),\n'
-              "    }\n"
-              '    player_rec["upgStats"] = out\n'
-              "    return out\n"
+          # Целочисленный потолок (price * 3) // 4 вместо float
+          b = b.replace(
+              'cap_price = min(UPG_MAX, max(1, int(g["price"] * 0.75)))',
+              'cap_price = min(UPG_MAX, max(1, (max(0, int(g["price"])) * 3) // 4))',
           )
-          if "def _upg_next_seed(" not in b:
-              b = must_replace(b, "UPG_MIN = 1\n", upg_helpers + "\nUPG_MIN = 1\n", "upg helpers")
 
-          extra_routes = (
-              '            elif self.path.startswith("/api/upgrade/commit"):\n'
-              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))\n'
-              "                if not user:\n"
-              '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
-              "                    return\n"
-              '                uid = str(user.get("id", ""))\n'
-              "                with LOCK:\n"
-              "                    me = PLAYERS.get(uid)\n"
-              "                    if not me:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "nouser"}\')\n'
-              "                        return\n"
-              "                    _seed, commit_hex = _upg_next_seed(me)\n"
-              '                    nonce = int(me.get("upgNonce", 0) or 0)\n'
-              "                    stats = dict(_upg_stats_norm(me))\n"
-              '                    hist = list(me.get("upgHist", []) or [])[:15]\n'
-              "                    save_players()\n"
-              '                self._reply(200, json.dumps({"ok": True, "commit": commit_hex, "nonce": nonce, "stats": stats, "hist": hist}, ensure_ascii=False).encode("utf-8"))\n'
-              '            elif self.path.startswith("/api/inv/sell_all"):\n'
-              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))\n'
-              "                if not user:\n"
-              '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
-              "                    return\n"
-              '                uid = str(user.get("id", ""))\n'
-              "                with LOCK:\n"
-              "                    me = PLAYERS.get(uid)\n"
-              "                    if not me:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
-              "                        return\n"
-              '                    norm = _inv_norm_list(me.get("inv", []))\n'
-              "                    keep, sold_sum, sold_cnt = [], 0, 0\n"
-              "                    for it in norm:\n"
-              '                        pr = int(it.get("price") or _upg_item_meta(it["gid"])["price"])\n'
-              "                        if pr > 0:\n"
-              "                            sold_sum += pr\n"
-              "                            sold_cnt += 1\n"
-              "                        else:\n"
-              "                            keep.append(it)\n"
-              "                    if sold_cnt == 0:\n"
-              '                        self._reply(200, b\'{"ok": false, "error": "nogift"}\')\n'
-              "                        return\n"
-              '                    me["inv"] = keep\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + sold_sum\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                self._reply(200, json.dumps({"ok": True, "sold": sold_sum, "count": sold_cnt, "stars": stars, "inv": keep}, ensure_ascii=False).encode("utf-8"))\n'
+          # Пересчёт цены предмета всегда через _upg_item_meta(gid) (защита от подмены price)
+          b = b.replace(
+              'price = int(picked.get("price") or _upg_item_meta(picked["gid"])["price"])',
+              'price = int(_upg_item_meta(picked["gid"])["price"] or picked.get("price") or 0)',
           )
-          if '"/api/upgrade/commit"' not in b:
+          b = b.replace(
+              'pr = int(it.get("price") or _upg_item_meta(it["gid"])["price"])',
+              'pr = int(_upg_item_meta(it["gid"])["price"] or it.get("price") or 0)',
+          )
+
+          # Эндпоинт /api/upgrade/history
+          hist_route = (
+              '            elif self.path.startswith("/api/upgrade/history"):\n'
+              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))\n'
+              "                if not user:\n"
+              '                    self._reply(401, b\'{"ok": false, "error": "auth"}\')\n'
+              "                    return\n"
+              '                uid = str(user.get("id", ""))\n'
+              "                with LOCK:\n"
+              "                    me = PLAYERS.get(uid) or {}\n"
+              '                    hist = list(me.get("upgHist", []) or [])[:30]\n'
+              "                    stats = dict(_upg_stats_norm(me)) if me else {}\n"
+              '                self._reply(200, json.dumps({"ok": True, "hist": hist, "stats": stats}, ensure_ascii=False).encode("utf-8"))\n'
+          )
+          if '"/api/upgrade/history"' not in b:
               b = must_replace(
                   b,
-                  '            elif self.path.startswith("/api/upgrade/roll"):',
-                  extra_routes + '            elif self.path.startswith("/api/upgrade/roll"):',
-                  "upg routes",
+                  '            elif self.path.startswith("/api/upgrade/commit"):',
+                  hist_route + '            elif self.path.startswith("/api/upgrade/commit"):',
+                  "bot.py /api/upgrade/history",
               )
 
-          old_roll = (
+          # Идемпотентный возврат сохранённого результата при повторе reqId + человекочитаемый message
+          old_dup = (
               '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
               '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
-              "                        return\n"
-              "                    if src_item:\n"
-              '                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])\n'
-              '                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))\n'
-              "                    seed = secrets.token_hex(16)\n"
-              '                    msg_roll = f"{uid}:{gid}:{use_uid}:{total_stake}:{time.time_ns()}"\n'
-              "                    roll = int(hmac.new(seed.encode(), msg_roll.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n"
-              "                    win = roll < chance\n"
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars\n'
-              "                    won_item = _inv_add_item(me, gid) if win else None\n"
-              '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
-              '                    inv_out = list(me["inv"])\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              "                    ghash = hashlib.sha256(seed.encode()).hexdigest()\n"
-              "                    stake = total_stake\n"
-              "                    _pass_add_xp(uid, total_stake * 0.2)"
+              "                        return"
           )
-          new_roll = (
-              '                    if not _rate_ok(f"upg:{uid}", 0.5):\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "rate"}\')\n'
-              "                        return\n"
+          new_dup = (
               '                    if not _claim_req_once(uid, data, "upgrade_roll"):  # v807: upgrade reqId\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "duplicate"}\')\n'
-              "                        return\n"
-              "                    if src_item:\n"
-              '                        _inv_pop_item(me, item_uid=use_uid, gid=src_item["gid"])\n'
-              '                    chance = min(0.75, max(0.01, (total_stake / float(g["price"])) * UPG_EDGE))\n'
-              "                    seed, ghash = _upg_next_seed(me)\n"
-              '                    me["upgPendingSeed"] = secrets.token_hex(16)\n'
-              '                    next_commit = hashlib.sha256(me["upgPendingSeed"].encode()).hexdigest()\n'
-              '                    nonce = int(me.get("upgNonce", 0) or 0) + 1\n'
-              '                    me["upgNonce"] = nonce\n'
-              '                    cseed = _upg_clean_cseed(data.get("client_seed"))\n'
-              '                    canonical = f"{uid}:{gid}:{use_uid}:{total_stake}:{nonce}:{cseed}"\n'
-              "                    roll = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)\n"
-              "                    win = roll < chance\n"
-              '                    mult_val = round(g["price"] / float(total_stake), 2)\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - extra_stars\n'
-              "                    won_item = _inv_add_item(me, gid) if win else None\n"
-              '                    me["inv"] = _inv_norm_list(me.get("inv", []))\n'
-              '                    inv_out = list(me["inv"])\n'
-              "                    st_u = _upg_stats_norm(me)\n"
-              '                    st_u["rolls"] += 1\n'
-              '                    st_u["wagered"] += int(total_stake)\n'
-              "                    if win:\n"
-              '                        st_u["wins"] += 1\n'
-              '                        st_u["wonValue"] += int(g["price"])\n'
-              '                        st_u["streak"] += 1\n'
-              '                        st_u["maxStreak"] = max(st_u["maxStreak"], st_u["streak"])\n'
-              '                        st_u["bestMult"] = max(st_u["bestMult"], mult_val)\n'
-              "                    else:\n"
-              '                        st_u["streak"] = 0\n'
-              '                    uh = list(me.get("upgHist", []) or [])\n'
-              '                    uh.insert(0, {"nonce": nonce, "stake": int(total_stake), "emoji": g["emoji"], "name": g["name"], "win": bool(win), "roll": round(roll, 6), "chance": round(chance * 100, 2), "hash": ghash, "seed": seed, "canonical": canonical})\n'
-              '                    me["upgHist"] = uh[:30]\n'
-              "                    upg_hist_out = uh[:15]\n"
-              "                    upg_stats_out = dict(st_u)\n"
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              "                    stake = total_stake\n"
-              "                    _pass_add_xp(uid, total_stake * 0.2)"
+              '                        _req_key = str(data.get("reqId") or "").strip()[:64]\n'
+              '                        _cached = (me.get("upgLastByReq") or {}).get(_req_key)\n'
+              "                        if isinstance(_cached, dict):\n"
+              '                            self._reply(200, json.dumps(_cached, ensure_ascii=False).encode("utf-8"))\n'
+              "                            return\n"
+              '                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Попытка уже обработана"}, ensure_ascii=False).encode("utf-8"))\n'
+              "                        return"
           )
-          b = must_replace(b, old_roll, new_roll, "upg roll commit-reveal")
-          b = must_replace(
-              b,
-              '"stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash},',
-              '"stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash, "nextCommit": next_commit, "nonce": nonce, "canonical": canonical, "stats": upg_stats_out, "hist": upg_hist_out},',
-              "upg roll response fields",
+          b = must_replace(b, old_dup, new_dup, "bot.py idempotent cached roll")
+
+          old_reply_roll = (
+              '                self._reply(200, json.dumps({"ok": True, "win": win,\n'
+              '                                             "roll": roll,\n'
+              '                                             "chance": round(chance * 100, 2),\n'
+              '                                             "mult": round(g["price"] / stake, 2),\n'
+              '                                             "gift": {"id": gid, "name": g["name"],\n'
+              '                                                      "emoji": g["emoji"], "price": g["price"]},\n'
+              '                                             "stars": stars, "inv": inv_out, "item": won_item, "seed": seed, "hash": ghash, "nextCommit": next_commit, "nonce": nonce, "canonical": canonical, "stats": upg_stats_out, "hist": upg_hist_out},\n'
+              '                                            ensure_ascii=False).encode("utf-8"))'
           )
+          new_reply_roll = (
+              '                _roll_resp = {\n'
+              '                    "ok": True, "win": win, "roll": roll,\n'
+              '                    "chance": round(chance * 100, 2),\n'
+              '                    "mult": round(g["price"] / stake, 2),\n'
+              '                    "gift": {"id": gid, "name": g["name"], "emoji": g["emoji"], "price": g["price"]},\n'
+              '                    "stars": stars, "inv": inv_out, "item": won_item,\n'
+              '                    "seed": seed, "hash": ghash, "nextCommit": next_commit,\n'
+              '                    "nonce": nonce, "canonical": canonical,\n'
+              '                    "stats": upg_stats_out, "hist": upg_hist_out,\n'
+              "                }\n"
+              '                _req_save = str(data.get("reqId") or "").strip()[:64]\n'
+              "                if _req_save:\n"
+              "                    with LOCK:\n"
+              '                        _mp = PLAYERS.get(uid)\n'
+              "                        if _mp is not None:\n"
+              '                            _lmap = dict(_mp.get("upgLastByReq") or {})\n'
+              "                            _lmap[_req_save] = _roll_resp\n"
+              "                            if len(_lmap) > 12:\n"
+              "                                for _ok in list(_lmap.keys())[:-12]:\n"
+              "                                    _lmap.pop(_ok, None)\n"
+              '                            _mp["upgLastByReq"] = _lmap\n'
+              '                self._reply(200, json.dumps(_roll_resp, ensure_ascii=False).encode("utf-8"))'
+          )
+          b = must_replace(b, old_reply_roll, new_reply_roll, "bot.py cache roll response")
+
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
@@ -217,144 +145,239 @@ jobs:
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
 
-          css = (
-              ".v828-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}\n"
-              ".v828-chip{height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#16203d;color:#e2e8f0;font-size:11px;font-weight:800}\n"
-              ".v828-step-row{display:flex;align-items:center;gap:6px}\n"
-              ".v828-step{flex:0 0 42px;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#16203d;color:#fde047;font-size:20px;font-weight:900}\n"
-              ".v828-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8}\n"
-              ".v828-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}\n"
-              ".v828-st{background:#121a33;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:6px 4px;text-align:center}\n"
-              ".v828-st b{display:block;font-size:13px;color:#fde047;font-variant-numeric:tabular-nums}\n"
-              ".v828-st span{font-size:10px;color:#94a3b8}\n"
-              "#v828-hist{margin-top:10px;display:flex;flex-direction:column;gap:5px}\n"
-              ".v828-hrow{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.09);background:#10172e;color:#e2e8f0;font-size:11px;font-weight:700;text-align:left}\n"
-              ".v828-hrow.win{border-color:rgba(34,197,94,.42);background:rgba(20,83,45,.28)}\n"
+          v829_css = (
+              "#v827-arc{transition:stroke-dasharray .2s ease,stroke .2s ease}\n"
+              "#v827-wheel.flash-win svg{filter:drop-shadow(0 0 18px rgba(34,197,94,.85))}\n"
+              "#v827-wheel.flash-miss svg{filter:drop-shadow(0 0 18px rgba(248,113,113,.75))}\n"
+              ".v829-ev{text-align:center;font-size:11px;color:#94a3b8;margin:-4px 0 8px;font-variant-numeric:tabular-nums}\n"
+              ".v829-inv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}\n"
+              ".v829-fbtn{height:28px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#121a33;color:#cbd5e1;font-size:11px;font-weight:800}\n"
+              ".v829-fbtn.on{background:#16a34a;border-color:#22c55e;color:#052e16}\n"
+              ".v829-copy{margin-top:4px;border:1px solid rgba(255,255,255,.14);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 9px;font-size:10px;font-weight:700}\n"
+              "@media (max-width:360px){#v827-wheel,#v827-wheel svg{width:202px;height:202px}#v827-center{inset:28px}}\n"
+              "@media (prefers-reduced-motion:reduce){#v827-arc{transition:none}}\n"
           )
-          if ".v828-chips{" not in h:
-              h = must_replace(h, '</style>\n<div id="v827-upg">', css + '</style>\n<div id="v827-upg">', "v828 css")
+          if ".v829-ev{" not in h:
+              h = must_replace(h, '</style>\n<div id="v827-upg">', v829_css + '</style>\n<div id="v827-upg">', "v829 css")
 
-          old_in = '        <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>'
-          new_in = (
-              '        <div class="v828-step-row">\n'
-              '          <button id="v828-minus" class="v828-step" type="button">−</button>\n'
-              '          <input id="v827-input" type="number" inputmode="numeric" min="0" max="90" value="1" placeholder="Доплата звёздами"/>\n'
-              '          <button id="v828-plus" class="v828-step" type="button">+</button>\n'
-              "        </div>\n"
-              '        <div class="v828-chips">\n'
-              '          <button class="v828-chip" type="button" data-pct="min">MIN</button>\n'
-              '          <button class="v828-chip" type="button" data-pct="0.1">10%</button>\n'
-              '          <button class="v828-chip" type="button" data-pct="0.25">25%</button>\n'
-              '          <button class="v828-chip" type="button" data-pct="0.5">50%</button>\n'
-              '          <button class="v828-chip" type="button" data-pct="1">MAX</button>\n'
-              "        </div>\n"
-              '        <div class="v828-tools">\n'
-              '          <label style="display:flex;align-items:center;gap:5px"><input id="v828-turbo" type="checkbox"/> Турбо (1.1с)</label>\n'
-              '          <button id="v828-cseed-btn" type="button" style="border:1px solid rgba(255,255,255,.15);background:#16203d;color:#cbd5e1;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700">Сид: auto</button>\n'
-              "        </div>"
+          # Деления каждые 10% на SVG-шкале колеса + строка EV / безубыточности / серии
+          old_svg = (
+              '        <svg viewBox="0 0 220 220">\n'
+              '          <circle cx="110" cy="110" r="96" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>\n'
+              '          <circle id="v827-arc" cx="110" cy="110" r="96" fill="none" stroke="#22c55e" stroke-width="14" transform="rotate(-90 110 110)"/>\n'
+              "        </svg>"
           )
-          h = must_replace(h, old_in, new_in, "v828 controls")
+          ticks = "".join(
+              f'<line x1="110" y1="6" x2="110" y2="14" stroke="rgba(255,255,255,.28)" stroke-width="2" transform="rotate({k * 36} 110 110)"/>'
+              for k in range(10)
+          )
+          new_svg = (
+              '        <svg viewBox="0 0 220 220">\n'
+              '          <circle cx="110" cy="110" r="96" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>\n'
+              '          <circle id="v827-arc" cx="110" cy="110" r="96" fill="none" stroke="#22c55e" stroke-width="14" transform="rotate(-90 110 110)"/>\n'
+              f"          {ticks}\n"
+              "        </svg>"
+          )
+          h = must_replace(h, old_svg, new_svg, "v829 wheel 10% ticks")
+
+          if 'id="v829-ev"' not in h:
+              h = must_replace(
+                  h,
+                  '      <div id="v827-meta">Множитель ×18.00 · Лимит 75%: до 13 ⭐</div>',
+                  '      <div id="v827-meta">Множитель ×18.00 · Лимит 75%: до 13 ⭐</div>\n'
+                  '      <div id="v829-ev" class="v829-ev"></div>',
+                  "v829 ev line",
+              )
+
+          if 'id="v829-copy-proof"' not in h:
+              h = must_replace(
+                  h,
+                  '      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>',
+                  '      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>\n'
+                  '      <div style="text-align:center"><button id="v829-copy-proof" class="v829-copy" type="button" style="display:none">Копировать JSON-доказательство</button></div>',
+                  "v829 copy proof btn",
+              )
+
+          v829_patch_js = (
+              "\n"
+              "  let v829Filter = 0, v829Sort = 'desc', v829SellAllArm = 0, v829LastProof = null;\n"
+              "  function v829RiskColor(ch) {\n"
+              "    if (ch >= 0.4) return '#22c55e';\n"
+              "    if (ch >= 0.15) return '#22d3ee';\n"
+              "    if (ch >= 0.05) return '#f59e0b';\n"
+              "    return '#fb7185';\n"
+              "  }\n"
+              "  function v829PlayTick(accent) {\n"
+              "    try {\n"
+              "      const p7 = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}');\n"
+              "      const vol = p7.sfxVol == null ? 60 : Number(p7.sfxVol);\n"
+              "      if (vol <= 0 || typeof getAudio !== 'function') return;\n"
+              "      const ac = getAudio();\n"
+              "      if (!ac || ac.state !== 'running') return;\n"
+              "      const o = ac.createOscillator(), gn = ac.createGain();\n"
+              "      o.type = accent ? 'triangle' : 'sine';\n"
+              "      o.frequency.value = accent ? 1180 : 760;\n"
+              "      gn.gain.setValueAtTime(0.0001, ac.currentTime);\n"
+              "      gn.gain.exponentialRampToValueAtTime(0.03 * (vol / 100), ac.currentTime + 0.004);\n"
+              "      gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.04);\n"
+              "      o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.045);\n"
+              "    } catch (_) {}\n"
+              "  }\n"
+              "  async function v829VerifyHmac(seed, canonical, expectedRoll) {\n"
+              "    if (!(window.crypto && crypto.subtle)) return null;\n"
+              "    const enc = new TextEncoder();\n"
+              "    const key = await crypto.subtle.importKey('raw', enc.encode(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);\n"
+              "    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(canonical)));\n"
+              "    const hex = Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
+              "    const r = parseInt(hex.slice(0, 12), 16) / 0x1000000000000;\n"
+              "    return Math.abs(r - Number(expectedRoll || 0)) < 1e-4;\n"
+              "  }\n"
+              "  const v829OrigRender = render;\n"
+              "  render = function () {\n"
+              "    v829OrigRender();\n"
+              "    const src = activeSrcItem();\n"
+              "    const stake = currentStake();\n"
+              "    const tier = matchTier(stake, src ? src.price : 0);\n"
+              "    const g = tier.find((x) => x.gid === selectedGid) || tier[0];\n"
+              "    const ch = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price));\n"
+              "    const arc = $('v827-arc');\n"
+              "    if (arc) arc.setAttribute('stroke', v829RiskColor(ch));\n"
+              "    const evEl = $('v829-ev');\n"
+              "    if (evEl) {\n"
+              "      const ev = (ch * g.price).toFixed(1);\n"
+              "      const miss3 = (Math.pow(1 - ch, 3) * 100).toFixed(1);\n"
+              "      evEl.textContent = 'EV: ' + ev + ' ⭐ · Безубыт.: ' + (ch * 100).toFixed(1) + '% · 3 промаха подряд: ' + miss3 + '%';\n"
+              "    }\n"
+              "  };\n"
+              "  renderInv = function () {\n"
+              "    const box = $('v827-inv');\n"
+              "    box.innerHTML = '';\n"
+              "    const rawAll = getInv().map((raw, idx) => {\n"
+              "      const isObj = raw && typeof raw === 'object';\n"
+              "      const gid = String(isObj ? raw.gid : raw);\n"
+              "      const meta = GIFTS.find((g) => g.gid === gid) || { name: 'Подарок', price: 18, emoji: '🎁' };\n"
+              "      return isObj ? Object.assign({}, meta, raw, { gid, _idx: idx }) : Object.assign({ uid: String(idx), gid, _idx: idx }, meta);\n"
+              "    });\n"
+              "    $('v827-t-inv').textContent = 'Инвентарь (' + rawAll.length + ')';\n"
+              "    const totalVal = rawAll.reduce((a, x) => a + Number(x.price || 0), 0);\n"
+              "    const bar = document.createElement('div');\n"
+              "    bar.className = 'v829-inv-bar';\n"
+              "    [0, 18, 30, 60, 120].forEach((pr) => {\n"
+              "      const fb = document.createElement('button');\n"
+              "      fb.type = 'button';\n"
+              "      fb.className = 'v829-fbtn' + (v829Filter === pr ? ' on' : '');\n"
+              "      fb.textContent = pr === 0 ? ('Все (' + totalVal + ' ⭐)') : (pr + ' ⭐');\n"
+              "      fb.onclick = () => { v829Filter = pr; renderInv(); };\n"
+              "      bar.appendChild(fb);\n"
+              "    });\n"
+              "    const sb = document.createElement('button');\n"
+              "    sb.type = 'button';\n"
+              "    sb.className = 'v829-fbtn';\n"
+              "    sb.textContent = v829Sort === 'desc' ? '↓ Цена' : '↑ Цена';\n"
+              "    sb.onclick = () => { v829Sort = v829Sort === 'desc' ? 'asc' : 'desc'; renderInv(); };\n"
+              "    bar.appendChild(sb);\n"
+              "    if (rawAll.length > 0) {\n"
+              "      const sa = document.createElement('button');\n"
+              "      sa.type = 'button';\n"
+              "      sa.className = 'v829-fbtn';\n"
+              "      sa.disabled = spinning;\n"
+              "      const armed = Date.now() < v829SellAllArm;\n"
+              "      sa.textContent = armed ? ('Точно? +' + totalVal + ' ⭐') : 'Продать всё';\n"
+              "      sa.onclick = async () => {\n"
+              "        if (spinning) return;\n"
+              "        if (Date.now() >= v829SellAllArm) { v829SellAllArm = Date.now() + 4000; renderInv(); return; }\n"
+              "        v829SellAllArm = 0; sa.disabled = true;\n"
+              "        try {\n"
+              "          const r = await fetch('/api/inv/sell_all', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData() }) });\n"
+              "          const d = await r.json();\n"
+              "          if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); }\n"
+              "        } catch (_) {}\n"
+              "      };\n"
+              "      bar.appendChild(sa);\n"
+              "    }\n"
+              "    box.appendChild(bar);\n"
+              "    const list = rawAll.filter((x) => !v829Filter || Number(x.price) === v829Filter).sort((a, b) => v829Sort === 'desc' ? b.price - a.price : a.price - b.price);\n"
+              "    if (!list.length) {\n"
+              "      const empty = document.createElement('div');\n"
+              "      empty.style.cssText = 'text-align:center;color:#94a3b8;font-size:13px;padding:24px 0;font-weight:700';\n"
+              "      empty.textContent = rawAll.length ? 'Нет предметов этой цены' : 'Инвентарь пуст';\n"
+              "      box.appendChild(empty);\n"
+              "      return;\n"
+              "    }\n"
+              "    list.forEach((item) => {\n"
+              "      const row = document.createElement('div');\n"
+              "      row.className = 'v827-inv-item';\n"
+              "      const left = document.createElement('div');\n"
+              "      left.style.cssText = 'font-size:13px;font-weight:800';\n"
+              "      left.textContent = item.emoji + ' ' + item.name + ' · ' + item.price + ' ⭐';\n"
+              "      const btns = document.createElement('div');\n"
+              "      btns.className = 'v827-inv-btns';\n"
+              "      if (Number(item.price) < 120) {\n"
+              "        const useB = document.createElement('button');\n"
+              "        useB.type = 'button'; useB.className = 'v827-ib'; useB.disabled = spinning;\n"
+              "        useB.textContent = 'В ставку';\n"
+              "        useB.onclick = () => {\n"
+              "          if (spinning) return;\n"
+              "          useItemUid = String(item.uid);\n"
+              "          $('v827-input').value = '0';\n"
+              "          $('v827-t-upg').click();\n"
+              "          render();\n"
+              "        };\n"
+              "        btns.appendChild(useB);\n"
+              "      }\n"
+              "      const sell = document.createElement('button');\n"
+              "      sell.type = 'button'; sell.className = 'v827-ib'; sell.disabled = spinning;\n"
+              "      sell.textContent = '+' + item.price + ' ⭐';\n"
+              "      sell.onclick = async () => {\n"
+              "        if (spinning) return;\n"
+              "        sell.disabled = true;\n"
+              "        try {\n"
+              "          const r = await fetch('/api/inv/sell', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });\n"
+              "          const d = await r.json();\n"
+              "          if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); } else sell.disabled = false;\n"
+              "        } catch (_) { sell.disabled = false; }\n"
+              "      };\n"
+              "      const wd = document.createElement('button');\n"
+              "      wd.type = 'button'; wd.className = 'v827-ib'; wd.disabled = spinning;\n"
+              "      wd.textContent = 'Вывести';\n"
+              "      wd.onclick = async () => {\n"
+              "        if (spinning) return;\n"
+              "        wd.disabled = true;\n"
+              "        try {\n"
+              "          const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), type: 'gift', req: { type: 'gift', id: item.gid, gift: item.name }, item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });\n"
+              "          const d = await r.json();\n"
+              "          if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); } else wd.disabled = false;\n"
+              "        } catch (_) { wd.disabled = false; }\n"
+              "      };\n"
+              "      btns.appendChild(sell); btns.appendChild(wd);\n"
+              "      row.appendChild(left); row.appendChild(btns);\n"
+              "      box.appendChild(row);\n"
+              "    });\n"
+              "  };\n"
+              "  const cpBtn = $('v829-copy-proof');\n"
+              "  if (cpBtn) cpBtn.onclick = () => { if (!v829LastProof) return; try { navigator.clipboard.writeText(JSON.stringify(v829LastProof)); cpBtn.textContent = 'Скопировано ✓'; setTimeout(() => { cpBtn.textContent = 'Копировать JSON-доказательство'; }, 1400); } catch (_) {} };\n"
+              "  $('v827-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') roll(); });\n"
+              "  document.addEventListener('visibilitychange', () => { if (!document.hidden && spinning && !spinTimer) { spinning = false; $('v827-roll').disabled = false; } });\n"
+          )
 
           h = must_replace(
               h,
-              '      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>\n    </div>',
-              '      <div id="v827-fair" style="margin-top:6px;text-align:center;font-size:11px;color:#94a3b8;word-break:break-all"></div>\n'
-              '      <div id="v828-stats" class="v828-stats"></div>\n'
-              '      <div id="v828-hist"></div>\n'
-              "    </div>",
-              "v828 containers",
+              "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
+              v829_patch_js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };",
+              "v829 js mount",
           )
 
-          js = (
-              "\n  const v828State = { commit: '', nonce: 0, stats: { rolls: 0, wins: 0, streak: 0, bestMult: 0 }, hist: [], cseed: localStorage.getItem('v828Cseed') || ('m_' + Math.random().toString(36).slice(2, 10)), turbo: localStorage.getItem('v828Turbo') === '1' };\n"
-              "  const v828TurboEl = $('v828-turbo');\n"
-              "  if (v828TurboEl) { v828TurboEl.checked = v828State.turbo; v828TurboEl.onchange = () => { v828State.turbo = v828TurboEl.checked; try { localStorage.setItem('v828Turbo', v828State.turbo ? '1' : '0'); } catch (_) {} }; }\n"
-              "  const v828SeedBtn = $('v828-cseed-btn');\n"
-              "  if (v828SeedBtn) { v828SeedBtn.textContent = 'Сид: ' + v828State.cseed.slice(0, 8); v828SeedBtn.onclick = () => { v828State.cseed = 'm_' + Math.random().toString(36).slice(2, 10); try { localStorage.setItem('v828Cseed', v828State.cseed); } catch (_) {} v828SeedBtn.textContent = 'Сид: ' + v828State.cseed.slice(0, 8); }; }\n"
-              "  function v828PaintMeta() {\n"
-              "    const stBox = $('v828-stats');\n"
-              "    if (stBox) {\n"
-              "      const s = v828State.stats || {};\n"
-              "      const wr = s.rolls ? Math.round((Number(s.wins || 0) / Number(s.rolls)) * 100) : 0;\n"
-              '      stBox.innerHTML = \'<div class="v828-st"><b>\' + (s.rolls || 0) + \'</b><span>Попыток</span></div>\' +\n'
-              '        \'<div class="v828-st"><b>\' + wr + \'%</b><span>Винрейт</span></div>\' +\n'
-              '        \'<div class="v828-st"><b>\' + (s.streak || 0) + \'</b><span>Серия</span></div>\' +\n'
-              '        \'<div class="v828-st"><b>×\' + Number(s.bestMult || 0).toFixed(1) + \'</b><span>Топ икс</span></div>\';\n'
-              "    }\n"
-              "    const hb = $('v828-hist');\n"
-              "    if (hb) {\n"
-              "      hb.innerHTML = '';\n"
-              "      (v828State.hist || []).slice(0, 10).forEach((it) => {\n"
-              "        const btn = document.createElement('button');\n"
-              "        btn.type = 'button';\n"
-              "        btn.className = 'v828-hrow' + (it.win ? ' win' : '');\n"
-              "        btn.textContent = '#' + (it.nonce || 0) + ' · ' + (it.emoji || '🎁') + ' ' + it.stake + ' ⭐ → ' + (it.win ? 'WIN' : 'MISS') + ' (' + (Number(it.roll || 0) * 100).toFixed(1) + '% / ' + it.chance + '%)';\n"
-              "        btn.onclick = async () => {\n"
-              "          const fe = $('v827-fair');\n"
-              "          if (!fe || !it.seed || !it.hash) return;\n"
-              "          if (window.crypto && crypto.subtle) {\n"
-              "            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
-              "            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
-              "            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Несовпадение · ') + 'nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';\n"
-              "          } else {\n"
-              "            fe.textContent = 'SHA-256: ' + String(it.hash).slice(0, 16) + '… · seed: ' + String(it.seed).slice(0, 16) + '…';\n"
-              "          }\n"
-              "        };\n"
-              "        hb.appendChild(btn);\n"
-              "      });\n"
-              "    }\n"
-              "  }\n"
-              "  async function v828FetchCommit() {\n"
-              "    try {\n"
-              "      const r = await fetch('/api/upgrade/commit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData() }) });\n"
-              "      const d = await r.json();\n"
-              "      if (d && d.ok) {\n"
-              "        v828State.commit = d.commit || '';\n"
-              "        v828State.nonce = d.nonce || 0;\n"
-              "        if (d.stats) v828State.stats = d.stats;\n"
-              "        if (Array.isArray(d.hist)) v828State.hist = d.hist;\n"
-              "        const fe = $('v827-fair');\n"
-              "        if (fe && v828State.commit) fe.textContent = 'Commit #' + (v828State.nonce + 1) + ': ' + v828State.commit.slice(0, 20) + '…';\n"
-              "        v828PaintMeta();\n"
-              "      }\n"
-              "    } catch (_) {}\n"
-              "  }\n"
-              "  if ($('v828-minus')) $('v828-minus').onclick = () => { if (spinning) return; const src = activeSrcItem(); const f = src ? 0 : 1; $('v827-input').value = String(Math.max(f, currentExtraStars() - 1)); render(); };\n"
-              "  if ($('v828-plus')) $('v828-plus').onclick = () => { if (spinning) return; const src = activeSrcItem(); const mx = Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)); $('v827-input').value = String(Math.min(mx, currentExtraStars() + 1)); render(); };\n"
-              "  document.querySelectorAll('.v828-chip').forEach((btn) => {\n"
-              "    btn.onclick = () => {\n"
-              "      if (spinning) return;\n"
-              "      const src = activeSrcItem();\n"
-              "      const mx = Math.min(getStars(), Math.max(0, MAX_STAKE - (src ? Number(src.price || 0) : 0)));\n"
-              "      const p = btn.dataset.pct;\n"
-              "      const f = src ? 0 : 1;\n"
-              "      $('v827-input').value = String(p === 'min' ? f : Math.max(f, Math.floor(mx * Number(p))));\n"
-              "      render();\n"
-              "    };\n"
-              "  });\n"
-          )
-          h = must_replace(h, "  window.openUpgrade = openV827;", js + "  window.openUpgrade = () => { openV827(); v828FetchCommit(); };", "v828 js mount")
-          h = h.replace(
-              "  window.openUpgrade500 = openV827;\n  window.openUpgradeV6 = openV827;\n  window.openUpgradeV7 = openV827;",
-              "  window.openUpgrade500 = window.openUpgrade;\n  window.openUpgradeV6 = window.openUpgrade;\n  window.openUpgradeV7 = window.openUpgrade;",
-          )
-          h = h.replace(
-              'body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", reqId }),',
-              'body: JSON.stringify({ initData: initData(), gift_id: g.gid, gid: g.gid, stake: extra, use_item_uid: src ? src.uid : "", client_seed: v828State.cseed, reqId }),',
-          )
-          h = h.replace(
-              'nw.style.transition = "transform 3.8s cubic-bezier(0.12, 0.85, 0.14, 1)";',
-              'nw.style.transition = v828State.turbo ? "transform 1.05s cubic-bezier(0.12, 0.85, 0.14, 1)" : "transform 3.8s cubic-bezier(0.08, 0.88, 0.14, 1)";',
-          )
-          h = h.replace("      }, 3900);", "      }, v828State.turbo ? 1120 : 3900);")
           h = h.replace(
               '        if (fairEl && d.hash && d.seed) {\n          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n        }',
-              "        if (d.stats) v828State.stats = d.stats;\n"
-              "        if (Array.isArray(d.hist)) v828State.hist = d.hist;\n"
-              "        if (d.nextCommit) v828State.commit = d.nextCommit;\n"
-              "        if (d.nonce != null) v828State.nonce = d.nonce;\n"
-              "        v828PaintMeta();\n"
-              '        if (fairEl && d.hash && d.seed) {\n          fairEl.textContent = "SHA-256: " + String(d.hash).slice(0, 16) + "… · seed: " + String(d.seed).slice(0, 16) + "…";\n        }',
+              "        v829LastProof = { nonce: d.nonce, hash: d.hash, seed: d.seed, canonical: d.canonical, roll: d.roll, chance: d.chance, win: d.win };\n"
+              "        if (cpBtn) cpBtn.style.display = 'inline-block';\n"
+              "        v829PlayTick(!!d.win);\n"
+              "        const wh = $('v827-wheel');\n"
+              "        if (wh) { wh.classList.remove('flash-win', 'flash-miss'); void wh.offsetWidth; wh.classList.add(d.win ? 'flash-win' : 'flash-miss'); setTimeout(() => wh.classList.remove('flash-win', 'flash-miss'), 900); }\n"
+              "        if (fairEl && d.hash && d.seed) {\n"
+              "          fairEl.textContent = 'SHA-256: ' + String(d.hash).slice(0, 14) + '… · seed: ' + String(d.seed).slice(0, 14) + '…';\n"
+              "          if (d.canonical) v829VerifyHmac(d.seed, d.canonical, d.roll).then((okH) => { if (okH === true) fairEl.textContent += ' · HMAC ✓'; });\n"
+              "        }",
           )
 
           script_close = "<" + "/script>"
@@ -374,13 +397,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | Upgrade v828 compiled | js blocks checked: {js_checked}")
+          print(f"OK | Upgrade v829 compiled | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Upgrade v828
+      - name: Commit Upgrade v829
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(upgrade): v828 commit-reveal provably fair, turbo spin, chips, stats and history"
+          git diff --cached --quiet || git commit -m "feat(upgrade): v829 full inventory filters, sell_all, EV, HMAC verify, ticks and wheel flash"
           git push
