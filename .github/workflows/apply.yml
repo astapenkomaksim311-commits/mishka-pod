@@ -251,7 +251,6 @@ jobs:
           )
           if _n9 == 0 and 'GIFT_MARKET.get("list") or []' not in b:
               raise RuntimeError("Pattern not found: inv sell avoid network under lock")
-          b = must_replace(b, old_sell_market, new_sell_market, "inv sell avoid network under lock")
 
           # 10. Кэш-заголовок на GET /api/giftimg и авторизация + rate-limit на POST /api/gifts
           b = b.replace(
