@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Move tools row into Details and set UPG_EDGE to 0.94
+      - name: Set UPG_EDGE to 0.92 in bot.py and index.html
         run: |
           python - <<'PY'
           import py_compile
@@ -35,49 +35,37 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          def must_replace(text, old, new, label):
-              if new in text and old not in text:
-                  return text
-              if old not in text:
-                  raise RuntimeError(f"Pattern not found: {label}")
-              return text.replace(old, new)
-
           # ---------- 1. bot.py ----------
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
-          b = must_replace(b, "UPG_EDGE = 1.0\n", "UPG_EDGE = 0.94\n", "bot.py UPG_EDGE = 0.94")
+          b, n_bot = re.subn(r"^UPG_EDGE\s*=\s*[0-9.]+\s*$", "UPG_EDGE = 0.92", b, count=1, flags=re.MULTILINE)
+          if n_bot == 0:
+              raise RuntimeError("Pattern not found: UPG_EDGE in bot.py")
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
           # ---------- 2. index.html ----------
           idx_path = Path("index.html")
           h = idx_path.read_text(encoding="utf-8")
-
-          h = must_replace(
-              h,
-              "  const MAX_RATIO = 0.75;\n",
-              "  const MAX_RATIO = 0.75;\n  const UPG_EDGE = 0.94;\n",
-              "index.html UPG_EDGE constant",
-          )
-          h = h.replace(
-              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price))",
-              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE))",
-          )
-          h = h.replace(
-              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)))",
-              "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / Math.max(1, g.price)) * UPG_EDGE))",
-          )
-
-          # Переносим .v828-tools (Турбо / Дуга / Сид) в начало #v835-more-body
-          h = must_replace(
-              h,
-              "      [\n"
-              "        $('v829-ev'),\n",
-              "      [\n"
-              "        document.querySelector('#v827-card .v828-tools'),\n"
-              "        $('v829-ev'),\n",
-              "index.html move v828-tools into Details",
-          )
+          if re.search(r"const UPG_EDGE\s*=\s*[0-9.]+;", h):
+              h = re.sub(r"const UPG_EDGE\s*=\s*[0-9.]+;", "const UPG_EDGE = 0.92;", h, count=1)
+          else:
+              h, n_const = re.subn(
+                  r"(  const MAX_RATIO = 0\.75;\r?\n)",
+                  r"\1  const UPG_EDGE = 0.92;\n",
+                  h,
+                  count=1,
+              )
+              if n_const == 0:
+                  raise RuntimeError("Pattern not found: MAX_RATIO in index.html")
+              h = h.replace(
+                  "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / g.price))",
+                  "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE))",
+              )
+              h = h.replace(
+                  "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, stake / Math.max(1, g.price)))",
+                  "Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / Math.max(1, g.price)) * UPG_EDGE))",
+              )
 
           script_close = "<" + "/script>"
           js_checked = 0
@@ -106,13 +94,13 @@ jobs:
                   tpath.unlink(missing_ok=True)
 
           idx_path.write_text(h, encoding="utf-8")
-          print(f"OK | tools moved to Details & UPG_EDGE=0.94 | js blocks checked: {js_checked}")
+          print(f"OK | UPG_EDGE=0.92 applied | js blocks checked: {js_checked}")
           PY
 
-      - name: Commit Upgrade minimalism and edge
+      - name: Commit UPG_EDGE update
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "chore(upgrade): move tools row into Details and set UPG_EDGE=0.94"
+          git diff --cached --quiet || git commit -m "chore(upgrade): set UPG_EDGE=0.92"
           git push
