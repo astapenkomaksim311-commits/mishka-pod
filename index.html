@@ -10740,9 +10740,12 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     const rawMode = String(raw.mode || raw.game || raw.title || raw.kind || 'win').trim();
     const mode = KIND_MAP[rawMode.toLowerCase()] || rawMode.slice(0, 15);
     const icon = String(raw.icon || '🏆').slice(0, 4);
+    const rawLbl = String(raw.label || '').trim();
+    const giftTitle = rawLbl.replace(/\s*\(\s*\d+\s*⭐\s*\)\s*$/, '').replace(/^\+?\d+\s*⭐?$/, '').trim().slice(0, 18);
+    const modeLabel = giftTitle ? (mode + ' · ' + giftTitle) : mode;
     const txtNum = String(raw.label || raw.amount || raw.win || raw.prize || 0).replace(/\s+/g, '').match(/(\d+)/);
     const val = txtNum ? Math.max(0, parseInt(txtNum.at(1), 10)) : 0;
-    return { name, mode, icon, val };
+    return { name, mode: modeLabel, icon, val };
   }
   function filteredWins() {
     const parsed = liveWins.map(parseWinItem).filter(Boolean).reverse();
@@ -11044,6 +11047,8 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     idBox.className = 'v962-hero-id';
     topRow.appendChild(idBox);
     hero.insertBefore(topRow, actions);
+    const mbSync = hero.querySelector('#v960-mus-btn');
+    if (mbSync) mbSync.textContent = grooveOn ? '♪' : '🔇';
   }
   const topObs = document.getElementById('v960-top');
   if (topObs && typeof MutationObserver !== 'undefined') {
@@ -11052,7 +11057,7 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   layoutHero962();
 
   /* 2. Бесконечный весёлый и качающий грув 122 BPM (без писков и шума) */
-  let grooveOn = localStorage.getItem('v960Music') !== '0';
+  let grooveOn = localStorage.getItem('v963Groove') !== '0';
   let gCtx = null;
   let gBus = null;
   let gTimer = 0;
@@ -11161,6 +11166,7 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     e.preventDefault();
     e.stopImmediatePropagation();
     grooveOn = !grooveOn;
+    try { localStorage.setItem('v963Groove', grooveOn ? '1' : '0'); } catch (_) {}
     mb.textContent = grooveOn ? '♪' : '🔇';
     if (grooveOn) startGroove();
     else { clearInterval(gTimer); gTimer = 0; }
