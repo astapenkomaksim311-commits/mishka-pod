@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1023 (Crash streamer fix, locked NFT rocket, 3 quality tiers + 25 upgrades)
+      - name: Apply v1024 (add all 11 remaining Crash items)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,413 +39,238 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Fix streamer button (#c8-btn-str) to toggle and sync both hideNick and hideBal cleanly
+          # #6: Second aurora gradient layer on high quality
           h = replace_once(
               h,
-              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
-              "      streamerMode = !streamerMode;\n"
-              '      e.currentTarget.classList.toggle("on", streamerMode);\n'
-              "      try {\n"
-              '        const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}");\n'
-              "        p7.hideBal = streamerMode;\n"
-              '        localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));\n'
-              '        localStorage.setItem("m260HideBal", streamerMode ? "1" : "0");\n'
-              "      } catch (_) {}\n"
-              '      apiPost("/api/sync", {\n'
-              "        initData: getInitData(),\n"
-              "        best: (state && state.best) || 0,\n"
-              '        avatar: (state && state.avatar) || "snow",\n'
-              "        hideBal: streamerMode\n"
-              "      });\n"
-              "      paintTopBalance();\n"
-              "      updateHUD();\n"
-              "    });",
-              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
-              "      streamerMode = !streamerMode;\n"
-              '      e.currentTarget.classList.toggle("on", streamerMode);\n'
-              '      e.currentTarget.setAttribute("aria-pressed", streamerMode ? "true" : "false");\n'
-              "      try {\n"
-              '        const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}") || {};\n'
-              "        p7.hideNick = streamerMode;\n"
-              "        p7.hideBal = streamerMode;\n"
-              '        localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));\n'
-              '        localStorage.setItem("m260HideBal", streamerMode ? "1" : "0");\n'
-              "      } catch (_) {}\n"
-              '      apiPost("/api/sync", {\n'
-              "        initData: getInitData(),\n"
-              "        best: (state && state.best) || 0,\n"
-              '        avatar: (state && state.avatar) || "snow",\n'
-              "        hideNick: streamerMode,\n"
-              "        hideBal: streamerMode\n"
-              "      });\n"
-              "      paintTopBalance();\n"
-              "      renderFeed();\n"
-              "      if (typeof updateHUD === \"function\") updateHUD();\n"
-              "    });",
-              "Crash #c8-btn-str sync hideNick + hideBal",
-          )
-
-          # 2. Upgraded dual-oscillator warm rocket engine audio with compressor & smooth glide
-          old_hum = (
-              "  let humOsc = null;\n"
-              "  let humGain = null;\n"
-              "  let humFlt = null;"
-          )
-          new_hum = (
-              "  let humOsc = null;\n"
-              "  let humSub = null;\n"
-              "  let humGain = null;\n"
-              "  let humFlt = null;\n"
-              '  let gfxQuality = (() => { try { const q = localStorage.getItem("c8Quality"); return (q === "low" || q === "mid" || q === "high") ? q : "high"; } catch (_) { return "high"; } })();'
-          )
-          h = replace_once(h, old_hum, new_hum, "Crash dual-osc + gfxQuality state")
-
-          old_ensure_hum = (
-              "    if (!humOsc) {\n"
-              "      try {\n"
-              "        humOsc = ac.createOscillator();\n"
-              "        humFlt = ac.createBiquadFilter();\n"
-              "        humGain = ac.createGain();\n"
-              '        humOsc.type = "sawtooth";\n'
-              "        humOsc.frequency.value = 68;\n"
-              '        humFlt.type = "lowpass";\n'
-              "        humFlt.frequency.value = 260;\n"
-              "        humGain.gain.value = 0.0001;\n"
-              "        humOsc.connect(humFlt);\n"
-              "        humFlt.connect(humGain);\n"
-              "        humGain.connect(ac.destination);\n"
-              "        humOsc.start();\n"
-              "      } catch (_) {\n"
-              "        humOsc = null;\n"
-              "      }\n"
-              "    }\n"
-              "    if (humOsc && humFlt && humGain) {\n"
-              "      const l = Math.log(Math.max(1, liveMult));\n"
-              "      humOsc.frequency.setTargetAtTime(68 + l * 46, ac.currentTime, 0.06);\n"
-              "      humFlt.frequency.setTargetAtTime(240 + l * 420, ac.currentTime, 0.06);\n"
-              "      const _hs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
-              "      humGain.gain.setTargetAtTime(0.035 * _hs, ac.currentTime, 0.08);\n"
-              "    }"
-          )
-          new_ensure_hum = (
-              "    if (!humOsc) {\n"
-              "      try {\n"
-              "        humOsc = ac.createOscillator();\n"
-              "        humSub = ac.createOscillator();\n"
-              "        humFlt = ac.createBiquadFilter();\n"
-              "        const comp = ac.createDynamicsCompressor();\n"
-              "        comp.threshold.value = -14;\n"
-              "        comp.ratio.value = 6;\n"
-              "        humGain = ac.createGain();\n"
-              '        humOsc.type = "sawtooth";\n'
-              '        humSub.type = "triangle";\n'
-              "        humOsc.frequency.value = 72;\n"
-              "        humSub.frequency.value = 36;\n"
-              '        humFlt.type = "lowpass";\n'
-              "        humFlt.frequency.value = 220;\n"
-              "        humFlt.Q.value = 2.2;\n"
-              "        humGain.gain.value = 0.0001;\n"
-              "        humOsc.connect(humFlt);\n"
-              "        humSub.connect(humFlt);\n"
-              "        humFlt.connect(comp);\n"
-              "        comp.connect(humGain);\n"
-              "        humGain.connect(ac.destination);\n"
-              "        humOsc.start();\n"
-              "        humSub.start();\n"
-              "      } catch (_) {\n"
-              "        humOsc = null;\n"
-              "        humSub = null;\n"
-              "      }\n"
-              "    }\n"
-              "    if (humOsc && humFlt && humGain) {\n"
-              "      const l = Math.log(Math.max(1, liveMult));\n"
-              "      const baseF = 72 + l * 52;\n"
-              "      humOsc.frequency.setTargetAtTime(baseF, ac.currentTime, 0.07);\n"
-              "      if (humSub) humSub.frequency.setTargetAtTime(baseF * 0.5, ac.currentTime, 0.07);\n"
-              "      humFlt.frequency.setTargetAtTime(220 + l * 520, ac.currentTime, 0.07);\n"
-              "      const _hs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
-              "      humGain.gain.setTargetAtTime(0.042 * _hs, ac.currentTime, 0.09);\n"
-              "    }"
-          )
-          h = replace_once(h, old_ensure_hum, new_ensure_hum, "Crash upgraded dual-osc rocket hum")
-
-          h = replace_once(
-              h,
-              "      const o = humOsc;\n"
-              "      setTimeout(() => { try { o.stop(); } catch (_) {} }, 120);\n"
-              "    } catch (_) {}\n"
-              "    humOsc = null;\n"
-              "    humGain = null;\n"
-              "    humFlt = null;",
-              "      const o = humOsc;\n"
-              "      const sb = humSub;\n"
-              "      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, 130);\n"
-              "    } catch (_) {}\n"
-              "    humOsc = null;\n"
-              "    humSub = null;\n"
-              "    humGain = null;\n"
-              "    humFlt = null;",
-              "Crash stop sub oscillator cleanly",
-          )
-
-          # 3. Redesign bet list cards with player avatar, level badge, own-bet highlight, and AUTO badge
-          old_render_feed = (
-              "    box.innerHTML = liveRows.map((x) => {\n"
-              "      const won = Boolean(x.cash);\n"
-              "      const val = won\n"
-              "        ? (x.auto ? 'AUTO ' : '') + Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'\n"
-              '        : (fsm === "FLYING" ? liveMult.toFixed(2) + \'×\' : "—");\n'
-              "      return (\n"
-              '        \'<div class="c8-row\' + (won ? " won" : "") + \'">\' +\n'
-              "          '<span>' + escH(x.name) + ' · <b>' + x.amt + ' ⭐</b></span>' +\n"
-              '          \'<span style="font-weight:900;color:\' + (won ? "#2ff5b2" : "#93a8cf") + \'">\' + val + \'</span>\' +\n'
-              "        '</div>'\n"
-              "      );\n"
-              '    }).join("");'
-          )
-          new_render_feed = (
-              '    const meId = typeof myUid === "function" ? myUid() : "";\n'
-              "    box.innerHTML = liveRows.map((x) => {\n"
-              "      const won = Boolean(x.cash);\n"
-              "      const isMine = meId && String(x.uid || '') === String(meId);\n"
-              '      const ava = typeof avaHTML === "function" ? avaHTML(x.avatar || "snow", 26) : "🐻";\n'
-              "      const autoChip = x.autoTarget ? ('<em class=\"v1023-auto\">AUTO ' + Number(x.autoTarget).toFixed(2) + '×</em>') : (x.auto ? '<em class=\"v1023-auto\">AUTO</em>' : '');\n"
-              "      const val = won\n"
-              "        ? Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'\n"
-              "        : (fsm === \"FLYING\" ? (liveMult.toFixed(2) + '× → ' + Math.floor(x.amt * liveMult) + ' ⭐') : (x.amt + ' ⭐'));\n"
-              "      return (\n"
-              "        '<div class=\"c8-row v1023-betcard' + (won ? ' won' : '') + (isMine ? ' mine' : '') + '\">' +\n"
-              "          '<div class=\"v1023-bleft\">' + ava +\n"
-              "            '<div class=\"v1023-bmeta\"><b>' + escH(x.name) + (isMine ? ' · ты' : '') + '</b>' +\n"
-              "            '<small>Ур. ' + (x.lvl || 1) + ' · ' + x.amt + ' ⭐ ' + autoChip + '</small></div></div>' +\n"
-              "          '<span class=\"v1023-bval\" style=\"color:' + (won ? '#2ff5b2' : (fsm === 'FLYING' ? '#7dd3fc' : '#fde047')) + '\">' + val + '</span>' +\n"
-              "        '</div>'\n"
-              "      );\n"
-              '    }).join("");'
-          )
-          h = replace_once(h, old_render_feed, new_render_feed, "Crash redesigned bet cards with avatars")
-
-          # 4. Respect 3 quality tiers (low = zero effects, mid = clean, high = full glow/dust/shards) in drawScene
-          h = replace_once(
-              h,
-              "    if (nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {\n"
-              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
-              "    }",
-              "    const _q = gfxQuality;\n"
-              "    if (_q === 'high' && nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {\n"
-              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
-              "    }",
-              "Crash quality-gated shake",
-          )
-          h = replace_once(
-              h,
-              "    const g1 = c.createRadialGradient(w * 0.28, h * 0.25, 10, w * 0.28, h * 0.25, w * 0.75);\n"
-              '    g1.addColorStop(0, "hsla(" + glowHue.toFixed(0) + ", 88%, 54%, " + (liveMult >= 5 ? "0.24" : "0.14") + ")");\n'
-              '    g1.addColorStop(1, "rgba(6, 11, 24, 0)");\n'
-              "    c.fillStyle = g1;\n"
-              "    c.fillRect(0, 0, w, h);\n"
-              "\n"
-              '    const speedFactor = fsm === "FLYING" ? (1 + Math.log(Math.max(1, liveMult)) * 2.1) : 0.25;\n'
-              '    c.strokeStyle = "rgba(130, 174, 255, 0.08)";\n'
-              "    c.lineWidth = 1;\n"
-              "    const gridStep = Math.max(28, 52 / Math.sqrt(camScale));\n"
-              "    const gxOff = (nowP * 0.03 * speedFactor) % gridStep;\n"
-              "    const gyOff = (nowP * 0.018 * speedFactor) % gridStep;\n"
-              "    for (let x = -gxOff; x < w; x += gridStep) {\n"
-              "      c.beginPath();\n"
-              "      c.moveTo(x, 0);\n"
-              "      c.lineTo(x, h);\n"
-              "      c.stroke();\n"
-              "    }\n"
-              "    for (let y = gyOff; y < h; y += gridStep) {\n"
-              "      c.beginPath();\n"
-              "      c.moveTo(0, y);\n"
-              "      c.lineTo(w, y);\n"
-              "      c.stroke();\n"
-              "    }\n"
-              "\n"
-              "    bgDust.forEach((p) => {\n"
-              "      p.x -= dt * 0.04 * p.z * speedFactor;\n"
-              "      p.y += dt * 0.018 * p.z * speedFactor;\n"
-              "      if (p.x < 0) p.x += 1;\n"
-              "      if (p.y > 1) p.y -= 1;\n"
-              '      c.fillStyle = "rgba(210, 232, 255, 0.42)";\n'
-              "      c.beginPath();\n"
-              "      c.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);\n"
-              "      c.fill();\n"
-              "    });",
-              '    const speedFactor = fsm === "FLYING" ? (1 + Math.log(Math.max(1, liveMult)) * 2.1) : 0.25;\n'
-              "    if (_q !== 'low') {\n"
-              "      const g1 = c.createRadialGradient(w * 0.28, h * 0.25, 10, w * 0.28, h * 0.25, w * 0.75);\n"
-              '      g1.addColorStop(0, "hsla(" + glowHue.toFixed(0) + ", 88%, 54%, " + (_q === "high" ? (liveMult >= 5 ? "0.26" : "0.16") : "0.09") + ")");\n'
-              '      g1.addColorStop(1, "rgba(6, 11, 24, 0)");\n'
               "      c.fillStyle = g1;\n"
               "      c.fillRect(0, 0, w, h);\n"
-              '      c.strokeStyle = "rgba(130, 174, 255, 0.08)";\n'
-              "      c.lineWidth = 1;\n"
-              "      const gridStep = Math.max(28, 52 / Math.sqrt(camScale));\n"
-              "      const gxOff = (nowP * 0.03 * speedFactor) % gridStep;\n"
-              "      const gyOff = (nowP * 0.018 * speedFactor) % gridStep;\n"
-              "      for (let x = -gxOff; x < w; x += gridStep) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }\n"
-              "      for (let y = gyOff; y < h; y += gridStep) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }\n"
-              "      const dustLim = _q === 'high' ? bgDust.length : 14;\n"
-              "      for (let di = 0; di < dustLim; di++) {\n"
-              "        const p = bgDust[di];\n"
-              "        p.x -= dt * 0.04 * p.z * speedFactor;\n"
-              "        p.y += dt * 0.018 * p.z * speedFactor;\n"
-              "        if (p.x < 0) p.x += 1;\n"
-              "        if (p.y > 1) p.y -= 1;\n"
-              '        c.fillStyle = "rgba(210, 232, 255, 0.42)";\n'
-              "        c.beginPath(); c.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2); c.fill();\n"
+              '      c.strokeStyle = "rgba(130, 174, 255, 0.08)";',
+              "      c.fillStyle = g1;\n"
+              "      c.fillRect(0, 0, w, h);\n"
+              "      if (_q === 'high') {\n"
+              "        const g2 = c.createRadialGradient(w * 0.78, h * 0.18, 8, w * 0.78, h * 0.18, w * 0.65);\n"
+              '        g2.addColorStop(0, "hsla(" + ((glowHue + 72) % 360).toFixed(0) + ", 86%, 58%, 0.18)");\n'
+              '        g2.addColorStop(1, "rgba(6, 11, 24, 0)");\n'
+              "        c.fillStyle = g2;\n"
+              "        c.fillRect(0, 0, w, h);\n"
               "      }\n"
-              "    }",
-              "Crash quality-gated glow, grid, and dust",
-          )
-          h = replace_once(
-              h,
-              "    shards.forEach((s) => {",
-              "    if (_q !== 'low') shards.forEach((s) => {",
-              "Crash disable explosion shards on low quality",
+              '      c.strokeStyle = "rgba(130, 174, 255, 0.08)";',
+              "#6 high-quality second aurora layer",
           )
 
-          # 5. Lock NFT rocket model once per round at flight start so it never switches mid-flight
+          # #7: Iridescent border gradient on .c8-stage and auto-target progress bar
           h = replace_once(
               h,
-              '  let activeGiftId = "";\n'
-              '  let loadingGiftId = "";\n'
-              "  let activeAnim = null;\n"
-              "  let lottieLoading = false;",
-              '  let activeGiftId = "";\n'
-              '  let loadingGiftId = "";\n'
-              "  let lockedRoundSeed = null;\n"
-              "  let lockedGiftObj = null;\n"
-              "  let activeAnim = null;\n"
-              "  let lottieLoading = false;",
-              "V802 lock NFT rocket state per round",
-          )
-          h = replace_once(
-              h,
-              "    if (!visible) {\n"
-              '      el.style.opacity = "0";\n'
-              "      return;\n"
-              "    }\n"
-              "    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];",
-              "    if (!visible) {\n"
-              '      el.style.opacity = "0";\n'
-              "      lockedRoundSeed = null;\n"
-              "      lockedGiftObj = null;\n"
-              "      return;\n"
-              "    }\n"
-              "    const rKey = Number(idxSeed) || 0;\n"
-              "    if (lockedGiftObj === null || lockedRoundSeed !== rKey) {\n"
-              "      lockedRoundSeed = rKey;\n"
-              "      lockedGiftObj = NFT_GIFTS[Math.abs(rKey) % NFT_GIFTS.length];\n"
-              "    }\n"
-              "    const gift = lockedGiftObj;",
-              "V802 keep NFT rocket fixed for entire flight",
+              "#c8-shell:not(.q-low) .c8-stage{box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}",
+              "#c8-shell:not(.q-low) .c8-stage{border:1.5px solid transparent;background:linear-gradient(#050914,#050914) padding-box,linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#fde047,#38e8ff) border-box;background-size:100% 100%,260% 260%;animation:v1023Shift 6s ease infinite;box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}",
+              "#7 iridescent .c8-stage border",
           )
 
-          # 6. Inject v1023 iridescent styles, 3-tier quality switcher, and relocated "Подробнее"
-          h = re.sub(r"<!-- @V1023:CRASH:START -->.*?<!-- @V1023:CRASH:END -->\n?", "", h, flags=re.S)
-          v1023_block = (
-              "<!-- @V1023:CRASH:START -->\n"
-              '<style id="v1023-crash-css">\n'
-              "@keyframes v1023Shift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}\n"
-              "#c8-shell .c8-stage{border:1.5px solid rgba(94,234,212,.38);background:#050914}\n"
-              "#c8-shell:not(.q-low) .c8-stage{box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}\n"
-              "#c8-shell:not(.q-low) #c8-cta:not(.wait):not(.queued){background:linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:240% 240%;animation:v1023Shift 4.5s ease infinite}\n"
-              "#c8-shell.q-low *,#c8-shell.q-low *::before,#c8-shell.q-low *::after{animation:none!important;transition:none!important;box-shadow:none!important}\n"
-              ".v1023-qbar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:3px;border-radius:12px;background:rgba(9,15,34,.92);border:1px solid rgba(142,182,255,.2)}\n"
-              ".v1023-qbtn{height:28px;border:0;border-radius:9px;background:transparent;color:#93a8cf;font-size:11px;font-weight:900;touch-action:manipulation}\n"
-              ".v1023-qbtn.on{background:linear-gradient(135deg,rgba(56,232,255,.24),rgba(167,125,255,.26));color:#f8fafc;border:1px solid rgba(125,211,252,.45)}\n"
-              "#c8-shell .v1023-betcard{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:7px 9px!important;border-radius:12px!important;background:linear-gradient(145deg,rgba(20,31,62,.88),rgba(10,16,34,.94))!important;border:1px solid rgba(142,182,255,.18)!important}\n"
-              "#c8-shell .v1023-betcard.mine{border-color:#fde047!important;background:linear-gradient(145deg,rgba(66,48,14,.55),rgba(14,22,46,.94))!important}\n"
-              ".v1023-bleft{display:flex;align-items:center;gap:8px;min-width:0;flex:1}\n"
-              ".v1023-bmeta{display:flex;flex-direction:column;min-width:0;line-height:1.2}\n"
-              ".v1023-bmeta b{font-size:12px;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n"
-              ".v1023-bmeta small{font-size:10px;color:#93a8cf;display:flex;align-items:center;gap:4px;flex-wrap:wrap}\n"
-              ".v1023-auto{font-style:normal;padding:1px 5px;border-radius:999px;background:rgba(56,232,255,.16);border:1px solid rgba(56,232,255,.38);color:#7dd3fc;font-size:9px;font-weight:900}\n"
-              ".v1023-bval{font-size:11.5px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}\n"
-              "#c8-shell #c840-more{margin-top:0;padding:4px 8px;border-radius:10px;background:rgba(10,17,38,.86)}\n"
-              "#c8-shell #c840-more>summary{font-size:10.5px;padding:2px 0}\n"
-              "#c8-shell #c8-list{min-height:92px;max-height:24vh}\n"
+          # #9: Smooth release tail in stopHum(fadeSec) for cashout/crash
+          h = replace_once(
+              h,
+              "  function stopHum() {\n"
+              "    if (!humOsc) return;\n"
+              "    try {\n"
+              '      const ac = window.__AC67 || (typeof getAudio === "function" ? getAudio() : null);\n'
+              "      if (ac && humGain) humGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05);\n"
+              "      const o = humOsc;\n"
+              "      const sb = humSub;\n"
+              "      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, 130);",
+              "  function stopHum(fadeSec) {\n"
+              "    if (!humOsc) return;\n"
+              "    const tau = Math.max(0.04, Math.min(0.35, Number(fadeSec) || 0.09));\n"
+              "    try {\n"
+              '      const ac = window.__AC67 || (typeof getAudio === "function" ? getAudio() : null);\n'
+              "      if (ac && humGain) humGain.gain.setTargetAtTime(0.0001, ac.currentTime, tau);\n"
+              "      const o = humOsc;\n"
+              "      const sb = humSub;\n"
+              "      const killMs = Math.round(tau * 1000 * 3.2);\n"
+              "      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, killMs);",
+              "#9 smooth tail in stopHum(fadeSec)",
+          )
+          h = replace_once(
+              h,
+              "      saveMyBet({ idx: roundIdx, status: \"win\", mult: cashedMult, win: cashedWin });\n"
+              "      playChord(true);",
+              "      stopHum(0.18);\n"
+              "      saveMyBet({ idx: roundIdx, status: \"win\", mult: cashedMult, win: cashedWin });\n"
+              "      playChord(true);",
+              "#9 smooth hum fade on cashout",
+          )
+
+          # #16: Show potential star payout on CTA button during BETTING when auto-cashout is enabled
+          h = replace_once(
+              h,
+              '      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "×") : "";',
+              '      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "× → +" + Math.floor((isPlaced ? activeBet : stake) * autoTarget) + " ⭐") : "";',
+              "#16 BETTING CTA potential payout",
+          )
+
+          # #18: Include +cashedWin ⭐ on chart cashout marker
+          h = replace_once(
+              h,
+              '        c.fillText("✓ " + cashedMult.toFixed(2) + "×", Math.min(w - 64, cxp + 8), Math.max(18, cyp - 6));',
+              '        c.fillText("✓ " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", Math.min(w - 118, cxp + 8), Math.max(18, cyp - 6));',
+              "#18 chart cashout marker payout",
+          )
+
+          # #19: Color-coded RTT indicator (green <= 180ms, amber <= 450ms, coral > 450ms)
+          h = replace_once(
+              h,
+              '      if (nl) nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";',
+              "      if (nl) {\n"
+              '        nl.style.color = c842Rtt <= 180 ? "#34f5b5" : (c842Rtt <= 450 ? "#fbbf24" : "#fb7185");\n'
+              '        nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";\n'
+              "      }",
+              "#19 color-coded RTT status",
+          )
+
+          # #23: Double-tap throttle on streamer button (#c8-btn-str)
+          h = replace_once(
+              h,
+              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
+              "      streamerMode = !streamerMode;",
+              "    let _strTapAt = 0;\n"
+              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
+              "      const _nowS = performance.now();\n"
+              "      if (_nowS - _strTapAt < 280) return;\n"
+              "      _strTapAt = _nowS;\n"
+              "      streamerMode = !streamerMode;",
+              "#23 throttle #c8-btn-str double tap",
+          )
+
+          # #15, #17, #20, #21, #23 (quality button throttle): add via @V1024:CRASH block
+          h = re.sub(r"<!-- @V1024:CRASH:START -->.*?<!-- @V1024:CRASH:END -->\n?", "", h, flags=re.S)
+          v1024_block = (
+              "<!-- @V1024:CRASH:START -->\n"
+              '<style id="v1024-crash-css">\n'
+              ".v1024-pcts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}\n"
+              ".v1024-pwrap{height:5px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}\n"
+              ".v1024-pbar{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:220% 100%;transition:width .1s linear}\n"
+              "#c8-shell:not(.q-low) .v1024-pbar{animation:v1023Shift 3.5s linear infinite}\n"
+              ".v1024-lowbadge{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(251,113,133,.16);border:1px solid rgba(251,113,133,.36);color:#fecdd3;font-size:10px;font-weight:900}\n"
               "</" + "style>\n"
-              '<script id="v1023-crash-js">\n'
+              '<script id="v1024-crash-js">\n'
               "(() => {\n"
               '  "use strict";\n'
-              "  if (window.__v1023Ready) return;\n"
-              "  window.__v1023Ready = 1;\n"
-              "  const Q_LABELS = [['low', 'Минимум'], ['mid', 'Среднее'], ['high', 'Высокое']];\n"
-              "  function getQ() {\n"
-              "    try {\n"
-              '      const v = localStorage.getItem("c8Quality");\n'
-              '      return (v === "low" || v === "mid" || v === "high") ? v : "high";\n'
-              '    } catch (_) { return "high"; }\n'
-              "  }\n"
-              "  function applyQ(q) {\n"
-              '    try { localStorage.setItem("c8Quality", q); } catch (_) {}\n'
+              "  if (window.__v1024Ready) return;\n"
+              "  window.__v1024Ready = 1;\n"
+              "  let lastQTap = 0;\n"
+              "  let metaTimer = 0;\n"
+              "  function mountV1024() {\n"
               '    const sh = document.getElementById("c8-shell");\n'
-              "    if (sh) {\n"
-              '      sh.classList.toggle("q-low", q === "low");\n'
-              '      sh.classList.toggle("q-mid", q === "mid");\n'
-              '      sh.classList.toggle("q-high", q === "high");\n'
-              "    }\n"
-              '    document.querySelectorAll(".v1023-qbtn").forEach((b) => {\n'
-              "      const on = b.dataset.q === q;\n"
-              '      b.classList.toggle("on", on);\n'
-              '      b.setAttribute("aria-pressed", on ? "true" : "false");\n'
-              "    });\n"
-              "  }\n"
-              "  function mountCrashV1023() {\n"
-              '    const sh = document.getElementById("c8-shell");\n'
-              '    const strip = document.getElementById("c8-strip");\n'
-              "    if (!sh || !strip) return;\n"
-              '    if (!document.getElementById("v1023-qbar")) {\n'
-              '      const bar = document.createElement("div");\n'
-              '      bar.id = "v1023-qbar";\n'
-              '      bar.className = "v1023-qbar";\n'
-              '      bar.setAttribute("role", "tablist");\n'
-              '      bar.setAttribute("aria-label", "Качество графики");\n'
-              "      Q_LABELS.forEach(([key, title]) => {\n"
+              '    const panel = sh && sh.querySelector(".c8-panel");\n'
+              '    const stakeEl = document.getElementById("c8-stake");\n'
+              '    const cta = document.getElementById("c8-cta");\n'
+              "    if (!sh || !panel || !stakeEl || !cta) return;\n"
+              '    if (!document.getElementById("v1024-pcts")) {\n'
+              '      const row = document.createElement("div");\n'
+              '      row.id = "v1024-pcts";\n'
+              '      row.className = "v1024-pcts";\n'
+              "      [['10%', 0.1], ['25%', 0.25], ['50%', 0.5], ['MAX', 1]].forEach(([lbl, frac]) => {\n"
               '        const b = document.createElement("button");\n'
               '        b.type = "button";\n'
-              '        b.className = "v1023-qbtn";\n'
-              "        b.dataset.q = key;\n"
-              "        b.textContent = title;\n"
-              "        b.onclick = () => { applyQ(key); };\n"
-              "        bar.appendChild(b);\n"
+              '        b.className = "c8-mini";\n'
+              "        b.textContent = lbl;\n"
+              "        b.onclick = () => {\n"
+              "          const bal = Math.max(1, Math.min(500, Math.floor(Number((typeof state !== 'undefined' && state && state.stars) || 0))));\n"
+              "          const v = Math.max(1, Math.min(500, Math.floor(bal * frac)));\n"
+              "          stakeEl.value = String(v);\n"
+              '          stakeEl.dispatchEvent(new Event("input", { bubbles: true }));\n'
+              "        };\n"
+              "        row.appendChild(b);\n"
               "      });\n"
-              "      strip.insertAdjacentElement('afterend', bar);\n"
+              '      const presets = panel.querySelector(".c8-presets");\n'
+              '      if (presets) presets.insertAdjacentElement("afterend", row);\n'
+              "      else panel.insertBefore(row, cta);\n"
+              "    }\n"
+              '    if (!document.getElementById("v1024-pwrap")) {\n'
+              '      const pw = document.createElement("div");\n'
+              '      pw.id = "v1024-pwrap";\n'
+              '      pw.className = "v1024-pwrap";\n'
+              '      pw.innerHTML = \'<i id="v1024-pbar" class="v1024-pbar"></i>\';\n'
+              "      panel.insertBefore(pw, cta);\n"
               "    }\n"
               '    const more = document.getElementById("c840-more");\n'
-              '    const feed = sh.querySelector(".c8-feed");\n'
-              "    if (more && feed && more.parentElement !== sh) {\n"
-              "      sh.insertBefore(more, feed);\n"
+              '    if (more && !document.getElementById("v1024-copy-last")) {\n'
+              '      const cb = document.createElement("button");\n'
+              '      cb.id = "v1024-copy-last";\n'
+              '      cb.type = "button";\n'
+              '      cb.className = "c8-mini";\n'
+              '      cb.style.cssText = "width:100%;margin-top:5px";\n'
+              '      cb.textContent = "Копировать последний икс и хэш";\n'
+              "      cb.onclick = () => {\n"
+              '        const topPill = document.querySelector("#c8-strip .c8-pill");\n'
+              '        const statTxt = (document.getElementById("c840-strip-stat") || {}).textContent || "";\n'
+              '        const out = (topPill ? topPill.textContent : "—") + (statTxt ? " · " + statTxt : "");\n'
+              "        try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}\n"
+              "      };\n"
+              "      more.appendChild(cb);\n"
               "    }\n"
-              "    applyQ(getQ());\n"
+              '    document.querySelectorAll(".v1023-qbtn").forEach((qb) => {\n'
+              "      if (qb.dataset.v1024Guard) return;\n"
+              '      qb.dataset.v1024Guard = "1";\n'
+              "      const origClick = qb.onclick;\n"
+              "      qb.onclick = function () {\n"
+              "        const now = performance.now();\n"
+              "        if (now - lastQTap < 280) return;\n"
+              "        lastQTap = now;\n"
+              "        if (origClick) return origClick.apply(this, arguments);\n"
+              "      };\n"
+              "    });\n"
+              "    clearInterval(metaTimer);\n"
+              "    metaTimer = setInterval(() => {\n"
+              '      const scr = document.getElementById("crash-screen");\n'
+              '      if (!scr || scr.style.display === "none") return;\n'
+              '      const pills = Array.from(document.querySelectorAll("#c8-strip .c8-pill"));\n'
+              "      let lowRun = 0;\n"
+              "      for (let i = 0; i < pills.length; i++) {\n"
+              '        const mv = parseFloat(String(pills[i].textContent || "").replace(",", "."));\n'
+              "        if (Number.isFinite(mv) && mv < 2.0) lowRun++; else break;\n"
+              "      }\n"
+              '      const bank = document.getElementById("c841-bank");\n'
+              "      if (bank) {\n"
+              '        let lb = document.getElementById("v1024-lowbadge");\n'
+              "        if (!lb) {\n"
+              '          lb = document.createElement("span");\n'
+              '          lb.id = "v1024-lowbadge";\n'
+              '          lb.className = "v1024-lowbadge";\n'
+              "          bank.appendChild(lb);\n"
+              "        }\n"
+              '        const want = "<2× подряд: " + lowRun;\n'
+              "        if (lb.textContent !== want) lb.textContent = want;\n"
+              "      }\n"
+              '      const bar = document.getElementById("v1024-pbar");\n'
+              "      if (bar) {\n"
+              '        const ctaTxt = String(cta.textContent || "");\n'
+              '        const mLive = ctaTxt.match(/\\(([0-9]+\\.[0-9]+)×\\)/);\n'
+              '        const av = parseFloat(String((document.getElementById("c8-auto-val") || {}).value || "2").replace(",", ".")) || 2;\n'
+              "        if (mLive && av > 1) {\n"
+              "          const cur = parseFloat(mLive[1]) || 1;\n"
+              "          const pct = Math.max(0, Math.min(100, (Math.log(Math.max(1, cur)) / Math.log(av)) * 100));\n"
+              '          bar.style.width = pct.toFixed(1) + "%";\n'
+              "        } else {\n"
+              '          bar.style.width = "0%";\n'
+              "        }\n"
+              "      }\n"
+              "    }, 180);\n"
               "  }\n"
-              "  const origOpen = window.openCrash;\n"
-              '  if (typeof origOpen === "function") {\n'
+              "  const prevOpen = window.openCrash;\n"
+              '  if (typeof prevOpen === "function") {\n'
               "    window.openCrash = function () {\n"
-              "      const out = origOpen.apply(this, arguments);\n"
-              "      mountCrashV1023();\n"
+              "      const out = prevOpen.apply(this, arguments);\n"
+              "      setTimeout(mountV1024, 15);\n"
               "      return out;\n"
               "    };\n"
               "  }\n"
               "})();\n"
               "</" + "script>\n"
-              "<!-- @V1023:CRASH:END -->\n"
+              "<!-- @V1024:CRASH:END -->\n"
           )
           close_body = "</" + "body>"
           assert close_body in h, "closing body tag not found"
-          h = h.replace(close_body, v1023_block + close_body, 1)
-
-          h = replace_once(
-              h,
-              "    const _q = gfxQuality;",
-              '    const _q = (() => { try { const q = localStorage.getItem("c8Quality"); return (q === "low" || q === "mid" || q === "high") ? q : gfxQuality; } catch (_) { return gfxQuality; } })();',
-              "Crash live read gfxQuality without flicker",
-          )
+          h = h.replace(close_body, v1024_block + close_body, 1)
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -461,13 +286,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1023 applied ({len(scripts)} inline scripts verified)")
+          print(f"OK | v1024 applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1023
+      - name: Commit v1024
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "feat(crash): v1023 streamer fix, locked NFT flight, 3 quality tiers, bet cards, dual-osc sound"
+          git diff --cached --quiet || git commit -m "feat(crash): v1024 add all 11 remaining Crash UI, audio, aurora, and progress features"
           git push
