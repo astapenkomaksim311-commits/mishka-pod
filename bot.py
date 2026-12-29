@@ -1300,7 +1300,7 @@ def cr_mult_at(ms):
     if ph == "bet":
         return 1.0
     m = min(cr_mult_of(idx), cr_mult_from_t(t))
-    return min(cr_mult_of(idx), round(m, 2))  # v807: cr_mult_at round
+    return min(cr_mult_of(idx), m)
 
 
 def cr_auto_cross_ms(idx, auto):
@@ -1525,7 +1525,8 @@ def ensure_season():
                 for i, (uid, pts, p) in enumerate(ranked[:10]):
                     if i < len(SEASON_PRIZES):
                         p["stars"] = int(p.get("stars", 0) or 0) + SEASON_PRIZES[i]
-                save_players()
+                        _sync_ledger_balance(uid, p["stars"], reason=f"season_{prev}")
+                save_players(immediate=True)
                 try:
                     bot.send_message(ADMIN_ID, f"🏆 Сезон {prev} завершён! Победитель: {winner}. Топ-10 получил звёзды.")
                 except Exception:
@@ -1695,7 +1696,8 @@ def grant_or_create(uid, kind, n):
         elif kind == "pass":
             base = int(p.get("passUntil", 0) or 0)
             p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000
-        save_players()
+        _sync_ledger_balance(uid, p["stars"], reason=f"grant_{kind}")
+        save_players(immediate=True)
         return True
 
 
@@ -1877,7 +1879,8 @@ def _ref_reward_deposit(uid, stars_amount, friend_name):
             inv = PLAYERS[ref_id]
             inv["stars"] = int(inv.get("stars", 0) or 0) + bonus
             inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + bonus, 2)
-            save_players()
+            _sync_ledger_balance(ref_id, inv["stars"], reason="ref_deposit_5pct")
+            save_players(immediate=True)
         try:
             bot.send_message(
                 int(ref_id),
@@ -2581,8 +2584,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                             self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                             return
                         me["stars"] = int(me.get("stars", 0) or 0) - price
+                        _sync_ledger_balance(uid, me["stars"], reason="buygift_tg", req_id=data.get("reqId"))
                         me["ts"] = time.time()
-                        save_players()
+                        save_players(immediate=True)
                         stars = me["stars"]
                     sent = send_real_gift(uid, mg["id"])
                     if sent:
@@ -2615,8 +2619,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - price
                     _inv_add_item(me, gid)
+                    _sync_ledger_balance(uid, me["stars"], reason="buygift_cat", req_id=data.get("reqId"))
                     me["ts"] = time.time()
-                    save_players()
+                    save_players(immediate=True)
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
@@ -3795,10 +3800,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     rew = item[track]
                     if rew["type"] == "stars":
                         me["stars"] = int(me.get("stars", 0) or 0) + int(rew["val"])
+                        _sync_ledger_balance(uid, me["stars"], reason=f"pass_claim_{track}_{lvl}", req_id=data.get("reqId"))
                     else:
                         gift_to_send = (rew["gid"], rew["label"])
                     me["ts"] = time.time()
-                    save_players()
+                    save_players(immediate=True)
                     stars = int(me.get("stars", 0) or 0)
 
                 if gift_to_send:
@@ -3861,8 +3867,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if claimed_count == 0:
                         self._reply(200, b'{"ok": false, "error": "nothing"}')
                         return
+                    _sync_ledger_balance(uid, me["stars"], reason="pass_claim_all", req_id=data.get("reqId"))
                     me["ts"] = time.time()
-                    save_players()
+                    save_players(immediate=True)
                     stars = int(me.get("stars", 0) or 0)
 
                 def _deliver_pass_gifts(_uid, _user, _items):
@@ -3947,6 +3954,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["dailyDay"] = day
                     me["dailyStreak"] = streak
                     me["stars"] = int(me.get("stars", 0) or 0) + reward
+                    _sync_ledger_balance(uid, me["stars"], reason=f"daily_{day}", req_id=data.get("reqId"))
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
@@ -3981,6 +3989,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                             break
                     me["wheelDay"] = day
                     me["stars"] = int(me.get("stars", 0) or 0) + reward
+                    _sync_ledger_balance(uid, me["stars"], reason=f"wheel_{day}", req_id=data.get("reqId"))
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
@@ -4213,6 +4222,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     done.append(aid)
                     me["stars"] = int(me.get("stars", 0) or 0) + rew
+                    _sync_ledger_balance(uid, me["stars"], reason=f"ach_{aid}", req_id=data.get("reqId"))
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
@@ -4327,8 +4337,10 @@ def cmd_start(message):
                 inv["stars"] = int(inv.get("stars", 0) or 0) + REF_JOIN_BONUS
                 inv["refCount"] = int(inv.get("refCount", 0) or 0) + 1
                 inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)
+                _sync_ledger_balance(ref, inv["stars"], reason="ref_join_bonus")
                 reward_to_inviter = True
-            save_players()
+            _sync_ledger_balance(uid, PLAYERS[uid]["stars"], reason="start_init")
+            save_players(immediate=True)
 
     if reward_to_inviter:
         try:
@@ -4554,7 +4566,7 @@ def _dice_roll_provably_fair(seed, canonical):
         rerolls += 1
     return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()
 
-DICE_V900_TERMS = ["динамика", "ровность", "предсказуемость", "без кривизны", "без лишнего шума", "красивое оформление", "качество", "звук", "обработка звука", "отзывчивость", "работоспособность", "плавность", "оптимизация", "автономность", "эргономика", "тактильность", "стабильность", "отклик", "энергоэффективность", "производительность", "быстродействие", "равномерность", "согласованность", "целостность", "аккуратность", "чистота", "прозрачность", "детализация", "разборчивость", "баланс", "естественность", "мягкость", "четкость", "точность", "надежность", "устойчивость", "безотказность", "долговечность", "ремонтопригодность", "адаптивность", "масштабируемость", "совместимость", "универсальность", "функциональность", "практичность", "удобство", "интуитивность", "понятность", "доступность", "управляемость", "маневренность", "гибкость", "вариативность", "последовательность", "ритмичность", "синхронность", "бесшовность", "непрерывность", "бесперебойность", "своевременность", "оперативность", "мгновенность", "быстрота", "скорость", "реактивность", "чувствительность", "восприимчивость", "отзывчивость", "гладкость", "равновесность", "сбалансированность", "гармоничность", "эстетичность", "выразительность", "лаконичность", "читаемость", "различимость", "комфортность", "ресурсоэффективность", "итоговая целостность"]
+DICE_V900_TERMS = ["динамика", "ровность", "предсказуемость", "без кривизны", "без лишнего шума", "красивое оформление", "качество", "звук", "обработка звука", "выверенность", "работоспособность", "плавность", "оптимизация", "автономность", "эргономика", "тактильность", "стабильность", "отклик", "энергоэффективность", "производительность", "быстродействие", "равномерность", "согласованность", "целостность", "аккуратность", "чистота", "прозрачность", "детализация", "разборчивость", "баланс", "естественность", "мягкость", "четкость", "точность", "надежность", "устойчивость", "безотказность", "долговечность", "ремонтопригодность", "адаптивность", "масштабируемость", "совместимость", "универсальность", "функциональность", "практичность", "удобство", "интуитивность", "понятность", "доступность", "управляемость", "маневренность", "гибкость", "вариативность", "последовательность", "ритмичность", "синхронность", "бесшовность", "непрерывность", "бесперебойность", "своевременность", "оперативность", "мгновенность", "быстрота", "скорость", "реактивность", "чувствительность", "восприимчивость", "отзывчивость", "гладкость", "равновесность", "сбалансированность", "гармоничность", "эстетичность", "выразительность", "лаконичность", "читаемость", "различимость", "комфортность", "ресурсоэффективность", "итоговая целостность"]
 # @V900:DICE:HELPERS:END
 DICE_MIN = 1
 DICE_MAX = 100
@@ -4660,6 +4672,10 @@ def admin_upload_html(message):
     try:
         file_info = bot.get_file(doc.file_id)
         downloaded = bot.download_file(file_info.file_path)
+        low_html = downloaded[:4096].lower()
+        if len(downloaded) < 500 or (b"<html" not in low_html and b"<body" not in low_html):
+            bot.send_message(message.chat.id, "❌ Файл пустой или не похож на HTML — прежний index.html сохранён.")
+            return
         os.makedirs("/data", exist_ok=True)
         with open("/data/index.html", "wb") as f:
             f.write(downloaded)
