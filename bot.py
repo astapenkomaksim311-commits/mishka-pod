@@ -2322,6 +2322,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "image/webp")
                 self.send_header("Content-Length", str(len(gdata)))
                 self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(gdata)
             elif self.path.startswith("/api/requests"):
@@ -4253,7 +4254,9 @@ def run_api():
     ports += [8080]
     for port in ports:
         try:
-            ThreadingHTTPServer(("0.0.0.0", port), ApiHandler).serve_forever()
+            srv = ThreadingHTTPServer(("0.0.0.0", port), ApiHandler)
+            print(f"API listening on 0.0.0.0:{port}", flush=True)
+            srv.serve_forever()
         except Exception as e:
             print("API port", port, "failed:", e)
 

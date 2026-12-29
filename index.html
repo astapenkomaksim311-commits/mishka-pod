@@ -3782,7 +3782,7 @@ maskAllBalancesNow();
   if (typeof window.apiPost === "function") {
     window.apiPost = async function (ep, body) {
       const payload = Object.assign({}, body || {});
-      if (!payload.reqId && /\/(bet|start|cashout|open|roll|dice|claim|daily|wheel)$/.test(String(ep))) {
+      if (!payload.reqId && /\/(bet|start|cashout|open|roll|dice|claim|daily|wheel|request|promo)$/.test(String(ep))) {
         payload.reqId = A.net.makeIdempotencyKey();
       }
       try {
