@@ -11642,5 +11642,219 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
 </script>
 <!-- @V980:SETTINGS:END -->
 <!-- @V985:SCOPE:OK -->
+<!-- @V990:FIX:START -->
+<style id="v990-fix-css">
+.v960-search-row,#v960-empty{display:none!important}
+.v990-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 9px #ff4d6d;margin-right:5px;vertical-align:middle;animation:v990Blink 1.15s ease-in-out infinite}
+@keyframes v990Blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.22;transform:scale(.72)}}
+@keyframes v990SlideIn{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}}
+#v960-feed-next.v990-anim #v960-feed-left,#v960-feed-next.v990-anim #v960-feed-amt{animation:v990SlideIn .34s cubic-bezier(.22,1,.36,1)}
+.v990-live-badge{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:900;letter-spacing:.5px;color:#ffe4e6}
+.v990-live-tools{display:inline-flex;align-items:center;gap:5px}
+.v990-cmp-mini{height:30px;min-width:30px;padding:0 7px;border-radius:9px;border:1.5px solid rgba(148,192,255,.26);background:rgba(15,24,52,.94);color:#cbd5e1;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation}
+.v990-cmp-mini.on{border-color:#38e8ff;color:#67e8f9;background:rgba(56,232,255,.16)}
+body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduce #v960-feed-amt{animation:none!important}
+</style>
+<script id="v990-fix-js">
+(() => {
+  "use strict";
+  if (window.__v990Ready) return;
+  window.__v990Ready = 1;
+
+  /* 1. Максимально полное раскрытие Mini App при входе */
+  function expandFull() {
+    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;
+    if (!wa) return;
+    try { if (typeof wa.ready === 'function') wa.ready(); } catch (_) {}
+    try { if (typeof wa.expand === 'function') wa.expand(); } catch (_) {}
+    try { if (typeof wa.disableVerticalSwipes === 'function') wa.disableVerticalSwipes(); } catch (_) {}
+    try {
+      if (typeof wa.requestFullscreen === 'function' && !wa.isFullscreen) {
+        wa.requestFullscreen();
+      }
+    } catch (_) {}
+  }
+  expandFull();
+  setTimeout(expandFull, 180);
+  setTimeout(expandFull, 750);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) expandFull();
+  });
+  try {
+    const wa0 = (window.Telegram && window.Telegram.WebApp) || window.tg;
+    if (wa0 && typeof wa0.onEvent === 'function') {
+      wa0.onEvent('viewportChanged', (ev) => {
+        if (ev && !ev.isStateStable) return;
+        try { if (typeof wa0.expand === 'function') wa0.expand(); } catch (_) {}
+      });
+    }
+  } catch (_) {}
+
+  /* 2. Единое чтение актуальных настроек из mishkaPrefsV7 */
+  function getCfg() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; } catch (_) {}
+    const mVol = Number.isFinite(Number(raw.musicVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.musicVol)))) : 75;
+    const sVol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.sfxVol)))) : 80;
+    return {
+      hideNick: Boolean(raw.hideNick),
+      hideBal: raw.hideBal != null ? Boolean(raw.hideBal) : (localStorage.getItem('m260HideBal') === '1'),
+      musicOn: raw.musicOn != null ? Boolean(raw.musicOn) : (mVol > 0),
+      musicVol: mVol,
+      sfxOn: raw.sfxOn != null ? Boolean(raw.sfxOn) : (sVol > 0),
+      sfxVol: sVol,
+      haptics: raw.haptics != null ? Boolean(raw.haptics) : true,
+      reduceMotion: Boolean(raw.reduceMotion)
+    };
+  }
+
+  /* 3. Глобальная уважительная обёртка вибрации для всех режимов */
+  const origHaptic = window.haptic;
+  window.haptic = function (kind) {
+    if (!getCfg().haptics) return;
+    if (typeof origHaptic === 'function') return origHaptic.call(this, kind || 'light');
+  };
+
+  /* 4. Синхронизация отображения баланса и приватности во всех режимах */
+  function syncAllModesDisplay() {
+    const c = getCfg();
+    const sfxOn = Boolean(c.sfxOn && c.sfxVol > 0);
+    document.body.classList.toggle('v980-reduce', c.reduceMotion);
+    if (typeof sound !== 'undefined' && sound) sound.on = sfxOn;
+    if (window.__FX67 && window.__FX67.gain) {
+      window.__FX67.gain.value = sfxOn ? (0.65 * (c.sfxVol / 100)) : 0;
+    }
+    if (window.A500 && window.A500.prefs) {
+      window.A500.prefs.sfx = sfxOn;
+      window.A500.prefs.volume = sfxOn ? (c.sfxVol / 100) : 0;
+      window.A500.prefs.haptics = c.haptics;
+      window.A500.prefs.hideNick = c.hideNick;
+      if (window.A500.audio && window.A500.audio.master) {
+        window.A500.audio.master.gain.value = sfxOn ? (c.sfxVol / 100) : 0;
+      }
+    }
+    if (window.__v982CrashAudio) window.__v982CrashAudio(sfxOn, c.haptics);
+    if (window.__v982DiceAudio) window.__v982DiceAudio(sfxOn);
+    const c8Str = document.getElementById('c8-btn-str');
+    if (c8Str) c8Str.classList.toggle('on', c.hideNick || c.hideBal);
+    const rawStars = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars) || 0)) : 0;
+    const balPlain = c.hideBal ? '•••' : String(rawStars);
+    const balStar = c.hideBal ? '••• ⭐' : (rawStars + ' ⭐');
+    ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = balPlain;
+    });
+    ['v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = balStar;
+    });
+  }
+
+  /* 5. LIVE-лента с мигающей точкой и плавным появлением + перенос кнопки ↕ вместо поиска */
+  let lastFeedSig = '';
+  function upgradeLiveStrip() {
+    const sr = document.querySelector('#v6-menu-root .v960-search-row');
+    if (sr) sr.remove();
+    const emp = document.getElementById('v960-empty');
+    if (emp) emp.remove();
+    const top = document.querySelector('#v6-menu-root .v960-feed-top');
+    if (top && !top.dataset.v990) {
+      top.dataset.v990 = '1';
+      const title = top.firstElementChild;
+      if (title) {
+        const cntEl = document.getElementById('v960-feed-cnt');
+        const cntTxt = cntEl ? cntEl.textContent : '0/0';
+        title.className = 'v990-live-badge';
+        title.innerHTML = '<i class="v990-live-dot" aria-hidden="true"></i>LIVE · <b id="v960-feed-cnt">' + cntTxt + '</b>';
+      }
+      const flt = document.getElementById('v960-wflt');
+      if (flt) {
+        const tools = document.createElement('div');
+        tools.className = 'v990-live-tools';
+        const cmp = document.createElement('button');
+        cmp.id = 'v990-cmp-btn';
+        cmp.type = 'button';
+        cmp.className = 'v990-cmp-mini';
+        cmp.setAttribute('aria-label', 'Компактный режим');
+        cmp.textContent = '↕';
+        cmp.onclick = () => {
+          const cur = localStorage.getItem('v950Compact') || 'auto';
+          const isCmpNow = cur === '1' || (cur === 'auto' && window.innerHeight <= 720);
+          try { localStorage.setItem('v950Compact', isCmpNow ? '0' : '1'); } catch (_) {}
+          if (window.__v980MenuCtl) window.__v980MenuCtl.apply();
+          syncCmpBtn();
+        };
+        top.insertBefore(tools, flt);
+        tools.appendChild(flt);
+        tools.appendChild(cmp);
+      }
+    }
+    syncCmpBtn();
+    const left = document.getElementById('v960-feed-left');
+    const amt = document.getElementById('v960-feed-amt');
+    const btn = document.getElementById('v960-feed-next');
+    if (left && amt && btn) {
+      const sig = left.textContent + '|' + amt.textContent;
+      if (sig !== lastFeedSig) {
+        lastFeedSig = sig;
+        btn.classList.remove('v990-anim');
+        void btn.offsetWidth;
+        btn.classList.add('v990-anim');
+      }
+    }
+  }
+
+  function syncCmpBtn() {
+    const cmp = document.getElementById('v990-cmp-btn');
+    if (!cmp) return;
+    const pref = localStorage.getItem('v950Compact') || 'auto';
+    const active = pref === '1' || (pref === 'auto' && window.innerHeight <= 720);
+    cmp.classList.toggle('on', active);
+  }
+
+  const rootObs = new MutationObserver(() => {
+    upgradeLiveStrip();
+    syncAllModesDisplay();
+  });
+  const menuEl = document.getElementById('menu');
+  if (menuEl) rootObs.observe(menuEl, { childList: true, subtree: true });
+
+  const prevHud = window.updateHUD;
+  window.updateHUD = function () {
+    const out = typeof prevHud === 'function' ? prevHud.apply(this, arguments) : undefined;
+    upgradeLiveStrip();
+    syncAllModesDisplay();
+    return out;
+  };
+
+  ['openCrash', 'openTower', 'openArena', 'openCases500', 'openUpgrade500', 'openDiceV6', 'openSettingsV7'].forEach((fn) => {
+    const orig = window[fn];
+    if (typeof orig === 'function') {
+      window[fn] = function () {
+        const res = orig.apply(this, arguments);
+        setTimeout(syncAllModesDisplay, 20);
+        return res;
+      };
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('#v7-settings button, #v7-settings input') : null;
+    if (!t) return;
+    setTimeout(() => {
+      upgradeLiveStrip();
+      syncAllModesDisplay();
+      if (t.id === 'v980-btn-sync') {
+        const ts = document.getElementById('v980-sync-ts');
+        if (ts) ts.textContent = 'Синхронизация: ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+    }, 30);
+  });
+
+  upgradeLiveStrip();
+  syncAllModesDisplay();
+})();
+</script>
+<!-- @V990:FIX:END -->
 </body>
 </html>
