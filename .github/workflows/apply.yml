@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1009 (separate Crash sfx/haptics, route haptics via window.haptic, single paintMenu960)
+      - name: Apply v1010 (lazy load three.js & lottie JSON, update sync timestamp only on ok response)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,90 +39,32 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Separate soundEnabled and hapticsEnabled in Crash (#c8-btn-sfx and c8Sfx init)
+          # 1. Disable eager three.min.js download 1800ms after boot
           h = replace_once(
               h,
-              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
-              "      soundEnabled = !soundEnabled;\n"
-              "      hapticsEnabled = soundEnabled;",
-              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
-              "      soundEnabled = !soundEnabled;",
-              "Crash #c8-btn-sfx decouple hapticsEnabled",
-          )
-          h = replace_once(
-              h,
-              '      const svSfx = localStorage.getItem("c8Sfx");\n'
-              '      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; hapticsEnabled = soundEnabled; }',
-              '      const svSfx = localStorage.getItem("c8Sfx");\n'
-              '      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; }',
-              "Crash c8Sfx restore decouple hapticsEnabled",
+              '  setTimeout(function(){try{if(typeof loadThree==="function"&&!window.THREE)loadThree(function(){})}catch(_){}},1800);\n',
+              '  /* v1010: load three.min.js only when Runner 3D is opened */\n',
+              "lazy load three.min.js",
           )
 
-          # 2. Route Crash tgHaptic and Upgrade v832Haptic through global window.haptic
+          # 2. Disable eager lottie.min.js and NFT rocket JSON downloads before Crash opens
           h = replace_once(
               h,
-              "  function tgHaptic(kind) {\n"
-              "    if (!hapticsEnabled) return;\n"
-              "    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
-              "    if (!hf) return;\n"
-              "    try {\n"
-              '      if (kind === "light") hf.impactOccurred("light");\n'
-              '      else if (kind === "success") hf.notificationOccurred("success");\n'
-              '      else if (kind === "error") hf.notificationOccurred("error");\n'
-              "    } catch (_) {}\n"
-              "  }",
-              "  function tgHaptic(kind) {\n"
-              "    if (!hapticsEnabled) return;\n"
-              '    if (typeof window.haptic === "function") {\n'
-              '      window.haptic(kind === "error" ? "heavy" : (kind || "light"));\n'
-              "    }\n"
-              "  }",
-              "Crash tgHaptic via window.haptic",
-          )
-          h = replace_once(
-              h,
-              "    function v832Haptic(kind) {\n"
-              "      try {\n"
-              "        const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
-              "        if (!hf) return;\n"
-              "        if (kind === 'success' || kind === 'error') hf.notificationOccurred(kind);\n"
-              "        else hf.impactOccurred('light');\n"
-              "      } catch (_) {}\n"
-              "    }",
-              "    function v832Haptic(kind) {\n"
-              "      if (typeof window.haptic === 'function') {\n"
-              "        window.haptic(kind === 'error' ? 'heavy' : (kind || 'light'));\n"
-              "      }\n"
-              "    }",
-              "Upgrade v832Haptic via window.haptic",
+              "  ensureLottieLib();\n"
+              "  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });",
+              "  /* v1010: load lottie.min.js and NFT rocket JSON only when Crash renders */",
+              "V802 lazy load lottie + NFT JSON",
           )
 
-          # 3. Disable redundant V600 and V700 menu renders so only paintMenu960() runs
+          # 3. Stop V990 from overwriting #v980-sync-ts unconditionally 30ms after click
           h = replace_once(
               h,
-              "  buildNewMenu();\n"
-              "  const prevHud = window.updateHUD;\n"
-              '  if (typeof prevHud === "function") {\n'
-              "    window.updateHUD = function () {\n"
-              "      const out = prevHud.apply(this, arguments);\n"
-              "      buildNewMenu();\n"
-              "      return out;\n"
-              "    };\n"
-              "  }",
-              "  /* v1009: buildNewMenu disabled in favor of paintMenu960 */",
-              "V600 disable buildNewMenu hook",
-          )
-          h = replace_once(
-              h,
-              "  renderMenuV7();\n"
-              "  const prevUpdate = window.updateHUD;\n"
-              "  window.updateHUD = function () {\n"
-              '    const out = typeof prevUpdate === "function" ? prevUpdate.apply(this, arguments) : undefined;\n'
-              "    renderMenuV7();\n"
-              "    return out;\n"
-              "  };",
-              "  /* v1009: renderMenuV7 disabled in favor of paintMenu960 */",
-              "V700 disable renderMenuV7 hook",
+              "      if (t.id === 'v980-btn-sync') {\n"
+              "        const ts = document.getElementById('v980-sync-ts');\n"
+              "        if (ts) ts.textContent = 'Синхронизация: ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });\n"
+              "      }\n",
+              "",
+              "V990 remove unconditional #v980-sync-ts overwrite",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -139,13 +81,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1009 applied, verified {len(scripts)} inline scripts")
+          print(f"OK | v1010 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1009
+      - name: Commit v1010
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(ui,haptics): v1009 split Crash sfx/haptics, unify window.haptic, single paintMenu960"
+          git diff --cached --quiet || git commit -m "perf(boot,settings): v1010 lazy load three/lottie and update sync time only on ok"
           git push
