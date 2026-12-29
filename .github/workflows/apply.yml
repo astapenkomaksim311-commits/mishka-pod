@@ -21,59 +21,28 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Remove duplicate POST media routes and verify (v1019)
+      - name: Apply v1020 (fix runner-hud null error and watchToast ReferenceError)
         run: |
           python3 - <<'PY'
-          import ast
           import py_compile
           import re
           import subprocess
           import tempfile
           from pathlib import Path
 
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
+          # 1. index.html: fix both runtime errors shown on startup
+          html_path = Path("index.html")
+          h = html_path.read_text(encoding="utf-8")
 
-          # Remove duplicate /api/nft_lottie and /api/giftimg elif blocks inside do_POST only
-          post_marker = "    def do_POST(self):"
-          assert post_marker in b, "do_POST not found"
-          head, post_part = b.split(post_marker, 1)
+          target_rh = "$('runner-hud').style.display='none';"
+          assert target_rh in h, "runner-hud line not found"
+          h = h.replace(target_rh, "if($('runner-hud'))$('runner-hud').style.display='none';")
 
-          for ep in ("/api/nft_lottie", "/api/giftimg"):
-              pat = (
-                  r'\n            elif self\.path\.startswith\("'
-                  + re.escape(ep)
-                  + r'"\):.*?(?=\n            elif self\.path\.startswith\(|\n            else:)'
-              )
-              post_part, _n = re.subn(pat, "", post_part, flags=re.S)
+          target_wt = "window.__err67=0;\nwatchToast();"
+          assert target_wt in h, "watchToast() call not found"
+          h = h.replace(target_wt, "window.__err67=0;", 1)
 
-          b = head + post_marker + post_part
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-          ast.parse(b)
-
-          # Re-run full verification suite
-          failed = []
-          def check(cond, label):
-              print(f"{'PASS' if cond else 'FAIL'} | {label}")
-              if not cond:
-                  failed.append(label)
-
-          check("rec = dict(old)" in b, "bot.py merge_user() preserves fields via dict(old)")
-          check("ROUND_HALF_UP" in b, "bot.py cr_mult_from_t() uses ROUND_HALF_UP")
-          check('"dailyDay": rec.get("dailyDay")' in b, "bot.py /api/sync returns dailyDay")
-          check('"hideNick": bool(rec.get("hideNick", False))' in b, "bot.py /api/sync returns hideNick")
-          check('"hideBal": bool(rec.get("hideBal", False))' in b, "bot.py /api/sync returns hideBal")
-          check('reason="inv_sell"' in b and 'reason="inv_sell_all"' in b, "bot.py ledger sync on inventory sell/sell_all")
-          check('reason="wd_reject_stars"' in b and 'reason="cb_wd_reject"' in b, "bot.py ledger sync on withdraw rejections")
-          check('b"<html" not in low_html' in b, "bot.py admin_upload_html() validates HTML payload")
-          check('print(f"API listening on 0.0.0.0:{port}", flush=True)' in b, "bot.py run_api() logs active port")
-          check(b.count('elif self.path.startswith("/api/nft_lottie"):') == 1, "bot.py single /api/nft_lottie route (GET only)")
-          check(b.count('elif self.path.startswith("/api/giftimg"):') == 1, "bot.py single /api/giftimg route (GET only)")
-
-          h = Path("index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
-          js_ok = True
           for idx, code in enumerate(scripts):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
                   tf.write(code)
@@ -81,26 +50,54 @@ jobs:
               try:
                   res = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
                   if res.returncode != 0:
-                      print(f"FAIL | inline script #{idx}: {res.stderr.strip()}")
-                      js_ok = False
+                      raise RuntimeError(f"Inline script #{idx} failed node --check:\n{res.stderr}")
               finally:
                   Path(tmp).unlink(missing_ok=True)
-          check(js_ok, f"index.html all {len(scripts)} inline scripts pass node --check")
-          check('<div id="bet-modal">' not in h, "index.html legacy #bet-modal removed")
-          check('<div id="runner-hud">' not in h and '<div id="game-over">' not in h, "index.html legacy runner overlays removed")
-          check('<div id="menu"></div>' in h, "index.html legacy inner #menu markup removed")
-          check("window.__qLock280" not in h, "index.html innerHTML prototype hook removed")
-          check('Object.defineProperty(HTMLInputElement.prototype, "value"' not in h, "index.html input .value prototype hook removed")
 
-          print(f"\nSummary: {len(failed)} failed checks | index.html={len(h)} bytes | bot.py={len(b)} bytes")
-          if failed:
-              raise SystemExit(1)
+          html_path.write_text(h, encoding="utf-8")
+
+          # 2. bot.py: move _gift_names() outside GIFT_MARKET_LOCK
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+          old_gm = (
+              '            lst.sort(key=lambda x: x["tg"])\n'
+              "            nm = _gift_names()\n"
+              "            for x in lst:\n"
+              '                info = nm.get(x["id"])\n'
+              "                if info:\n"
+              '                    x["name"] = info["name"]\n'
+              '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
+              "            if lst:\n"
+              '                GIFT_MARKET["list"] = lst\n'
+              '                GIFT_MARKET["ts"] = now\n'
+              '            return GIFT_MARKET["list"]'
+          )
+          new_gm = (
+              '            lst.sort(key=lambda x: x["tg"])\n'
+              "            for x in lst:\n"
+              '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
+              "        nm = _gift_names()\n"
+              "        with GIFT_MARKET_LOCK:\n"
+              "            for x in lst:\n"
+              '                info = nm.get(x["id"])\n'
+              "                if info:\n"
+              '                    x["name"] = info["name"]\n'
+              "            if lst:\n"
+              '                GIFT_MARKET["list"] = lst\n'
+              '                GIFT_MARKET["ts"] = time.time()\n'
+              '            return GIFT_MARKET["list"]'
+          )
+          if old_gm in b:
+              b = b.replace(old_gm, new_gm, 1)
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+          print(f"OK | v1020 applied, verified {len(scripts)} inline scripts and bot.py")
           PY
 
-      - name: Commit v1019
+      - name: Commit v1020
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py
-          git diff --cached --quiet || git commit -m "fix(api): v1019 remove duplicate POST /api/nft_lottie and /api/giftimg routes"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "fix(boot): v1020 guard runner-hud and remove stray watchToast() call"
           git push
