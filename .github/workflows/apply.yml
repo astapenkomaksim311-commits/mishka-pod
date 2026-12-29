@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1000 (Block 1 bot.py + Block 2 index.html)
+      - name: Apply v1001 (remove duplicate POST routes and dead timers/UI)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,223 +36,128 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
-          # ------------------------------------------------------------------
-          # BLOCK 1: bot.py
-          # ------------------------------------------------------------------
+          # 1. bot.py: remove duplicate /api/nft_lottie and /api/giftimg branches from do_POST
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
 
-          # 1. merge_user(): preserve all existing keys via dict(old)
-          old_merge = (
-              "        rec = {\n"
-              '            "id": uid,\n'
-          )
-          new_merge = (
-              "        rec = dict(old)\n"
-              "        rec.update({\n"
-              '            "id": uid,\n'
-          )
-          b = replace_once(b, old_merge, new_merge, "merge_user dict(old) open")
-          b = replace_once(
-              b,
-              '            "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,\n'
-              '            "ts": time.time(),\n'
-              "        }\n"
-              "        PLAYERS[uid] = rec",
-              '            "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,\n'
-              '            "ts": time.time(),\n'
-              "        })\n"
-              "        PLAYERS[uid] = rec",
-              "merge_user dict(old) close",
-          )
-
-          # 2. /api/buygift: use _inv_add_item(me, gid) for GIFT_CATALOG
-          b = replace_once(
-              b,
-              '                    if gid not in (me.get("inv") or []):\n'
-              '                        me.setdefault("inv", []).append(gid)',
-              "                    _inv_add_item(me, gid)",
-              "/api/buygift _inv_add_item",
-          )
-
-          # 3. cmd_sendall(): ensure _BC_RUNNING resets if an exception happens before _runner starts
-          old_send_tail = (
-              '    status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")\n'
-              "    markup = _bc_markup()"
-          )
-          new_send_tail = (
-              "    try:\n"
-              '        status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")\n'
-              "        markup = _bc_markup()\n"
-              "    except Exception:\n"
-              "        with _BC_LOCK:\n"
-              "            _BC_RUNNING = False\n"
-              "        raise"
-          )
-          b = replace_once(b, old_send_tail, new_send_tail, "cmd_sendall try/finally status_msg")
-
-          # 4. _sync_ledger_balance across remaining balance mutations
-          b = replace_once(
-              b,
-              "                if p:\n"
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + win\n'
-              '                    p["ts"] = time.time()\n'
-              '                b["cash"] = mx',
-              "                if p:\n"
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + win\n'
-              '                    _sync_ledger_balance(uid, p["stars"], reason=f"crash_auto_{idx}")\n'
-              '                    p["ts"] = time.time()\n'
-              '                b["cash"] = mx',
-              "cr_settle_auto _sync_ledger_balance",
-          )
-          b = replace_once(
-              b,
-              "                if p:\n"
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + int(g.get("bet", 0) or 0)\n'
-              '                    tw_log("stale_refund"',
-              "                if p:\n"
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + int(g.get("bet", 0) or 0)\n'
-              '                    _sync_ledger_balance(u, p["stars"], reason="tower_stale_refund")\n'
-              '                    tw_log("stale_refund"',
-              "tw_load_state _sync_ledger_balance",
-          )
-          b = replace_once(
-              b,
-              "                        if me:\n"
-              '                            me["stars"] = int(me.get("stars", 0) or 0) + win\n'
-              '                            me["ts"] = time.time()\n'
-              "                            save_players()\n"
-              '                            stars = me["stars"]',
-              "                        if me:\n"
-              '                            me["stars"] = int(me.get("stars", 0) or 0) + win\n'
-              '                            _sync_ledger_balance(uid, me["stars"], reason="tower_top", req_id=data.get("reqId"))\n'
-              '                            me["ts"] = time.time()\n'
-              "                            save_players(immediate=True)\n"
-              '                            stars = me["stars"]',
-              "tower top _sync_ledger_balance",
-          )
-          b = replace_once(
-              b,
-              '                            grant_to(solo["uid"], "stars", int(solo["stake"]))\n'
-              '                            ARENA["round"] = None',
-              '                            grant_to(solo["uid"], "stars", int(solo["stake"]))\n'
-              '                            _sp = PLAYERS.get(solo["uid"])\n'
-              "                            if _sp:\n"
-              '                                _sync_ledger_balance(solo["uid"], _sp["stars"], reason="arena_solo_refund")\n'
-              '                            ARENA["round"] = None',
-              "arena_loop solo refund _sync_ledger_balance",
-          )
-          b = replace_once(
-              b,
-              '                grant_to(uid, "stars", reward)\n'
+          dup_post_routes = (
+              '\n            elif self.path.startswith("/api/nft_lottie"):\n'
               "                try:\n"
-              '                    bot.send_message(int(uid), f"🎟 Промокод {code}',
-              '                grant_to(uid, "stars", reward)\n'
-              "                with LOCK:\n"
-              "                    _pp = PLAYERS.get(uid)\n"
-              "                    if _pp:\n"
-              '                        _sync_ledger_balance(uid, _pp["stars"], reason=f"promo_{code}", req_id=data.get("reqId"))\n'
+              '                    gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "").strip().lower()\n'
+              "                except Exception:\n"
+              '                    gid = ""\n'
+              "                allowed = {\n"
+              '                    "stellarrocket-10726",\n'
+              '                    "stellarrocket-117000",\n'
+              '                    "stellarrocket-68951",\n'
+              "                }\n"
+              "                if gid not in allowed:\n"
+              '                    self._reply(404, b\'{"ok": false}\')\n'
+              "                    return\n"
+              "                os.makedirs(GIFT_IMG_DIR, exist_ok=True)\n"
+              '                cache_path = os.path.join(GIFT_IMG_DIR, gid + ".lottie.json")\n'
+              '                raw_json = b""\n'
+              "                if os.path.exists(cache_path) and os.path.getsize(cache_path) > 500:\n"
+              '                    with open(cache_path, "rb") as f:\n'
+              "                        raw_json = f.read()\n"
+              "                else:\n"
+              "                    try:\n"
+              "                        req = urllib.request.Request(\n"
+              '                            "https://fragment.com" + gid + ".lottie.json",\n'
+              '                            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},\n'
+              "                        )\n"
+              "                        with urllib.request.urlopen(req, timeout=20) as resp:\n"
+              "                            raw_json = resp.read()\n"
+              '                        if raw_json and b\'"layers"\' in raw_json:\n'
+              '                            with open(cache_path, "wb") as f:\n'
+              "                                f.write(raw_json)\n"
+              "                    except Exception as le:\n"
+              '                        print("nft_lottie fetch error:", gid, le)\n'
+              '                if raw_json and b\'"layers"\' in raw_json:\n'
+              '                    self._reply(200, raw_json, "application/json; charset=utf-8")\n'
+              "                else:\n"
+              '                    self._reply(502, b\'{"ok": false}\')\n'
+              '\n            elif self.path.startswith("/api/giftimg"):\n'
               "                try:\n"
-              '                    bot.send_message(int(uid), f"🎟 Промокод {code}',
-              "/api/promo _sync_ledger_balance",
+              '                    u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")\n'
+              "                except Exception:\n"
+              '                    u = ""\n'
+              '                if not u or len(u) > 80 or not u.endswith(".webp") or not u[:-5].isalnum():\n'
+              '                    self._reply(404, b\'{"ok": false}\')\n'
+              "                    return\n"
+              "                p = os.path.join(GIFT_IMG_DIR, u)\n"
+              "                if not os.path.exists(p):\n"
+              '                    self._reply(404, b\'{"ok": false}\')\n'
+              "                    return\n"
+              "                try:\n"
+              '                    with open(p, "rb") as f:\n'
+              "                        data = f.read()\n"
+              "                    self.send_response(200)\n"
+              '                    self.send_header("Content-Type", "image/webp")\n'
+              '                    self.send_header("Content-Length", str(len(data)))\n'
+              '                    self.send_header("Cache-Control", "public, max-age=86400")\n'
+              "                    self.end_headers()\n"
+              "                    self.wfile.write(data)\n"
+              "                except Exception:\n"
+              "                    pass\n"
           )
-          b = replace_once(
-              b,
-              '                        me["stars"] = int(me.get("stars", 0) or 0) - n\n'
-              '                        me["ts"] = time.time()\n'
-              "                        save_players()",
-              '                        if not _claim_req_once(uid, data, "wd_stars"):\n'
-              '                            self._reply(200, json.dumps({"ok": False, "error": "duplicate"}).encode("utf-8"))\n'
-              "                            return\n"
-              '                        me["stars"] = int(me.get("stars", 0) or 0) - n\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="withdraw_stars", req_id=data.get("reqId"))\n'
-              '                        me["ts"] = time.time()\n'
-              "                        save_players(immediate=True)",
-              "/api/request stars _sync_ledger_balance + reqId",
-          )
-
+          b = replace_once(b, dup_post_routes, "\n", "bot.py duplicate POST media routes")
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
-          # ------------------------------------------------------------------
-          # BLOCK 2: index.html
-          # ------------------------------------------------------------------
+          # 2. index.html: strip dead legacy intervals and superseded PACK500 modals
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Fix hasDailyReady and hasQuestReady in V960
-          old_badges = (
-              "  function hasDailyReady() {\n"
-              "    if (typeof state === 'undefined' || !state) return false;\n"
-              "    const last = Number(state.lastDaily || state.dailyAt || 0);\n"
-              "    if (!last) return true;\n"
-              "    const ms = last < 1e12 ? last * 1000 : last;\n"
-              "    return (Date.now() - ms) >= 86400000;\n"
-              "  }\n"
-              "  function hasQuestReady() {\n"
-              "    if (typeof state === 'undefined' || !state) return false;\n"
-              "    const q = state.quests;\n"
-              "    const list = Array.isArray(q) ? q : (q && typeof q === 'object' ? Object.values(q) : Array.of());\n"
-              "    return list.some((it) => it && typeof it === 'object' && !it.claimed && (it.done || it.ready || (Number(it.target || 0) > 0 && Number(it.progress || 0) >= Number(it.target))));\n"
-              "  }"
-          )
-          new_badges = (
-              "  function hasDailyReady() {\n"
-              "    try {\n"
-              "      const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);\n"
-              "      const claimed = (typeof state !== 'undefined' && state && state.dailyClaimed) || '';\n"
-              "      return String(claimed) !== today;\n"
-              "    } catch (_) { return false; }\n"
-              "  }\n"
-              "  function hasQuestReady() {\n"
-              "    try {\n"
-              "      const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);\n"
-              "      const cache = JSON.parse(localStorage.getItem('mishkaQuestsV6') || 'null');\n"
-              "      if (!cache || cache.day !== today || !Array.isArray(cache.qs)) return false;\n"
-              "      return cache.qs.some((it) => it && !it.done && Number(it.prog || 0) < Number(it.goal || 1));\n"
-              "    } catch (_) { return false; }\n"
-              "  }"
-          )
-          h = replace_once(h, old_badges, new_badges, "V960 hasDailyReady + hasQuestReady")
-
-          # 2. Reset __v827PendingReq on network catch in Upgrade
           h = replace_once(
               h,
-              "    } catch (_) {\n"
-              "      if (reqTm) clearTimeout(reqTm);\n"
-              "      spinning = false;\n"
-              '      $("v827-roll").disabled = false;',
-              "    } catch (_) {\n"
-              "      if (reqTm) clearTimeout(reqTm);\n"
-              '      window.__v827PendingReq = "";\n'
-              "      spinning = false;\n"
-              '      $("v827-roll").disabled = false;',
-              "V827 reset __v827PendingReq on error",
+              "addBtn();setInterval(addBtn,1500);",
+              "/* v1001: legacy #m-q-btn interval removed */",
+              "Wave2 addBtn interval",
           )
-
-          # 3. Send runDone: 1 when V824 Runner finishes a run
           h = replace_once(
               h,
-              "    saveBest(pts);\n"
-              '    if (typeof syncToServer === "function") syncToServer();',
-              "    saveBest(pts);\n"
-              '    if (typeof apiPost === "function" && typeof tg !== "undefined" && tg && tg.initData) {\n'
-              '      apiPost("/api/sync", { initData: tg.initData, best: Math.max(bestScore(), pts), avatar: (typeof state !== "undefined" && state && state.avatar) || "snow", runDone: 1 });\n'
-              '    } else if (typeof syncToServer === "function") syncToServer();',
-              "V824 send runDone: 1 on run end",
+              "setInterval(function(){try{\n"
+              "  var hb=document.querySelector('#hud .hud-box');\n"
+              "  if(hb&&hb.closest('#menu')){var hud=document.getElementById('hud');if(hud)hud.appendChild(hb)}\n"
+              "}catch(e){}},500);",
+              "/* v1001: P67 hud-box interval removed */",
+              "P67 hud-box interval",
           )
-
-          # 4. Skip menuTick() canvas rendering when any modal or game overlay is open
           h = replace_once(
               h,
-              "else{menuAcc+=dt;\n"
-              "while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}",
-              "else{\n"
-              "const _mEl=document.getElementById('menu');\n"
-              "const _menuVis=_mEl&&getComputedStyle(_mEl).display!=='none';\n"
-              "const _anyModal=Array.from(document.querySelectorAll('.modal,#v824-shell,#v827-upg,#v850-cases,#v900-dice')).some(el=>getComputedStyle(el).display!=='none');\n"
-              "if(_menuVis&&!_anyModal){menuAcc+=dt;while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}else{menuAcc=0}}",
-              "mainLoop pause menuTick under modals",
+              "watchMenu();setInterval(watchMenu,1000);setInterval(scanMenu,700);",
+              "/* v1001: P67 menu scan intervals removed */",
+              "P67 watchMenu/scanMenu intervals",
+          )
+          h = replace_once(
+              h,
+              "var lastVis=false;\n"
+              "setInterval(function(){var m=q('#menu');if(!m)return;var vis=m.style.display!=='none';\n"
+              "if(vis&&!lastVis){try{m.scrollTop=0}catch(e){}}lastVis=vis},150);",
+              "/* v1001: P69 scrollTop interval removed */",
+              "P69 scrollTop interval",
+          )
+          h = replace_once(
+              h,
+              "  ensureRocketLayer();\n  setInterval(ensureRocketLayer, 800);",
+              "  /* v1001: legacy m314-gift-layer interval removed */",
+              "PACK500 ensureRocketLayer interval",
+          )
+          h = replace_once(
+              h,
+              "  mountMenuButtons();\n  setInterval(mountMenuButtons, 1000);",
+              "  /* v1001: legacy p5-menu-row interval removed */",
+              "PACK500 mountMenuButtons interval",
+          )
+
+          # Remove dead PACK500 modal builders superseded by V600/V700/V827/V850
+          h = re.sub(
+              r"  window\.openCases500 = function \(\) \{.*?  function mountMenuButtons\(\)",
+              "  /* v1001: superseded PACK500 modal builders removed */\n  function mountMenuButtons()",
+              h,
+              count=1,
+              flags=re.S,
           )
 
           for code in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I):
@@ -265,13 +170,13 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v1000 applied to bot.py and index.html")
+          print("OK | v1001 applied to bot.py and index.html")
           PY
 
-      - name: Commit v1000
+      - name: Commit v1001
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(core): v1000 preserve old fields in merge_user, ledger sync, badges, runDone, menuTick"
+          git diff --cached --quiet || git commit -m "chore(cleanup): v1001 drop duplicate POST media routes and dead intervals"
           git push
