@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1020 (fix runner-hud null error and watchToast ReferenceError)
+      - name: Apply v1020 (guard runner-hud, drop watchToast call, move _gift_names out of lock)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,7 +30,7 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          # 1. index.html: fix both runtime errors shown on startup
+          # 1. index.html
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
@@ -56,7 +56,7 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
 
-          # 2. bot.py: move _gift_names() outside GIFT_MARKET_LOCK
+          # 2. bot.py
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
           old_gm = (
@@ -87,8 +87,8 @@ jobs:
               '                GIFT_MARKET["ts"] = time.time()\n'
               '            return GIFT_MARKET["list"]'
           )
-          if old_gm in b:
-              b = b.replace(old_gm, new_gm, 1)
+          assert old_gm in b, "refresh_gift_market block not found"
+          b = b.replace(old_gm, new_gm, 1)
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
           print(f"OK | v1020 applied, verified {len(scripts)} inline scripts and bot.py")
@@ -99,5 +99,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(boot): v1020 guard runner-hud and remove stray watchToast() call"
+          git diff --cached --quiet || git commit -m "fix(boot): v1020 guard runner-hud, drop watchToast call, unlock _gift_names"
           git push
