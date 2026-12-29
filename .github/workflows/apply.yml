@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1004 (sfxVol routing, menu-only music, ADMIN_ID env, backup dedupe)
+      - name: Apply v1005 (Arena rAF ball + auto-close #ar-res, Tower path proof)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,179 +36,122 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
-          # 1. bot.py: ADMIN_ID from env + delete superseded backup message
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-
-          b = replace_once(
-              b,
-              "ADMIN_ID = 8834515141",
-              'ADMIN_ID = int(os.environ.get("ADMIN_ID", "8834515141") or 8834515141)',
-              "bot.py ADMIN_ID from env",
-          )
-
-          old_backup_send = (
-              "        updated = False\n"
-              "        if _BACKUP_MSG_ID:\n"
-              "            try:\n"
-              '                with open(BACKUP_FILE, "rb") as f:\n'
-              "                    media = telebot.types.InputMediaDocument(\n"
-              "                        f,\n"
-              "                        caption=caption,\n"
-              '                        visible_file_name="mishka_backup.json",\n'
-              "                    )\n"
-              "                    bot.edit_message_media(\n"
-              "                        media=media,\n"
-              "                        chat_id=ADMIN_ID,\n"
-              "                        message_id=_BACKUP_MSG_ID,\n"
-              "                    )\n"
-              "                updated = True\n"
-              "            except Exception:\n"
-              "                _BACKUP_MSG_ID = 0\n"
-              "        if not updated:\n"
-              '            with open(BACKUP_FILE, "rb") as f:\n'
-              "                msg = bot.send_document(\n"
-              "                    ADMIN_ID,\n"
-              "                    f,\n"
-              '                    visible_file_name="mishka_backup.json",\n'
-              "                    caption=caption,\n"
-              "                    disable_notification=True,\n"
-              "                )\n"
-              "            _BACKUP_MSG_ID = msg.message_id"
-          )
-          new_backup_send = (
-              "        updated = False\n"
-              "        _prev_backup_id = _BACKUP_MSG_ID\n"
-              "        if _BACKUP_MSG_ID:\n"
-              "            try:\n"
-              '                with open(BACKUP_FILE, "rb") as f:\n'
-              "                    media = telebot.types.InputMediaDocument(\n"
-              "                        f,\n"
-              "                        caption=caption,\n"
-              '                        visible_file_name="mishka_backup.json",\n'
-              "                    )\n"
-              "                    bot.edit_message_media(\n"
-              "                        media=media,\n"
-              "                        chat_id=ADMIN_ID,\n"
-              "                        message_id=_BACKUP_MSG_ID,\n"
-              "                    )\n"
-              "                updated = True\n"
-              "            except Exception:\n"
-              "                _BACKUP_MSG_ID = 0\n"
-              "        if not updated:\n"
-              '            with open(BACKUP_FILE, "rb") as f:\n'
-              "                msg = bot.send_document(\n"
-              "                    ADMIN_ID,\n"
-              "                    f,\n"
-              '                    visible_file_name="mishka_backup.json",\n'
-              "                    caption=caption,\n"
-              "                    disable_notification=True,\n"
-              "                )\n"
-              "            _BACKUP_MSG_ID = msg.message_id\n"
-              "            if _prev_backup_id and _prev_backup_id != _BACKUP_MSG_ID:\n"
-              "                try:\n"
-              "                    bot.delete_message(ADMIN_ID, _prev_backup_id)\n"
-              "                except Exception:\n"
-              "                    pass"
-          )
-          b = replace_once(b, old_backup_send, new_backup_send, "bot.py delete old backup message")
-
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # 2. index.html: bind sfxVol to V800, V824, V900 and pause menu groove outside #menu
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          h = re.sub(r"<!-- @V1004:AUDIO:START -->.*?<!-- @V1004:AUDIO:END -->\n?", "", h, flags=re.S)
-          audio_helper = (
-              "<!-- @V1004:AUDIO:START -->\n"
-              "<script id=\"v1004-audio-js\">\n"
-              "window.__v1004SfxScale = function () {\n"
-              "  try {\n"
-              "    const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};\n"
-              "    const vol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Number(raw.sfxVol))) : 80;\n"
-              "    const on = raw.sfxOn != null ? Boolean(raw.sfxOn) : (vol > 0);\n"
-              "    return on ? (vol / 100) : 0;\n"
-              "  } catch (_) {\n"
-              "    return 0.8;\n"
-              "  }\n"
-              "};\n"
-              "</script>\n"
-              "<!-- @V1004:AUDIO:END -->\n"
-          )
-          assert "</head>" in h, "</head> not found"
-          h = h.replace("</head>", audio_helper + "</head>", 1)
-
-          # Crash V800 hum and chords respect sfxVol
+          # 1. Auto-close #ar-res when no active finished round or countdown starts
           h = replace_once(
               h,
-              "      humGain.gain.setTargetAtTime(0.035, ac.currentTime, 0.08);",
-              "      const _hs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
-              "      humGain.gain.setTargetAtTime(0.035 * _hs, ac.currentTime, 0.08);",
-              "V800 ensureHum sfxVol",
+              "if(!rnd){empty.style.display='flex';center.style.display='none';",
+              "if(!rnd){const _rm=$('ar-res');if(_rm)_rm.style.display='none';empty.style.display='flex';center.style.display='none';",
+              "Arena auto-close #ar-res on empty round",
           )
           h = replace_once(
               h,
-              "        g.gain.exponentialRampToValueAtTime(win ? 0.09 : 0.08, t + 0.015);",
-              "        const _cs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
-              "        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (win ? 0.09 : 0.08) * _cs), t + 0.015);",
-              "V800 playChord sfxVol",
+              "if(rnd.phase==='countdown'){\n"
+              "if(arBallRunning)arStopBall();",
+              "if(rnd.phase==='countdown'){\n"
+              "const _rm=$('ar-res');if(_rm)_rm.style.display='none';\n"
+              "if(arBallRunning)arStopBall();",
+              "Arena auto-close #ar-res on countdown",
           )
 
-          # Runner 3D V824 tone() and noise() respect sfxVol
+          # 2. Switch arRunBall / arStopBall from setInterval(16) to requestAnimationFrame
           h = replace_once(
               h,
-              "    g.gain.exponentialRampToValueAtTime(vol || 0.07, t + 0.01);",
-              "    const _rs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
-              "    if (_rs <= 0) return;\n"
-              "    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (vol || 0.07) * _rs), t + 0.01);",
-              "V824 tone sfxVol",
+              "let prevSeg=-1,t0=performance.now();\n"
+              "arBallTimer=setInterval(()=>{\n"
+              "const el=performance.now()-t0;\n"
+              "if(el<SPIN){\n"
+              "const p=Math.min(1,el/SPIN),e=1-Math.pow(1-p,3);\n"
+              "wrap.style.transform='translate(-50%,-50%) rotate('+(A*e)+'deg)';\n"
+              "return}\n"
+              "if(wrap.parentNode)wrap.parentNode.removeChild(wrap);\n"
+              "const p=Math.min(1,(el-SPIN)/FLY),e=1-Math.pow(1-p,2);\n"
+              "const x=fx(x0+dirx*Tx*e),y=fy(y0+diry*Ty*e);\n"
+              "ball.style.left=x+'px';ball.style.top=y+'px';\n"
+              "const s=segIdx(x);\n"
+              "if(s!==prevSeg){prevSeg=s;\n"
+              "segs.forEach((sg,i)=>{if(sg)sg.style.filter=i===s?'brightness(1.5)':''});\n"
+              "if(s!==segIdx(wCenter))sfx('tick')}\n"
+              "if(p>=1){clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;\n"
+              "ball.style.left=wCenter+'px';ball.style.top=gy+'px';\n"
+              "segs.forEach(sg=>{if(sg)sg.style.filter=''});\n"
+              "const wSeg=segIdx(wCenter);\n"
+              "if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';\n"
+              "sfx('win');haptic('success');\n"
+              "setTimeout(()=>{arStopBall();arShowResult(res)},700)}},16)}",
+              "let prevSeg=-1,t0=performance.now();\n"
+              "const arFrame=(now)=>{\n"
+              "if(!arBallRunning)return;\n"
+              "const el=now-t0;\n"
+              "if(el<SPIN){\n"
+              "const p=Math.min(1,el/SPIN),e=1-Math.pow(1-p,3);\n"
+              "wrap.style.transform='translate(-50%,-50%) rotate('+(A*e)+'deg)';\n"
+              "arBallTimer=requestAnimationFrame(arFrame);\n"
+              "return}\n"
+              "if(wrap.parentNode)wrap.parentNode.removeChild(wrap);\n"
+              "const p=Math.min(1,(el-SPIN)/FLY),e=1-Math.pow(1-p,2);\n"
+              "const x=fx(x0+dirx*Tx*e),y=fy(y0+diry*Ty*e);\n"
+              "ball.style.left=x+'px';ball.style.top=y+'px';\n"
+              "const s=segIdx(x);\n"
+              "if(s!==prevSeg){prevSeg=s;\n"
+              "segs.forEach((sg,i)=>{if(sg)sg.style.filter=i===s?'brightness(1.5)':''});\n"
+              "if(s!==segIdx(wCenter))sfx('tick')}\n"
+              "if(p>=1){arBallTimer=null;arBallRunning=false;\n"
+              "ball.style.left=wCenter+'px';ball.style.top=gy+'px';\n"
+              "segs.forEach(sg=>{if(sg)sg.style.filter=''});\n"
+              "const wSeg=segIdx(wCenter);\n"
+              "if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';\n"
+              "sfx('win');haptic('success');\n"
+              "setTimeout(()=>{arStopBall();arShowResult(res)},700);\n"
+              "return}\n"
+              "arBallTimer=requestAnimationFrame(arFrame)};\n"
+              "arBallTimer=requestAnimationFrame(arFrame)}",
+              "Arena arRunBall rAF",
           )
           h = replace_once(
               h,
-              "    g.gain.setValueAtTime(vol || 0.04, t);",
-              "    const _ns = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
-              "    if (_ns <= 0) return;\n"
-              "    g.gain.setValueAtTime(Math.max(0.0002, (vol || 0.04) * _ns), t);",
-              "V824 noise sfxVol",
+              "function arStopBall(){if(arBallTimer){clearInterval(arBallTimer);arBallTimer=null}",
+              "function arStopBall(){if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}",
+              "Arena arStopBall cancelAnimationFrame",
           )
 
-          # Dice V900 DSP bus respects sfxVol dynamically
+          # 3. Preserve Tower path in twFairLast and verify each floor via sha256(seed + ':' + floor) % 3
           h = replace_once(
               h,
-              "        const master = ac.createGain(); master.gain.value = 0.22;\n"
-              "        lp.connect(comp); comp.connect(master); master.connect(ac.destination);\n"
-              "        dsp = { ac, inNode: lp };\n"
-              "      }\n"
-              "      return dsp;",
-              "        const master = ac.createGain(); master.gain.value = 0.22;\n"
-              "        lp.connect(comp); comp.connect(master); master.connect(ac.destination);\n"
-              "        dsp = { ac, inNode: lp, master };\n"
-              "      }\n"
-              "      if (dsp.master) dsp.master.gain.value = 0.22 * (window.__v1004SfxScale ? window.__v1004SfxScale() : 1);\n"
-              "      return dsp;",
-              "V900 ensureDsp sfxVol",
+              "twFairLast={hash:r.hash,seed:r.seed,floor:tf,bet:tb};",
+              "twFairLast={hash:r.hash,seed:r.seed,floor:tf,bet:tb,path:Array.isArray(twGame.path)?twGame.path.slice():[]};",
+              "Tower twFairLast path on boom",
           )
-
-          # Pause V980 menu groove whenever #menu is hidden or any mode/modal is open
           h = replace_once(
               h,
-              "  function tickGroove() {\n"
-              "    const dest = ensureGrooveBus();",
-              "  function isOnlyMenuOpen() {\n"
-              "    const m = document.getElementById('menu');\n"
-              "    if (!m || getComputedStyle(m).display === 'none') return false;\n"
-              "    const overlays = document.querySelectorAll('.modal,#v824-shell,#v827-upg,#v850-cases,#v900-dice');\n"
-              "    for (let i = 0; i < overlays.length; i++) {\n"
-              "      if (getComputedStyle(overlays[i]).display !== 'none') return false;\n"
-              "    }\n"
-              "    return true;\n"
-              "  }\n"
-              "  function tickGroove() {\n"
-              "    if (!isOnlyMenuOpen()) return;\n"
-              "    const dest = ensureGrooveBus();",
-              "V980 pause menu groove outside #menu",
+              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb};",
+              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb,path:Array.isArray(r.path)?r.path.slice():[]};",
+              "Tower twFairLast path on top",
+          )
+          h = replace_once(
+              h,
+              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet};",
+              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet,path:Array.isArray(g2.path)?g2.path.slice():[]};",
+              "Tower twFairLast path on cashout",
+          )
+          h = replace_once(
+              h,
+              "if(g.seed){const calc=await sha256hex(g.seed);const ok=calc===g.hash;\n"
+              "html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style=\"color:#2ecc71\">✅ Совпало — башня честная</span>':'<span style=\"color:#e74c3c\">❌ Несовпадение</span>'}`}",
+              "if(g.seed){const calc=await sha256hex(g.seed);const ok=calc===g.hash;\n"
+              "const pList=Array.isArray(g.path)?g.path:[];\n"
+              "const rows=[];\n"
+              "for(let fl=0;fl<TOWER_FLOORS;fl++){\n"
+              "const fHex=await sha256hex(g.seed+':'+fl);\n"
+              "const safeDoor=parseInt(fHex.slice(0,12),16)%3;\n"
+              "const picked=pList[fl];\n"
+              "const stTxt=picked==null?'':(Number(picked)===safeDoor?' ✓':' ≠');\n"
+              "rows.push(`Эт.${fl+1}: дверь #${safeDoor+1}${stTxt}`);\n"
+              "}\n"
+              "html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style=\"color:#2ecc71\">✅ Совпало — башня честная</span>':'<span style=\"color:#e74c3c\">❌ Несовпадение</span>'}<br><br><b>Формула:</b> int(sha256(seed + ':' + floor)[:12], 16) % 3<br>${rows.join(' · ')}`}",
+              "Tower openFair path verification",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -224,13 +167,14 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v1004 applied, verified {len(scripts)} inline scripts and bot.py")
+          py_compile.compile("bot.py", doraise=True)
+          print(f"OK | v1005 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1004
+      - name: Commit v1005
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(audio,backup): v1004 bind sfxVol across modes, menu-only music, ADMIN_ID env, backup dedupe"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(arena,tower): v1005 rAF ball animation, auto-close result, tower path proof"
           git push
