@@ -4259,15 +4259,7 @@ maskAllBalancesNow();
       adminHtml;
   }
 
-  buildNewMenu();
-  const prevHud = window.updateHUD;
-  if (typeof prevHud === "function") {
-    window.updateHUD = function () {
-      const out = prevHud.apply(this, arguments);
-      buildNewMenu();
-      return out;
-    };
-  }
+  /* v1009: buildNewMenu disabled in favor of paintMenu960 */
 })();
 /* @V600:JS:END */
 /* @V700:JS:START */
@@ -4742,13 +4734,7 @@ maskAllBalancesNow();
       adm;
   }
 
-  renderMenuV7();
-  const prevUpdate = window.updateHUD;
-  window.updateHUD = function () {
-    const out = typeof prevUpdate === "function" ? prevUpdate.apply(this, arguments) : undefined;
-    renderMenuV7();
-    return out;
-  };
+  /* v1009: renderMenuV7 disabled in favor of paintMenu960 */
 })();
 /* @V700:JS:END */
 /* @V800:CRASH:JS:START */
@@ -4912,13 +4898,9 @@ maskAllBalancesNow();
 
   function tgHaptic(kind) {
     if (!hapticsEnabled) return;
-    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
-    if (!hf) return;
-    try {
-      if (kind === "light") hf.impactOccurred("light");
-      else if (kind === "success") hf.notificationOccurred("success");
-      else if (kind === "error") hf.notificationOccurred("error");
-    } catch (_) {}
+    if (typeof window.haptic === "function") {
+      window.haptic(kind === "error" ? "heavy" : (kind || "light"));
+    }
   }
 
   function ensureHum() {
@@ -5111,7 +5093,6 @@ maskAllBalancesNow();
 
     document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {
       soundEnabled = !soundEnabled;
-      hapticsEnabled = soundEnabled;
       e.currentTarget.classList.toggle("on", soundEnabled);
       e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";
       if (!soundEnabled) stopHum();
@@ -6169,7 +6150,7 @@ maskAllBalancesNow();
     let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1;
     try {
       const svSfx = localStorage.getItem("c8Sfx");
-      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; hapticsEnabled = soundEnabled; }
+      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; }
       const svQ = JSON.parse(localStorage.getItem("c8Queue") || "null");
       if (svQ && Number(svQ.amt) >= MIN_BET && Number.isInteger(Number(svQ.idx))) queuedBet = svQ;
       else localStorage.removeItem("c8Queue");
@@ -8483,12 +8464,9 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   if (!window.__v832Ready) {
     window.__v832Ready = 1;
     function v832Haptic(kind) {
-      try {
-        const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
-        if (!hf) return;
-        if (kind === 'success' || kind === 'error') hf.notificationOccurred(kind);
-        else hf.impactOccurred('light');
-      } catch (_) {}
+      if (typeof window.haptic === 'function') {
+        window.haptic(kind === 'error' ? 'heavy' : (kind || 'light'));
+      }
     }
     const v832PrevRender = render;
     render = function () {
