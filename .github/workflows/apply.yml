@@ -16,12 +16,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python and Node
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Apply v992 (full audit fixes across bot.py and index.html)
+      - name: Apply v993 (refChecked, remove rootObs, HMAC verify for cases and dice)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,714 +30,123 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          def replace_once_or_warn(src, old, new, label):
-              if old in src:
-                  return src.replace(old, new, 1)
-              print(f"SKIP | {label} (pattern not matched)")
-              return src
+          def replace_once(src, old, new, label):
+              assert old in src, f"Pattern not matched: {label}"
+              return src.replace(old, new, 1)
 
-          # ------------------------------------------------------------------
-          # 1. PATCH bot.py
-          # ------------------------------------------------------------------
+          # 1. bot.py: mark refChecked=True for brand-new players in cmd_start
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
-
-          b = replace_once_or_warn(
+          b = replace_once(
               b,
-              "from decimal import Decimal, ROUND_FLOOR",
-              "from decimal import Decimal, ROUND_FLOOR, ROUND_HALF_UP",
-              "decimal ROUND_HALF_UP import",
+              '                "refBy": ref if (ref and ref.isdigit() and ref != uid and ref in PLAYERS) else "",\n'
+              '                "refCount": 0,',
+              '                "refBy": ref if (ref and ref.isdigit() and ref != uid and ref in PLAYERS) else "",\n'
+              '                "refChecked": True,\n'
+              '                "refCount": 0,',
+              "cmd_start refChecked for brand-new players",
           )
-
-          # _inv_pop_item: do not fall back to stale index when item_uid was explicitly passed
-          b = replace_once_or_warn(
-              b,
-              "    if picked_idx < 0 and index is not None:",
-              "    if picked_idx < 0 and not item_uid and index is not None:",
-              "_inv_pop_item strict item_uid",
-          )
-
-          # /api/ref/info hideNick
-          b = replace_once_or_warn(
-              b,
-              '                                "name": p.get("name") or "Игрок",',
-              '                                "name": "Стример" if p.get("hideNick") else (p.get("name") or "Игрок"),',
-              "/api/ref/info hideNick",
-          )
-
-          # /api/wd_history hideNick
-          b = replace_once_or_warn(
-              b,
-              '                            if p.get("username"):\n                                t["name"] = "@" + p["username"]',
-              '                            if p.get("hideNick"):\n                                t["name"] = "Стример"\n                            elif p.get("username"):\n                                t["name"] = "@" + p["username"]',
-              "/api/wd_history hideNick",
-          )
-
-          # Promos initialization: do not resurrect deleted promo or wipe used lists
-          b = replace_once_or_warn(
-              b,
-              '    _ch = False\n'
-              '    if "MISHKAMAX" not in PROMOS:\n'
-              '        PROMOS["MISHKAMAX"] = {"uses": 1, "used": [], "reward": 100}\n'
-              '        PROMOS["MOONBOOST26"] = {"uses": 1, "used": [], "reward": 100}\n'
-              '        PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 100}\n'
-              '        _ch = True\n'
-              '    if _ch:\n'
-              '        save_json(PROMOS_FILE, PROMOS)',
-              '    if not PROMOS:\n'
-              '        for _pk in ("MISHKAMAX", "MOONBOOST26", "BEARPOWER"):\n'
-              '            PROMOS.setdefault(_pk, {"uses": 1, "used": [], "reward": 100})\n'
-              '        save_json(PROMOS_FILE, PROMOS)',
-              "load_all default promos",
-          )
-
-          # cr_mult_from_t half-up rounding to match JS Math.round(100 * raw) / 100
-          b = replace_once_or_warn(
-              b,
-              "    return round(m, 2)  # v807: sync round with client",
-              '    return float(Decimal(str(m)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))',
-              "cr_mult_from_t ROUND_HALF_UP",
-          )
-
-          # Keep recent CRASH_BETS long enough for crash_auto_loop loser XP
-          b = replace_once_or_warn(
-              b,
-              "                    for k in [k for k in CRASH_BETS if k < cur]:",
-              "                    for k in [k for k in CRASH_BETS if k < cur - 4]:",
-              "CRASH_BETS prune window",
-          )
-
-          # crash_auto_loop immediate save on settle
-          b = replace_once_or_warn(
-              b,
-              "        if changed:\n            save_players()",
-              "        if changed:\n            save_players(immediate=True)",
-              "crash_auto_loop immediate save",
-          )
-
-          # /api/crash/cashout: avoid frame-lag underpayment and flush crashLastCash
-          b = replace_once_or_warn(
-              b,
-              "                    if seen >= 1.0:\n                        mx = min(seen, m)\n                    else:\n                        mx = m",
-              "                    mx = m",
-              "crash cashout server mult",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                            _mp["crashLastCash"] = _cm',
-              '                            _mp["crashLastCash"] = _cm\n                            save_players(immediate=True)',
-              "crashLastCash immediate save",
-          )
-
-          # grant_to immediate save
-          b = replace_once_or_warn(
-              b,
-              "        elif kind == \"gift\":\n            _inv_add_item(p, n)\n        save_players()",
-              "        elif kind == \"gift\":\n            _inv_add_item(p, n)\n        save_players(immediate=True)",
-              "grant_to immediate save",
-          )
-
-          # Dynamic newest index.html check on GET
-          b = replace_once_or_warn(
-              b,
-              "                html_path = getattr(ApiHandler, \"_cached_html_path\", \"\")\n"
-              "                if html_path and os.path.isfile(html_path):\n"
-              "                    mt = os.path.getmtime(html_path)\n"
-              "                    if mt != getattr(ApiHandler, \"_cached_html_mtime\", 0):\n"
-              "                        with open(html_path, \"rb\") as f:\n"
-              "                            ApiHandler._cached_html = f.read()\n"
-              "                        ApiHandler._cached_html_mtime = mt",
-              "                _base_dir = os.path.dirname(os.path.abspath(__file__))\n"
-              "                _live_cands = [p for p in (os.path.join(_base_dir, 'index.html'), '/data/index.html') if os.path.isfile(p)]\n"
-              "                if _live_cands:\n"
-              "                    _newest = max(_live_cands, key=os.path.getmtime)\n"
-              "                    _mt = os.path.getmtime(_newest)\n"
-              "                    if _newest != getattr(ApiHandler, '_cached_html_path', '') or _mt != getattr(ApiHandler, '_cached_html_mtime', 0):\n"
-              "                        with open(_newest, 'rb') as f:\n"
-              "                            ApiHandler._cached_html = f.read()\n"
-              "                        ApiHandler._cached_html_path = _newest\n"
-              "                        ApiHandler._cached_html_mtime = _mt",
-              "GET dynamic index.html refresh",
-          )
-
-          # /api/requests/done accept X-Init-Data header too
-          b = replace_once_or_warn(
-              b,
-              '            if self.path.startswith("/api/requests/done"):\n'
-              '                user = validate_init_data(data.get("initData", ""))',
-              '            if self.path.startswith("/api/requests/done"):\n'
-              '                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))',
-              "/api/requests/done X-Init-Data",
-          )
-
-          # Per-request callback buttons for gifts (with backwards compatibility for gft_*_<uid>)
-          b = replace_once_or_warn(
-              b,
-              '            markup.add(\n'
-              '                InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"gft_auto_{uid}"),\n'
-              '                InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{uid}"),\n'
-              '                InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{uid}"))',
-              '            _rid_cb = str(req.get("id") or "")\n'
-              '            _sfx_cb = f"{uid}_{_rid_cb}" if len(f"gft_auto_{uid}_{_rid_cb}".encode("utf-8")) <= 64 else uid\n'
-              '            markup.add(\n'
-              '                InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"gft_auto_{_sfx_cb}"),\n'
-              '                InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{_sfx_cb}"),\n'
-              '                InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{_sfx_cb}"))',
-              "notify_admin_request per-rid gift buttons",
-          )
-          b = replace_once_or_warn(
-              b,
-              '        if d.startswith("gft_auto_"):\n'
-              '            parts = d.split("_")\n'
-              '            uid = parts[2]\n'
-              '            with LOCK:\n'
-              '                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "gift"]',
-              '        if d.startswith("gft_auto_"):\n'
-              '            parts = d.split("_", 3)\n'
-              '            uid = parts[2]\n'
-              '            target_rid = parts[3] if len(parts) > 3 else ""\n'
-              '            with LOCK:\n'
-              '                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "gift" and (not target_rid or r.get("id") == target_rid)]',
-              "cb_requests gft_auto per-rid",
-          )
-          b = replace_once_or_warn(
-              b,
-              '        else:\n'
-              '            parts = d.split("_")\n'
-              '            uid = parts[2]\n'
-              '            with LOCK:\n'
-              '                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]',
-              '        else:\n'
-              '            parts = d.split("_", 3)\n'
-              '            uid = parts[2]\n'
-              '            target_rid = parts[3] if len(parts) > 3 else ""\n'
-              '            with LOCK:\n'
-              '                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy") and (not target_rid or r.get("id") == target_rid)]',
-              "cb_requests gft_ok/gft_no per-rid",
-          )
-
-          # Tower rate-limit, reqId idempotency, and ledger sync
-          b = replace_once_or_warn(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - bet\n'
-              '                    me["ts"] = time.time()\n'
-              '                    save_players()',
-              '                    if not _rate_ok(f"tw_start:{uid}", 0.35) or not _claim_req_once(uid, data, "tower_start"):\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Запрос уже обработан"}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - bet\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason="tower_start", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              '                    save_players(immediate=True)',
-              "tower start idempotency + ledger",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                    if door < 0 or door > 2:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "bad"}\')\n'
-              '                        return',
-              '                    if door < 0 or door > 2:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "bad"}\')\n'
-              '                        return\n'
-              '                    if not _rate_ok(f"tw_pick:{uid}", 0.25) or not _claim_req_once(uid, data, "tower_pick"):\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Ход уже обработан"}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return',
-              "tower pick idempotency",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + win\n'
-              '                    me["ts"] = time.time()\n'
-              '                    pname = me.get("name") or "Игрок"\n'
-              '                    save_players()',
-              '                    if not _claim_req_once(uid, data, "tower_cashout"):\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Вывод уже обработан"}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + win\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason="tower_cashout", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              '                    pname = me.get("name") or "Игрок"\n'
-              '                    save_players(immediate=True)',
-              "tower cashout idempotency + ledger",
-          )
-
-          # Arena rounding, idempotency, ledger sync, and cancel returning stars
-          b = replace_once_or_warn(
-              b,
-              '    win = int(total * (1 - ARENA_FEE))',
-              '    win = total if len(r["players"]) < 2 else max(winner["stake"], _money_mul(total, 1.0 - ARENA_FEE))',
-              "arena_draw fair fee rounding",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - stake\n'
-              '                    me["ts"] = time.time()\n'
-              '                    save_players()',
-              '                    if not _rate_ok(f"ar_bet:{uid}", 0.35) or not _claim_req_once(uid, data, "arena_bet"):\n'
-              '                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Ставка уже обработана"}, ensure_ascii=False).encode("utf-8"))\n'
-              '                        return\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - stake\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason="arena_bet", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              '                    save_players(immediate=True)',
-              "arena bet idempotency + ledger",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                    me = PLAYERS.get(uid)\n'
-              '                    if me:\n'
-              '                        me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]\n'
-              '                        save_players()\n'
-              '                    if not r["players"]:\n'
-              '                        ARENA["round"] = None\n'
-              '                self._reply(200, b\'{"ok": true}\')',
-              '                    me = PLAYERS.get(uid)\n'
-              '                    ar_stars_out = None\n'
-              '                    if me:\n'
-              '                        me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="arena_cancel")\n'
-              '                        ar_stars_out = me["stars"]\n'
-              '                        save_players(immediate=True)\n'
-              '                    if not r["players"]:\n'
-              '                        ARENA["round"] = None\n'
-              '                self._reply(200, json.dumps({"ok": True, "stars": ar_stars_out}).encode("utf-8"))',
-              "arena cancel return stars + ledger",
-          )
-
-          # Cases proof includes rawWin + pity, flush caseLastByReq, ledger sync
-          b = replace_once_or_warn(
-              b,
-              '                            val = _case_pick_from_roll(tier, rv)\n'
-              '                            pity_hit = False\n'
-              '                            if pity_cur >= 9 and val < unit_price:\n'
-              '                                val = int(unit_price)\n'
-              '                                pity_hit = True',
-              '                            raw_val = _case_pick_from_roll(tier, rv)\n'
-              '                            val = raw_val\n'
-              '                            pity_hit = False\n'
-              '                            if pity_cur >= 9 and val < unit_price:\n'
-              '                                val = int(unit_price)\n'
-              '                                pity_hit = True',
-              "case raw_val capture",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                            pf = {"nonce": nonce, "tier": tier, "price": int(unit_price), "win": int(val), "roll": round(rv, 6), "hash": ghash, "seed": seed, "canonical": canonical, "pity": pity_hit}',
-              '                            pf = {"nonce": nonce, "tier": tier, "price": int(unit_price), "rawWin": int(raw_val), "win": int(val), "roll": round(rv, 6), "hash": ghash, "seed": seed, "canonical": canonical, "pity": pity_hit}',
-              "case proof rawWin",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                        me["stars"] = _snap_stars - total_cost + total_win\n'
-              '                        me["ts"] = time.time()\n'
-              '                        save_players(immediate=True)',
-              '                        me["stars"] = _snap_stars - total_cost + total_win\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="case_open", req_id=data.get("reqId"))\n'
-              '                        me["ts"] = time.time()\n'
-              '                        save_players(immediate=True)',
-              "case ledger sync",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                            _mp["caseLastByReq"] = _cmap',
-              '                            _mp["caseLastByReq"] = _cmap\n'
-              '                            save_players(immediate=True)',
-              "caseLastByReq immediate save",
-          )
-
-          # Upgrade ledger sync + flush upgLastByReq
-          b = replace_once_or_warn(
-              b,
-              '                            _mp["upgLastByReq"] = _lmap',
-              '                            _mp["upgLastByReq"] = _lmap\n'
-              '                            save_players(immediate=True)',
-              "upgLastByReq immediate save",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                        me["stars"] = _snap_stars - extra_stars',
-              '                        me["stars"] = _snap_stars - extra_stars\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="upgrade_roll", req_id=data.get("reqId"))',
-              "upgrade ledger sync",
-          )
-
-          # Dice constant + ledger sync + flush diceLastByReq
-          b = replace_once_or_warn(
-              b,
-              "DICE_WIN_CHANCE = 0.48",
-              "DICE_WIN_CHANCE = 0.50",
-              "DICE_WIN_CHANCE = 0.50",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                        me["stars"] = _snap_stars - bet + win\n'
-              '                        me["ts"] = time.time()',
-              '                        me["stars"] = _snap_stars - bet + win\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="dice_roll", req_id=data.get("reqId"))\n'
-              '                        me["ts"] = time.time()',
-              "dice ledger sync",
-          )
-          b = replace_once_or_warn(
-              b,
-              '                            _mp["diceLastByReq"] = _dmap',
-              '                            _mp["diceLastByReq"] = _dmap\n'
-              '                            save_players(immediate=True)',
-              "diceLastByReq immediate save",
-          )
-
-          # Allow one-time referral attach in /start even if /api/sync created player first
-          b = replace_once_or_warn(
-              b,
-              '    reward_to_inviter = False\n'
-              '    with LOCK:\n'
-              '        is_brand_new = (uid not in PLAYERS)\n'
-              '        if is_brand_new:',
-              '    reward_to_inviter = False\n'
-              '    with LOCK:\n'
-              '        is_brand_new = (uid not in PLAYERS)\n'
-              '        if not is_brand_new and ref and ref.isdigit() and ref != uid and ref in PLAYERS:\n'
-              '            _cur_p = PLAYERS[uid]\n'
-              '            if not _cur_p.get("refBy") and not _cur_p.get("refChecked"):\n'
-              '                _cur_p["refBy"] = ref\n'
-              '                _cur_p["refChecked"] = True\n'
-              '                _cur_p["stars"] = int(_cur_p.get("stars", 0) or 0) + REF_NEWBIE_BONUS\n'
-              '                _inv_p = PLAYERS[ref]\n'
-              '                _inv_p["stars"] = int(_inv_p.get("stars", 0) or 0) + REF_JOIN_BONUS\n'
-              '                _inv_p["refCount"] = int(_inv_p.get("refCount", 0) or 0) + 1\n'
-              '                _inv_p["refEarned"] = round(float(_inv_p.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)\n'
-              '                reward_to_inviter = True\n'
-              '                save_players(immediate=True)\n'
-              '        if is_brand_new:',
-              "/start late referral bind",
-          )
-
-          # Thread-safe qprog under LOCK
-          b = replace_once_or_warn(
-              b,
-              'def qprog(uid, kind, val=1, mode="inc"):\n'
-              '    try:\n'
-              '        uid = str(uid)\n'
-              '        with LOCK:\n'
-              '            st = _quests_today(uid)\n'
-              '        changed = False\n'
-              '        for q in st["qs"]:\n'
-              '            if q["done"] or q["kind"] != kind:\n'
-              '                continue\n'
-              '            newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))\n'
-              '            if newv > q["prog"]:\n'
-              '                q["prog"] = newv\n'
-              '                changed = True\n'
-              '            if q["prog"] >= q["goal"]:\n'
-              '                q["done"] = True\n'
-              '                changed = True\n'
-              '                p = PLAYERS.get(uid)\n'
-              '                if p:\n'
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]\n'
-              '                    p["ts"] = time.time()\n'
-              '        if changed:\n'
-              '            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
-              '                st["bonus"] = True\n'
-              '                p = PLAYERS.get(uid)\n'
-              '                if p:\n'
-              '                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
-              '            _quests_save(uid, st)\n'
-              '            save_players()\n'
-              '    except Exception as e:\n'
-              '        print("quest error:", e)',
-              'def qprog(uid, kind, val=1, mode="inc"):\n'
-              '    try:\n'
-              '        uid = str(uid)\n'
-              '        with LOCK:\n'
-              '            st = _quests_today(uid)\n'
-              '            changed = False\n'
-              '            for q in st["qs"]:\n'
-              '                if q["done"] or q["kind"] != kind:\n'
-              '                    continue\n'
-              '                newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))\n'
-              '                if newv > q["prog"]:\n'
-              '                    q["prog"] = newv\n'
-              '                    changed = True\n'
-              '                if q["prog"] >= q["goal"]:\n'
-              '                    q["done"] = True\n'
-              '                    changed = True\n'
-              '                    p = PLAYERS.get(uid)\n'
-              '                    if p:\n'
-              '                        p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]\n'
-              '                        p["ts"] = time.time()\n'
-              '            if changed:\n'
-              '                if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
-              '                    st["bonus"] = True\n'
-              '                    p = PLAYERS.get(uid)\n'
-              '                    if p:\n'
-              '                        p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
-              '                _quests_save(uid, st)\n'
-              '                save_players(immediate=True)\n'
-              '    except Exception as e:\n'
-              '        print("quest error:", e)',
-              "qprog full LOCK",
-          )
-
-          # Single locked dedup check + explicit admin message in cmd_sendall
-          b = replace_once_or_warn(
-              b,
-              '    _sig_raw = f"{message.message_id}:{src_chat_id}:{src_msg_id}:{text_body}:{only_new}"\n'
-              "    _sig = hashlib.sha256(_sig_raw.encode('utf-8')).hexdigest()\n"
-              '    _now_bc = time.time()\n'
-              '    _prev_bc = load_json(BC_DEDUP_FILE, {})\n'
-              '    if not isinstance(_prev_bc, dict):\n'
-              '        _prev_bc = {}\n'
-              '    _last_ts = float(_prev_bc.get(_sig, 0) or 0)\n'
-              '    if _now_bc - _last_ts < 60.0:\n'
-              '        with _BC_LOCK:\n'
-              '            _BC_RUNNING = False\n'
-              '        return\n'
-              '    _prev_bc = {k: v for k, v in _prev_bc.items() if _now_bc - float(v or 0) < 300.0}\n'
-              '    _prev_bc[_sig] = _now_bc\n'
-              '    save_json(BC_DEDUP_FILE, _prev_bc)',
-              '    # unified dedup check handled under flock below',
-              "cmd_sendall remove unlocked dedup",
-          )
-          b = replace_once_or_warn(
-              b,
-              '        if _now_ts - float(_ded.get(_content_sig, 0) or 0) < 180.0:\n'
-              '            with _BC_LOCK:\n'
-              '                _BC_RUNNING = False\n'
-              '            return',
-              '        if _now_ts - float(_ded.get(_content_sig, 0) or 0) < 180.0:\n'
-              '            with _BC_LOCK:\n'
-              '                _BC_RUNNING = False\n'
-              '            bot.send_message(message.chat.id, "⏳ Такая же рассылка уже запускалась менее 3 минут назад.")\n'
-              '            return',
-              "cmd_sendall notify duplicate",
-          )
-
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
-          # ------------------------------------------------------------------
-          # 2. PATCH index.html
-          # ------------------------------------------------------------------
+          # 2. index.html: disable redundant rootObs + add HMAC-SHA256 verification to V850 & V900 history
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          h = replace_once_or_warn(
+          h = replace_once(
               h,
-              "if(n<10||n>200){tg.showAlert('Можно от 10 до 200 ⭐ за раз');haptic('heavy');return}",
-              "if(n<1||n>500){tg.showAlert('Можно от 1 до 500 ⭐ за раз');haptic('heavy');return}",
-              "base doTopup 1..500",
-          )
-          h = replace_once_or_warn(
-              h,
-              "async function autoGift(id){await apiPost('/api/requests/done',{id:id,mode:'auto'});",
-              "async function autoGift(id){await apiPost('/api/requests/done',{initData:(tg&&tg.initData)||'',id:id,mode:'auto'});",
-              "autoGift initData",
-          )
-          h = replace_once_or_warn(
-              h,
-              "async function doneReq(id,cancel){await apiPost('/api/requests/done',{id:id,cancel:!!cancel});",
-              "async function doneReq(id,cancel){await apiPost('/api/requests/done',{initData:(tg&&tg.initData)||'',id:id,cancel:!!cancel});",
-              "doneReq initData",
-          )
-          h = replace_once_or_warn(
-              h,
-              "if(r&&r.ok){toast('✕ Ставка отменена — звёзды вернулись');sfx('tick');arPoll(true)}",
-              "if(r&&r.ok){if(r.stars!=null){state.stars=r.stars;saveState();}toast('✕ Ставка отменена — звёзды вернулись');sfx('tick');arPoll(true)}",
-              "arCancel immediate balance update",
-          )
-          h = replace_once_or_warn(
-              h,
-              "<b>джекпот x16730.55</b>",
-              "<b>джекпот x16730.55 (макс. 250 000 ⭐)</b>",
-              "tower ladder cap label",
-          )
-          h = replace_once_or_warn(
-              h,
-              "if (d.canonical && String(d.hash).length === 64 && String(d.seed).length === 32) v829VerifyHmac(d.seed, d.canonical, d.roll).then((okH) => { if (okH === true) fairEl.textContent += ' · HMAC ✓'; });",
-              "if (d.canonical && String(d.hash).length === 64 && String(d.seed).length === 32 && window.crypto && crypto.subtle) { crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.seed)).then((sb) => { const sh = Array.from(new Uint8Array(sb)).map((x) => x.toString(16).padStart(2, '0')).join(''); if (sh === d.hash) return v829VerifyHmac(d.seed, d.canonical, d.roll); return false; }).then((okH) => { if (okH === true) fairEl.textContent += ' · SHA256+HMAC ✓'; }); }",
-              "upgrade SHA-256 + HMAC verify",
+              "  const menuEl = document.getElementById('menu');\n"
+              "  if (menuEl) rootObs.observe(menuEl, { childList: true, subtree: true });",
+              "  // v993: rootObs disabled to avoid recursive DOM mutation churn on #menu",
+              "V990 disable rootObs",
           )
 
-          for tag in ("V991", "V992"):
-              pat = "<!-- @" + tag + ":FIX:START -->.*?<!-- @" + tag + ":FIX:END -->\n?"
-              h = re.sub(pat, "", h, flags=re.S)
-
-          css_text = "\n".join((
-              ":root{--v991-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}",
-              "#menu{padding-top:calc(10px + var(--v991-top))!important}",
-              "#v827-top,#v850-top,#v900-top{padding-top:calc(10px + var(--v991-top))!important}",
-              "#crash-screen{padding-top:calc(8px + var(--v991-top))!important}",
-              "#tower-screen,#arena-screen,.v6-modal{padding-top:calc(52px + var(--v991-top))!important}",
-              "#v824-bar{padding-top:calc(6px + var(--v991-top))!important}",
-              ".close-modal{top:calc(12px + var(--v991-top))!important}",
-          ))
-
-          js_text = "\n".join((
-              "(() => {",
-              '  "use strict";',
-              "  if (window.__v992Ready) return;",
-              "  window.__v992Ready = 1;",
-              "",
-              "  function readCfg() {",
-              "    let raw = {};",
-              "    try { raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; } catch (_) {}",
-              "    const mVol = Number.isFinite(Number(raw.musicVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.musicVol)))) : 75;",
-              "    const sVol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.sfxVol)))) : 80;",
-              "    return {",
-              "      hideNick: Boolean(raw.hideNick),",
-              "      hideBal: raw.hideBal != null ? Boolean(raw.hideBal) : (localStorage.getItem('m260HideBal') === '1'),",
-              "      musicOn: raw.musicOn != null ? Boolean(raw.musicOn) : (mVol > 0),",
-              "      musicVol: mVol,",
-              "      sfxOn: raw.sfxOn != null ? Boolean(raw.sfxOn) : (sVol > 0),",
-              "      sfxVol: sVol,",
-              "      haptics: raw.haptics != null ? Boolean(raw.haptics) : true,",
-              "      reduceMotion: Boolean(raw.reduceMotion)",
-              "    };",
-              "  }",
-              "",
-              "  document.addEventListener('click', (e) => {",
-              "    const eye = e.target && e.target.closest ? e.target.closest('#v960-eye-btn') : null;",
-              "    if (!eye) return;",
-              "    setTimeout(() => {",
-              "      try {",
-              "        const hidden = localStorage.getItem('m260HideBal') === '1';",
-              "        const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};",
-              "        raw.hideBal = hidden;",
-              "        localStorage.setItem('mishkaPrefsV7', JSON.stringify(raw));",
-              "        if (window.tg && window.tg.initData && typeof apiPost === 'function') {",
-              "          apiPost('/api/sync', {",
-              "            initData: window.tg.initData,",
-              "            best: (typeof state !== 'undefined' && state && state.best) || 0,",
-              "            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',",
-              "            hideNick: Boolean(raw.hideNick),",
-              "            hideBal: hidden",
-              "          });",
-              "        }",
-              "        enforceModesState();",
-              "      } catch (_) {}",
-              "    }, 10);",
-              "  }, true);",
-              "",
-              "  try {",
-              "    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;",
-              "    if (hf && !hf.__v992Wrapped) {",
-              "      hf.__v992Wrapped = 1;",
-              "      ['impactOccurred', 'notificationOccurred', 'selectionChanged'].forEach((m) => {",
-              "        if (typeof hf[m] === 'function') {",
-              "          const orig = hf[m].bind(hf);",
-              "          hf[m] = function () {",
-              "            if (!readCfg().haptics) return;",
-              "            return orig.apply(hf, arguments);",
-              "          };",
-              "        }",
-              "      });",
-              "    }",
-              "  } catch (_) {}",
-              "",
-              "  let locking = false;",
-              "  let sharedObserver = null;",
-              "  function setTextSafe(el, txt) {",
-              "    if (el && el.textContent !== txt) el.textContent = txt;",
-              "  }",
-              "",
-              "  function enforceModesState() {",
-              "    if (locking) return;",
-              "    locking = true;",
-              "    try {",
-              "      const c = readCfg();",
-              "      const sfxOn = Boolean(c.sfxOn && c.sfxVol > 0);",
-              "      const rawStars = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars) || 0)) : 0;",
-              "      const plain = c.hideBal ? '•••' : String(rawStars);",
-              "      const withStar = c.hideBal ? '••• ⭐' : (rawStars + ' ⭐');",
-              "      ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val'].forEach((id) => {",
-              "        setTextSafe(document.getElementById(id), plain);",
-              "      });",
-              "      ['v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {",
-              "        setTextSafe(document.getElementById(id), withStar);",
-              "      });",
-              "      if (typeof sound !== 'undefined' && sound) sound.on = sfxOn;",
-              "      if (window.__FX67 && window.__FX67.gain) {",
-              "        window.__FX67.gain.value = sfxOn ? (0.65 * (c.sfxVol / 100)) : 0;",
-              "      }",
-              "      if (window.A500 && window.A500.prefs) {",
-              "        window.A500.prefs.sfx = sfxOn;",
-              "        window.A500.prefs.volume = sfxOn ? (c.sfxVol / 100) : 0;",
-              "        window.A500.prefs.haptics = c.haptics;",
-              "        window.A500.prefs.hideNick = c.hideNick;",
-              "        if (window.A500.audio && window.A500.audio.master) {",
-              "          window.A500.audio.master.gain.value = sfxOn ? (c.sfxVol / 100) : 0;",
-              "        }",
-              "      }",
-              "      if (window.__v982CrashAudio) window.__v982CrashAudio(sfxOn, c.haptics);",
-              "      if (window.__v982DiceAudio) window.__v982DiceAudio(sfxOn);",
-              "    } finally {",
-              "      locking = false;",
-              "    }",
-              "  }",
-              "",
-              "  function watchModeBalances() {",
-              "    if (typeof MutationObserver === 'undefined') return;",
-              "    if (!sharedObserver) {",
-              "      sharedObserver = new MutationObserver(() => enforceModesState());",
-              "    }",
-              "    ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val', 'v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {",
-              "      const el = document.getElementById(id);",
-              "      if (el && !el.dataset.v992Obs) {",
-              "        el.dataset.v992Obs = '1';",
-              "        sharedObserver.observe(el, { childList: true, characterData: true, subtree: true });",
-              "      }",
-              "    });",
-              "  }",
-              "",
-              "  const origHud = window.updateHUD;",
-              "  window.updateHUD = function () {",
-              "    if (locking) return;",
-              "    const out = typeof origHud === 'function' ? origHud.apply(this, arguments) : undefined;",
-              "    watchModeBalances();",
-              "    enforceModesState();",
-              "    return out;",
-              "  };",
-              "",
-              "  ['openCrash', 'openTower', 'openArena', 'openCases500', 'openUpgrade500', 'openDiceV6', 'startRunner', 'openSettingsV7'].forEach((name) => {",
-              "    const orig = window[name];",
-              "    if (typeof orig !== 'function') return;",
-              "    window[name] = function () {",
-              "      const out = orig.apply(this, arguments);",
-              "      setTimeout(() => {",
-              "        watchModeBalances();",
-              "        enforceModesState();",
-              "      }, 25);",
-              "      return out;",
-              "    };",
-              "  });",
-              "",
-              "  watchModeBalances();",
-              "  enforceModesState();",
-              "})();",
-          )) + "\n"
-
-          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-              tf.write(js_text)
-              tmp = tf.name
-          subprocess.run(["node", "--check", tmp], check=True)
-          Path(tmp).unlink(missing_ok=True)
-
-          block = (
-              "<!-- @V992:FIX:START -->\n"
-              + '<style id="v992-fix-css">\n' + css_text + "\n</" + "style>\n"
-              + '<script id="v992-fix-js">\n' + js_text + "</" + "script>\n"
-              + "<!-- @V992:FIX:END -->\n"
+          old_case_hist_click = (
+              '          if (window.crypto && crypto.subtle && it.seed && it.hash) {\n'
+              '            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(it.seed));\n'
+              '            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
+              '            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал · " : "❌ Несовпадение · ") + "nonce #" + (it.nonce || 0);\n'
+              '          }'
           )
-          close_body = "</" + "body>"
-          assert close_body in h, "closing body tag not found"
-          h = h.replace(close_body, block + close_body, 1)
+          new_case_hist_click = (
+              '          if (window.crypto && crypto.subtle && it.seed && it.hash) {\n'
+              '            const enc = new TextEncoder();\n'
+              '            const buf = await crypto.subtle.digest("SHA-256", enc.encode(it.seed));\n'
+              '            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
+              '            let hmacInfo = "";\n'
+              '            if (it.canonical) {\n'
+              '              const key = await crypto.subtle.importKey("raw", enc.encode(it.seed), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);\n'
+              '              const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(it.canonical)));\n'
+              '              const hHex = Array.from(sig).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
+              '              const rv = parseInt(hHex.slice(0, 12), 16) / 0x1000000000000;\n'
+              '              const mInfo = META[it.tier] || META.basic;\n'
+              '              let acc = 0, rawPick = mInfo.odds[mInfo.odds.length - 1][0];\n'
+              '              for (const [v, pct] of mInfo.odds) {\n'
+              '                acc += pct / 100;\n'
+              '                if (rv < acc) { rawPick = v; break; }\n'
+              '              }\n'
+              '              const expRaw = it.rawWin != null ? Number(it.rawWin) : Number(it.win);\n'
+              '              hmacInfo = " · HMAC " + (rawPick === expRaw ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");\n'
+              '            }\n'
+              '            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал" : "❌ Несовпадение") + hmacInfo + " · nonce #" + (it.nonce || 0);\n'
+              '          }'
+          )
+          h = replace_once(h, old_case_hist_click, new_case_hist_click, "V850 case history HMAC verify")
+
+          old_dice_hist_click = (
+              "        if (it.seed && it.hash && window.crypto && crypto.subtle) {\n"
+              "          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
+              "          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');\n"
+              "          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Расхождение · ') + 'nonce #' + it.nonce;\n"
+              "        }"
+          )
+          new_dice_hist_click = (
+              "        if (it.seed && it.hash && window.crypto && crypto.subtle) {\n"
+              "          const enc = new TextEncoder();\n"
+              "          const buf = await crypto.subtle.digest('SHA-256', enc.encode(it.seed));\n"
+              "          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');\n"
+              "          let diceInfo = '';\n"
+              "          if (it.canonical) {\n"
+              "            const key = await crypto.subtle.importKey('raw', enc.encode(it.seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);\n"
+              "            let calc = [4, 3, 3, 2];\n"
+              "            for (let step = 0; step < 64; step++) {\n"
+              "              const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(it.canonical + ':' + step)));\n"
+              "              const hHex = Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
+              "              const d1 = (parseInt(hHex.slice(0, 4), 16) % 6) + 1;\n"
+              "              const d2 = (parseInt(hHex.slice(4, 8), 16) % 6) + 1;\n"
+              "              const b1 = (parseInt(hHex.slice(8, 12), 16) % 6) + 1;\n"
+              "              const b2 = (parseInt(hHex.slice(12, 16), 16) % 6) + 1;\n"
+              "              if (d1 + d2 !== b1 + b2) { calc = [d1, d2, b1, b2]; break; }\n"
+              "            }\n"
+              "            const md = Array.isArray(it.myDice) ? it.myDice : [];\n"
+              "            const bd = Array.isArray(it.botDice) ? it.botDice : [];\n"
+              "            const match = md[0] === calc[0] && md[1] === calc[1] && bd[0] === calc[2] && bd[1] === calc[3];\n"
+              "            diceInfo = ' · HMAC ' + (match ? '✓' : '≠') + ' [' + calc[0] + '+' + calc[1] + ' vs ' + calc[2] + '+' + calc[3] + ']';\n"
+              "          }\n"
+              "          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал' : '❌ Расхождение') + diceInfo + ' · nonce #' + it.nonce;\n"
+              "        }"
+          )
+          h = replace_once(h, old_dice_hist_click, new_dice_hist_click, "V900 dice history HMAC verify")
+
+          # Syntax-check inline scripts in index.html
+          scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
+          for idx, code in enumerate(scripts):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+                  tf.write(code)
+                  tmp = tf.name
+              try:
+                  subprocess.run(["node", "--check", tmp], check=True)
+              finally:
+                  Path(tmp).unlink(missing_ok=True)
+
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v992 applied to bot.py and index.html")
+          print(f"OK | v993 applied, checked {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v992 fix
+      - name: Commit v993 fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(all): v992 apply full audit fixes across bot.py and index.html"
+          git diff --cached --quiet || git commit -m "fix(all): v993 add refChecked, drop rootObs, verify HMAC in cases and dice history"
           git push
