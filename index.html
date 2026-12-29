@@ -10112,9 +10112,25 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           const fe = $("v850-fair");
           if (!fe) return;
           if (window.crypto && crypto.subtle && it.seed && it.hash) {
-            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(it.seed));
+            const enc = new TextEncoder();
+            const buf = await crypto.subtle.digest("SHA-256", enc.encode(it.seed));
             const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал · " : "❌ Несовпадение · ") + "nonce #" + (it.nonce || 0);
+            let hmacInfo = "";
+            if (it.canonical) {
+              const key = await crypto.subtle.importKey("raw", enc.encode(it.seed), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+              const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(it.canonical)));
+              const hHex = Array.from(sig).map((b) => b.toString(16).padStart(2, "0")).join("");
+              const rv = parseInt(hHex.slice(0, 12), 16) / 0x1000000000000;
+              const mInfo = META[it.tier] || META.basic;
+              let acc = 0, rawPick = mInfo.odds[mInfo.odds.length - 1][0];
+              for (const [v, pct] of mInfo.odds) {
+                acc += pct / 100;
+                if (rv < acc) { rawPick = v; break; }
+              }
+              const expRaw = it.rawWin != null ? Number(it.rawWin) : Number(it.win);
+              hmacInfo = " · HMAC " + (rawPick === expRaw ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");
+            }
+            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал" : "❌ Несовпадение") + hmacInfo + " · nonce #" + (it.nonce || 0);
           } else {
             fe.textContent = "SHA-256: " + String(it.hash || "").slice(0, 16) + "… · seed: " + String(it.seed || "").slice(0, 14) + "…";
           }
@@ -10447,9 +10463,28 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       r.appendChild(l); r.appendChild(v);
       r.onclick = async () => {
         if (it.seed && it.hash && window.crypto && crypto.subtle) {
-          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));
+          const enc = new TextEncoder();
+          const buf = await crypto.subtle.digest('SHA-256', enc.encode(it.seed));
           const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');
-          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Расхождение · ') + 'nonce #' + it.nonce;
+          let diceInfo = '';
+          if (it.canonical) {
+            const key = await crypto.subtle.importKey('raw', enc.encode(it.seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+            let calc = [4, 3, 3, 2];
+            for (let step = 0; step < 64; step++) {
+              const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(it.canonical + ':' + step)));
+              const hHex = Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('');
+              const d1 = (parseInt(hHex.slice(0, 4), 16) % 6) + 1;
+              const d2 = (parseInt(hHex.slice(4, 8), 16) % 6) + 1;
+              const b1 = (parseInt(hHex.slice(8, 12), 16) % 6) + 1;
+              const b2 = (parseInt(hHex.slice(12, 16), 16) % 6) + 1;
+              if (d1 + d2 !== b1 + b2) { calc = [d1, d2, b1, b2]; break; }
+            }
+            const md = Array.isArray(it.myDice) ? it.myDice : [];
+            const bd = Array.isArray(it.botDice) ? it.botDice : [];
+            const match = md[0] === calc[0] && md[1] === calc[1] && bd[0] === calc[2] && bd[1] === calc[3];
+            diceInfo = ' · HMAC ' + (match ? '✓' : '≠') + ' [' + calc[0] + '+' + calc[1] + ' vs ' + calc[2] + '+' + calc[3] + ']';
+          }
+          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал' : '❌ Расхождение') + diceInfo + ' · nonce #' + it.nonce;
         }
       };
       hb.appendChild(r);
@@ -11816,8 +11851,7 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
     upgradeLiveStrip();
     syncAllModesDisplay();
   });
-  const menuEl = document.getElementById('menu');
-  if (menuEl) rootObs.observe(menuEl, { childList: true, subtree: true });
+  // v993: rootObs disabled to avoid recursive DOM mutation churn on #menu
 
   const prevHud = window.updateHUD;
   window.updateHUD = function () {

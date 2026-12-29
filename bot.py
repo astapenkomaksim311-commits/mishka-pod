@@ -4328,6 +4328,7 @@ def cmd_start(message):
                 "passClaimFree": [],
                 "passClaimRoyal": [],
                 "refBy": ref if (ref and ref.isdigit() and ref != uid and ref in PLAYERS) else "",
+                "refChecked": True,
                 "refCount": 0,
                 "refEarned": 0.0,
                 "seasonNum": week_num(),
