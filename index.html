@@ -5140,6 +5140,7 @@ maskAllBalancesNow();
         saveState();
       }
       stopHum(0.18);
+      if (cashedMult >= 2.0 && typeof window.__q30BumpLocal === "function") window.__q30BumpLocal("crashx2", 1);
       saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });
       playChord(true);
       tgHaptic("success");
@@ -10790,9 +10791,8 @@ body.v980-reduce .q30-hero,body.v980-reduce .q30-card,body.v980-reduce .q30-bar>
     let view = list.filter((x) => ui.flt === "all" ? true : (ui.flt === "done" ? x.done : !x.done));
     if (ui.srt === "pct") view = view.slice().sort((a, b) => b.pct - a.pct || b.rew - a.rew);
     else if (ui.srt === "rew") view = view.slice().sort((a, b) => b.rew - a.rew || b.pct - a.pct);
-    const masked = hideBal();
-    const kpiGot = masked ? "•••" : ("+" + fmt(gotStars) + " ⭐");
-    const kpiMax = masked ? "•••" : (fmt(maxStars) + " ⭐");
+    const kpiGot = "+" + fmt(gotStars) + " ⭐";
+    const kpiMax = fmt(maxStars) + " ⭐";
     const cardsHtml = view.length ? view.map((q, i) => {
       const md = MODES[q.kind] || { ic: "🎯", name: "Играть", fn: "" };
       const badge = q.done ? ("✓ +" + q.rew + " ⭐") : ("+" + q.rew + " ⭐");
@@ -10935,6 +10935,24 @@ if (typeof updateHUD === "function") updateHUD();
       if (m && m.style.display === "flex") syncQuests();
     }
   });
+  window.__q30BumpLocal = function (kind, delta) {
+    try {
+      const day = mskDay();
+      const cached = JSON.parse(store.get(CACHE_KEY, "null"));
+      if (!cached || cached.day !== day || !Array.isArray(cached.qs)) return;
+      let dirty = false;
+      cached.qs.forEach((q) => {
+        if (!q || q.done || q.kind !== kind) return;
+        q.prog = Math.min(Number(q.goal || 1), Number(q.prog || 0) + Number(delta || 1));
+        if (q.prog >= Number(q.goal || 1)) q.done = true;
+        dirty = true;
+      });
+      if (dirty) {
+        if (cached.qs.every((q) => q && q.done)) cached.bonus = true;
+        store.set(CACHE_KEY, JSON.stringify(cached));
+      }
+    } catch (_) {}
+  };
   window.openQuestsV6 = function () {
     buzz("light");
     const m = ensureModal();
@@ -10944,11 +10962,17 @@ if (typeof updateHUD === "function") updateHUD();
     try { cached = JSON.parse(store.get(CACHE_KEY, "null")); } catch (_) {}
     if (cached && cached.day === day && Array.isArray(cached.qs)) render(cached);
     clearInterval(ui.cdTimer);
+    let openDay = day;
     ui.cdTimer = setInterval(() => {
       const el = document.getElementById("v6-quests");
       if (!el || el.style.display === "none") { clearInterval(ui.cdTimer); ui.cdTimer = 0; return; }
       const cd = document.getElementById("q30-cd");
       if (cd) cd.textContent = countdown();
+      const nowDay = mskDay();
+      if (nowDay !== openDay) {
+        openDay = nowDay;
+        syncQuests();
+      }
     }, 1000);
     syncQuests();
   };

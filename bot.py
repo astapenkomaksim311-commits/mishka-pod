@@ -4453,7 +4453,8 @@ def qprog(uid, kind, val=1, mode="inc"):
             for q in st["qs"]:
                 if q["done"] or q["kind"] != kind:
                     continue
-                newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))
+                raw_new = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))
+                newv = min(int(q["goal"]), int(raw_new))
                 if newv > q["prog"]:
                     q["prog"] = newv
                     changed = True
@@ -4463,6 +4464,7 @@ def qprog(uid, kind, val=1, mode="inc"):
                     p = PLAYERS.get(uid)
                     if p:
                         p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]
+                        _sync_ledger_balance(uid, p["stars"], reason=f"quest_{q['id']}")
                         p["ts"] = time.time()
             if changed:
                 if all(q["done"] for q in st["qs"]) and not st.get("bonus"):
@@ -4470,6 +4472,7 @@ def qprog(uid, kind, val=1, mode="inc"):
                     p = PLAYERS.get(uid)
                     if p:
                         p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS
+                        _sync_ledger_balance(uid, p["stars"], reason="quest_bonus")
                 _quests_save(uid, st)
                 save_players(immediate=True)
     except Exception as e:
