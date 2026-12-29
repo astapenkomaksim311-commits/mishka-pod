@@ -10925,5 +10925,436 @@ if (typeof updateHUD === "function") updateHUD();
 })();
 </script>
 <!-- @V1030:QUESTS:END -->
+<!-- @V1032:GIFTS:START -->
+<style id="v1032-g-css">
+@keyframes g32Flow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes g32In{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes g32Float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes g32Sheen{0%{transform:translateX(-120%) skewX(-18deg)}100%{transform:translateX(220%) skewX(-18deg)}}
+#gifts-shop{padding:calc(62px + var(--v999-top,env(safe-area-inset-top,0px))) 12px calc(32px + env(safe-area-inset-bottom))!important;gap:0!important;overscroll-behavior:contain}
+#gifts-shop .modal-header{margin:0 0 10px!important;font-size:23px!important;color:#f8fafc!important;letter-spacing:-.25px}
+#gifts-container{width:100%!important;max-width:400px!important;display:flex!important;flex-direction:column!important;gap:9px!important;padding:0!important;font-variant-numeric:tabular-nums}
+.g32-hero{position:relative;overflow:hidden;width:100%;border-radius:20px;padding:11px;border:1.5px solid transparent;background:linear-gradient(155deg,rgba(18,30,62,.96),rgba(8,13,30,.98)) padding-box,linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#fde047,#fb7185,#38e8ff) border-box;background-size:100% 100%,300% 300%;animation:g32Flow 6.5s ease infinite;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;box-shadow:0 12px 28px rgba(0,0,0,.4)}
+.g32-kpi{border-radius:12px;padding:7px 4px;background:rgba(6,11,26,.82);border:1px solid rgba(142,182,255,.18);text-align:center}
+.g32-kpi b{display:block;font-size:13.5px;color:#fde047;line-height:1.15;white-space:nowrap}
+.g32-kpi span{display:block;font-size:9.5px;color:#93a8cf;margin-top:2px;font-weight:700}
+.g32-search-row{display:flex;align-items:center;gap:5px;width:100%}
+.g32-swrap{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.g32-inp{width:100%;height:36px;border-radius:11px;border:1.5px solid rgba(142,182,255,.26);background:#070d1f;color:#fff;padding:0 30px 0 11px;font-size:14px;font-weight:700;outline:none}
+.g32-inp:focus{border-color:#38e8ff;box-shadow:0 0 0 2px rgba(56,232,255,.2)}
+.g32-clr{position:absolute;right:5px;width:24px;height:24px;border:0;border-radius:999px;background:rgba(148,163,184,.2);color:#f8fafc;font-size:13px;font-weight:900}
+.g32-ibtn{flex:0 0 36px;width:36px;height:36px;border-radius:11px;border:1.5px solid rgba(142,182,255,.24);background:rgba(13,21,46,.94);color:#cbd5e1;font-size:13px;font-weight:900;touch-action:manipulation}
+.g32-ibtn.on{border-color:#38e8ff;background:rgba(56,232,255,.2);color:#fff}
+.g32-strip{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;padding:1px 0;width:100%}
+.g32-strip::-webkit-scrollbar{display:none}
+.g32-chip{flex:0 0 auto;height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(142,182,255,.24);background:rgba(13,21,46,.92);color:#cbd5e1;font-size:11px;font-weight:800;white-space:nowrap;touch-action:manipulation}
+.g32-chip.on{border-color:#34f5b5;background:linear-gradient(135deg,rgba(56,232,255,.22),rgba(52,245,181,.22));color:#f8fafc}
+.g32-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%}
+.g32-grid.cols3{grid-template-columns:repeat(3,1fr);gap:6px}
+.g32-grid.list{grid-template-columns:1fr;gap:7px}
+.g32-card{position:relative;overflow:hidden;border-radius:18px;padding:11px 9px 10px;border:1.5px solid transparent;background:linear-gradient(160deg,rgba(20,31,62,.95),rgba(8,13,30,.98)) padding-box,var(--g32-ring,linear-gradient(135deg,rgba(142,182,255,.28),rgba(56,232,255,.2))) border-box;background-size:100% 100%,240% 240%;display:flex;flex-direction:column;align-items:center;gap:5px;box-shadow:0 9px 22px rgba(0,0,0,.32);animation:g32In .18s ease both}
+.g32-card.r-rare{--g32-ring:linear-gradient(125deg,#38e8ff,#a78bfa,#38e8ff);animation:g32In .18s ease both,g32Flow 5.5s linear infinite}
+.g32-card.r-epic{--g32-ring:linear-gradient(125deg,#c084fc,#fb7185,#fde047,#c084fc);animation:g32In .18s ease both,g32Flow 4.5s linear infinite}
+.g32-card.r-leg{--g32-ring:linear-gradient(125deg,#fde047,#fb923c,#fb7185,#38e8ff,#fde047);animation:g32In .18s ease both,g32Flow 3.6s linear infinite}
+.g32-card.sold{opacity:.52;filter:grayscale(.45)}
+.g32-grid.list .g32-card{flex-direction:row;align-items:center;justify-content:space-between;padding:9px 11px;gap:9px}
+.g32-toprow{width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.g32-grid.list .g32-toprow{width:auto;gap:3px;flex-shrink:0}
+.g32-badge{padding:2px 6px;border-radius:999px;font-size:9px;font-weight:900;background:rgba(7,12,28,.82);border:1px solid rgba(255,255,255,.16);color:#e2e8f0;white-space:nowrap}
+.g32-badge.low{border-color:rgba(251,113,133,.5);color:#fecdd3;background:rgba(127,29,29,.45)}
+.g32-fav{width:24px;height:24px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(7,12,28,.76);color:#94a3b8;font-size:12px;line-height:1;padding:0;margin-left:auto;touch-action:manipulation}
+.g32-fav.on{color:#fde047;border-color:rgba(250,204,21,.55);background:rgba(120,76,14,.42)}
+.g32-media{width:68px;height:68px;display:flex;align-items:center;justify-content:center;animation:g32Float 3s ease-in-out infinite;flex-shrink:0;cursor:pointer}
+.g32-grid.cols3 .g32-media{width:50px;height:50px}
+.g32-grid.list .g32-media{width:46px;height:46px}
+.g32-media img{width:100%;height:100%;object-fit:contain}
+.g32-nm{font-size:12px;font-weight:900;color:#f8fafc;text-align:center;line-height:1.18;min-height:28px;display:flex;align-items:center;justify-content:center;word-break:break-word;cursor:pointer}
+.g32-grid.cols3 .g32-nm{font-size:10.5px;min-height:24px}
+.g32-grid.list .g32-nm{text-align:left;justify-content:flex-start;min-height:0;flex:1}
+.g32-price{font-size:13.5px;font-weight:900;color:#fde047;white-space:nowrap}
+.g32-meta{font-size:9.5px;color:#93a8cf;font-weight:800;white-space:nowrap}
+.g32-stock{width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.g32-stock>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#34f5b5,#38e8ff,#fde047)}
+.g32-grid.list .g32-stock,.g32-grid.list .g32-meta,.g32-grid.cols3 .g32-stock,.g32-grid.cols3 .g32-meta{display:none}
+.g32-buy{position:relative;overflow:hidden;width:100%;height:34px;border:0;border-radius:10px;background:linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:240% 240%;animation:g32Flow 4.2s ease infinite;color:#051314;font-size:11.5px;font-weight:900;white-space:nowrap;touch-action:manipulation}
+.g32-buy::after{content:"";position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:g32Sheen 3.4s ease-in-out infinite;pointer-events:none}
+.g32-buy.arm{background:linear-gradient(135deg,#fde047,#f59e0b);color:#1a1102;animation:none}
+.g32-buy.lack{background:rgba(255,255,255,.09);color:#94a3b8;border:1px solid rgba(142,182,255,.2);animation:none}
+.g32-buy.lack::after,.g32-buy.arm::after{display:none}
+.g32-grid.list .g32-buy{width:auto;min-width:82px;padding:0 10px;flex-shrink:0}
+.g32-grid.cols3 .g32-buy{height:30px;font-size:10px;padding:0 4px}
+.g32-empty{width:100%;border-radius:16px;padding:18px 12px;border:1px dashed rgba(142,182,255,.28);text-align:center;color:#93a8cf;font-size:12.5px;font-weight:700}
+.g32-pop{position:fixed;inset:0;z-index:99992;background:rgba(4,7,18,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:16px}
+.g32-pop-card{width:100%;max-width:340px;border-radius:22px;padding:16px;border:1.5px solid transparent;background:linear-gradient(160deg,#121c3b,#070c1e) padding-box,linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#fde047,#38e8ff) border-box;background-size:100% 100%,260% 260%;animation:g32Flow 6s ease infinite;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;color:#f8fafc}
+@media (prefers-reduced-motion:reduce){.g32-hero,.g32-card,.g32-media,.g32-buy,.g32-buy::after,.g32-pop-card{animation:none!important}}
+body.v980-reduce .g32-hero,body.v980-reduce .g32-card,body.v980-reduce .g32-media,body.v980-reduce .g32-buy,body.v980-reduce .g32-buy::after,body.v980-reduce .g32-pop-card{animation:none!important}
+</style>
+<script id="v1032-g-js">
+(() => {
+  "use strict";
+  if (window.__v1032G) return;
+  window.__v1032G = 1;
+  const CACHE_KEY = "g32CatalogV1";
+  const FAV_KEY = "g32FavsV1";
+  const PREF_KEY = "g32PrefsV1";
+  const st = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch (_) {} },
+    json(k, d) { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v === null ? d : v; } catch (_) { return d; } }
+  };
+  const prefs = Object.assign({ sort: "asc", cat: "all", layout: "grid2", hideSold: false }, st.json(PREF_KEY, {}));
+  const favs = new Set((st.json(FAV_KEY, []) || []).map(String));
+  let query = "";
+  let armId = "";
+  let armUntil = 0;
+  let busyId = "";
+  let lastTap = 0;
+  let activeCtrl = null;
+  let detailsLoaded = false;
+
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Math.max(0, Math.floor(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const idata = () => (window.tg && window.tg.initData) || "";
+  const balNow = () => (typeof state !== "undefined" && state ? Math.max(0, Math.floor(Number(state.stars) || 0)) : 0);
+  const isMasked = () => {
+    const p = st.json("mishkaPrefsV7", {}) || {};
+    return p.hideBal != null ? Boolean(p.hideBal) : (st.get("m260HideBal", "0") === "1");
+  };
+  const savePrefs = () => st.set(PREF_KEY, JSON.stringify(prefs));
+  const buzz = (k) => { try { if (typeof window.haptic === "function") window.haptic(k || "light"); } catch (_) {} };
+  const tapOk = () => { const n = performance.now(); if (n - lastTap < 140) return false; lastTap = n; return true; };
+  const titleOf = (g) => {
+    const id = String(g.id || "");
+    if (typeof GNAMES === "object" && GNAMES && GNAMES[id]) return String(GNAMES[id]);
+    return String(g.name || "Подарок");
+  };
+  const rarityOf = (tgPrice) => {
+    const p = Number(tgPrice || 0);
+    if (p >= 100) return { cls: "r-leg", tag: "TOP" };
+    if (p >= 50) return { cls: "r-epic", tag: "EPIC" };
+    if (p >= 25) return { cls: "r-rare", tag: "RARE" };
+    return { cls: "", tag: "" };
+  };
+  const isLimited = (g) => Number(g.total || 0) > 0;
+  const isSoldOut = (g) => isLimited(g) && g.left != null && Number(g.left) <= 0;
+  const stockPct = (g) => {
+    const tot = Number(g.total || 0);
+    if (tot <= 0) return 100;
+    return Math.max(0, Math.min(100, Math.round((Math.max(0, Number(g.left || 0)) / tot) * 100)));
+  };
+  const imgMarkup = (g, sz) => {
+    if (!g.img) return '<span style="font-size:' + Math.round(sz * 0.56) + 'px">🎁</span>';
+    return '<img src="' + esc(g.img) + '" alt="" style="width:' + sz + 'px;height:' + sz + 'px;object-fit:contain" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'"><span style="font-size:' + Math.round(sz * 0.56) + 'px;display:none">🎁</span>';
+  };
+  const loadDetailsOnce = () => {
+    if (detailsLoaded) return;
+    detailsLoaded = true;
+    const u = ["https:/", "cdn.jsdelivr.net", "gh", "ssamy2", "TG_Photos@main", "Gifts_Details.json"].join("/");
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 5000) : 0;
+    fetch(u, { signal: ctrl ? ctrl.signal : undefined })
+      .then((r) => r.json())
+      .then((jj) => {
+        if (tm) clearTimeout(tm);
+        if (typeof GNAMES === "object" && GNAMES && jj) {
+(jj.unupgraded || []).forEach((it) => { if (it && it.id && it.full_name) GNAMES[String(it.id)] = it.full_name; });
+(jj.upgraded || []).forEach((it) => { if (it && it.regular_id && it.full_name) GNAMES[String(it.regular_id)] = it.full_name; });
+const m = document.getElementById("gifts-shop");
+if (m && m.style.display === "flex") render();
+        }
+      })
+      .catch(() => { if (tm) clearTimeout(tm); });
+  };
+  const ensurePopup = () => {
+    let pop = document.getElementById("g32-pop");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "g32-pop";
+      pop.className = "g32-pop";
+      pop.innerHTML = '<div id="g32-pop-card" class="g32-pop-card"></div>';
+      pop.onclick = (e) => { if (e.target === pop) pop.style.display = "none"; };
+      document.body.appendChild(pop);
+    }
+    return pop;
+  };
+  const openPreview = (g) => {
+    const pop = ensurePopup();
+    const card = document.getElementById("g32-pop-card");
+    const price = Number(g.price || 0);
+    const sold = isSoldOut(g);
+    const can = !sold && balNow() >= price;
+    card.innerHTML =
+      '<div class="g32-media" style="width:92px;height:92px">' + imgMarkup(g, 92) + '</div>' +
+      '<b style="font-size:16px">' + esc(titleOf(g)) + '</b>' +
+      '<div class="g32-price">⭐ ' + fmt(price) + ' · TG ' + fmt(g.tg) + ' ⭐</div>' +
+      (isLimited(g) ? '<div class="g32-meta">' + fmt(g.left) + ' / ' + fmt(g.total) + ' (' + stockPct(g) + '%)</div>' : '') +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:4px">' +
+        '<button type="button" id="g32-pclose" class="g32-buy lack">Закрыть</button>' +
+        '<button type="button" id="g32-pbuy" class="g32-buy' + (can ? "" : " lack") + '"' + (can ? "" : " disabled") + '>' + (sold ? "Нет" : (can ? ("Купить · " + fmt(price)) : ("+" + fmt(price - balNow()) + " ⭐"))) + '</button>' +
+      '</div>';
+    pop.style.display = "flex";
+    document.getElementById("g32-pclose").onclick = () => { pop.style.display = "none"; };
+    const pb = document.getElementById("g32-pbuy");
+    if (pb && can) pb.onclick = () => { pop.style.display = "none"; buyNow(g, true); };
+  };
+  const buyNow = async (g, skipArm) => {
+    if (!g || busyId || isSoldOut(g)) return;
+    const price = Number(g.price || 0);
+    const bal = balNow();
+    if (bal < price) {
+      buzz("heavy");
+      if (typeof toast === "function") toast("Не хватает " + fmt(price - bal) + " ⭐", true);
+      return;
+    }
+    const sid = String(g.id);
+    if (!skipArm && (armId !== sid || Date.now() >= armUntil)) {
+      armId = sid;
+      armUntil = Date.now() + 4000;
+      buzz("light");
+      render();
+      return;
+    }
+    armId = "";
+    armUntil = 0;
+    busyId = sid;
+    render();
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 9000) : 0;
+    try {
+      const res = await fetch((typeof API !== "undefined" ? API : "") + "/api/buygift", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
+        body: JSON.stringify({ initData: idata(), gift: "tg_" + sid, reqId: "gb32_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (tm) clearTimeout(tm);
+      const r = await res.json().catch(() => null);
+      busyId = "";
+      if (r && r.ok) {
+        if (typeof state !== "undefined" && state && r.stars != null) {
+state.stars = Math.max(0, Math.floor(Number(r.stars)));
+if (typeof saveState === "function") saveState();
+        }
+        if (typeof updateHUD === "function") updateHUD();
+        buzz("success");
+        if (typeof toast === "function") toast(r.sent ? "🎁 Подарок отправлен в Telegram!" : "⭐ Покупка оформлена");
+      } else {
+        buzz("heavy");
+        if (typeof toast === "function") toast((r && (r.message || r.error)) || "Не удалось купить", true);
+      }
+    } catch (_) {
+      if (tm) clearTimeout(tm);
+      busyId = "";
+      buzz("heavy");
+      if (typeof toast === "function") toast("Нет ответа от сервера", true);
+    }
+    render();
+  };
+  const filterSort = (raw) => {
+    const bal = balNow();
+    const q = query.trim().toLowerCase();
+    const out = raw.filter((g) => {
+      if (!g || !g.id) return false;
+      if (prefs.hideSold && isSoldOut(g)) return false;
+      if (prefs.cat === "afford" && Number(g.price || 0) > bal) return false;
+      if (prefs.cat === "fav" && !favs.has(String(g.id))) return false;
+      if (prefs.cat === "lim" && !isLimited(g)) return false;
+      if (prefs.cat === "p25" && Number(g.price || 0) > 25) return false;
+      if (prefs.cat === "p60" && (Number(g.price || 0) <= 25 || Number(g.price || 0) > 60)) return false;
+      if (prefs.cat === "p120" && Number(g.price || 0) <= 60) return false;
+      if (q && !titleOf(g).toLowerCase().includes(q) && !String(g.id).includes(q)) return false;
+      return true;
+    });
+    if (prefs.sort === "asc") out.sort((a, b) => Number(a.price) - Number(b.price));
+    else if (prefs.sort === "desc") out.sort((a, b) => Number(b.price) - Number(a.price));
+    else if (prefs.sort === "left") out.sort((a, b) => stockPct(a) - stockPct(b) || Number(a.price) - Number(b.price));
+    else if (prefs.sort === "name") out.sort((a, b) => titleOf(a).localeCompare(titleOf(b), "ru"));
+    return out;
+  };
+  const render = () => {
+    const box = document.getElementById("gifts-container");
+    if (!box) return;
+    box.style.cssText = "";
+    const all = Array.isArray(marketGifts) ? marketGifts : [];
+    const bal = balNow();
+    const masked = isMasked();
+    const affordCnt = all.filter((g) => !isSoldOut(g) && Number(g.price || 0) <= bal).length;
+    const list = filterSort(all);
+    const cats = [
+      ["all", "Все"],
+      ["afford", "По балансу"],
+      ["fav", "★ " + favs.size],
+      ["lim", "Лимит"],
+      ["p25", "≤25 ⭐"],
+      ["p60", "26–60 ⭐"],
+      ["p120", "61+ ⭐"]
+    ];
+    const sortIcon = prefs.sort === "asc" ? "↑" : (prefs.sort === "desc" ? "↓" : (prefs.sort === "left" ? "⏳" : "А"));
+    const layIcon = prefs.layout === "grid2" ? "⊞" : (prefs.layout === "cols3" ? "▦" : "☰");
+    const gridCls = "g32-grid" + (prefs.layout === "cols3" ? " cols3" : (prefs.layout === "list" ? " list" : ""));
+    const imgSz = prefs.layout === "grid2" ? 68 : (prefs.layout === "cols3" ? 50 : 46);
+    const cards = list.length ? list.map((g) => {
+      const sid = String(g.id);
+      const price = Number(g.price || 0);
+      const sold = isSoldOut(g);
+      const lack = !sold && bal < price;
+      const armed = !sold && !lack && armId === sid && Date.now() < armUntil;
+      const rar = rarityOf(g.tg);
+      const isFav = favs.has(sid);
+      const pct = stockPct(g);
+      const btnCls = "g32-buy" + (armed ? " arm" : ((sold || lack) ? " lack" : ""));
+      const btnTxt = busyId === sid ? "…" : (sold ? "Нет" : (armed ? ("Точно? " + fmt(price)) : (lack ? ("+" + fmt(price - bal) + " ⭐") : "Купить")));
+      const topTag = rar.tag ? ('<span class="g32-badge' + (isLimited(g) && pct < 20 ? " low" : "") + '">' + rar.tag + '</span>') : "";
+      return (
+        '<div class="g32-card ' + rar.cls + (sold ? " sold" : "") + '" data-gcard="' + esc(sid) + '">' +
+'<div class="g32-toprow">' + topTag + '<button type="button" class="g32-fav' + (isFav ? " on" : "") + '" data-gfav="' + esc(sid) + '" aria-label="Избранное">' + (isFav ? "★" : "☆") + '</button></div>' +
+'<div class="g32-media" data-gprev="' + esc(sid) + '">' + imgMarkup(g, imgSz) + '</div>' +
+'<div class="g32-nm" data-gprev="' + esc(sid) + '">' + esc(titleOf(g)) + '</div>' +
+'<div class="g32-price">⭐ ' + fmt(price) + '</div>' +
+'<div class="g32-meta">TG ' + fmt(g.tg) + ' ⭐' + (isLimited(g) ? (" · " + fmt(g.left)) : "") + '</div>' +
+(isLimited(g) ? ('<div class="g32-stock"><i style="width:' + pct + '%"></i></div>') : "") +
+'<button type="button" class="' + btnCls + '" data-gbuy="' + esc(sid) + '"' + (sold || busyId === sid ? " disabled" : "") + '>' + btnTxt + '</button>' +
+        '</div>'
+      );
+    }).join("") : '<div class="g32-empty">' + (all.length ? "Ничего не найдено" : "Загрузка…") + '</div>';
+    box.innerHTML =
+      '<div class="g32-hero">' +
+        '<div class="g32-kpi"><b>' + (masked ? "•••" : (fmt(bal) + " ⭐")) + '</b><span>Баланс</span></div>' +
+        '<div class="g32-kpi"><b>' + list.length + ' / ' + all.length + '</b><span>Подарки</span></div>' +
+        '<div class="g32-kpi"><b>' + affordCnt + '</b><span>Доступно</span></div>' +
+      '</div>' +
+      '<div class="g32-search-row">' +
+        '<div class="g32-swrap">' +
+'<input id="g32-q" class="g32-inp" type="search" autocomplete="off" placeholder="Поиск подарка…" value="' + esc(query) + '"/>' +
+(query ? '<button type="button" id="g32-clr" class="g32-clr" aria-label="Очистить">×</button>' : "") +
+        '</div>' +
+        '<button type="button" id="g32-sort" class="g32-ibtn" aria-label="Сортировка">' + sortIcon + '</button>' +
+        '<button type="button" id="g32-lay" class="g32-ibtn" aria-label="Сетка">' + layIcon + '</button>' +
+        '<button type="button" id="g32-sold" class="g32-ibtn' + (prefs.hideSold ? " on" : "") + '" aria-label="Скрыть распроданные">∅</button>' +
+        '<button type="button" id="g32-ref" class="g32-ibtn" aria-label="Обновить">↻</button>' +
+      '</div>' +
+      '<div class="g32-strip">' +
+        cats.map(([k, lbl]) => '<button type="button" class="g32-chip' + (prefs.cat === k ? " on" : "") + '" data-gcat="' + k + '">' + lbl + '</button>').join("") +
+      '</div>' +
+      '<div class="' + gridCls + '">' + cards + '</div>';
+    const qEl = document.getElementById("g32-q");
+    if (qEl) {
+      qEl.oninput = (e) => {
+        const pos = e.target.selectionStart || 0;
+        query = e.target.value;
+        render();
+        const next = document.getElementById("g32-q");
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
+      };
+    }
+    const clr = document.getElementById("g32-clr");
+    if (clr) clr.onclick = () => { query = ""; render(); };
+    document.getElementById("g32-sort").onclick = () => {
+      if (!tapOk()) return;
+      const ord = ["asc", "desc", "left", "name"];
+      prefs.sort = ord[(ord.indexOf(prefs.sort) + 1) % ord.length];
+      savePrefs();
+      buzz("light");
+      render();
+    };
+    document.getElementById("g32-lay").onclick = () => {
+      if (!tapOk()) return;
+      const ord = ["grid2", "cols3", "list"];
+      prefs.layout = ord[(ord.indexOf(prefs.layout) + 1) % ord.length];
+      savePrefs();
+      buzz("light");
+      render();
+    };
+    document.getElementById("g32-sold").onclick = () => {
+      if (!tapOk()) return;
+      prefs.hideSold = !prefs.hideSold;
+      savePrefs();
+      buzz("light");
+      render();
+    };
+    document.getElementById("g32-ref").onclick = () => {
+      if (!tapOk()) return;
+      buzz("light");
+      fetchCatalog();
+    };
+    box.querySelectorAll("[data-gcat]").forEach((b) => {
+      b.onclick = () => {
+        if (!tapOk()) return;
+        prefs.cat = b.dataset.gcat;
+        armId = "";
+        savePrefs();
+        buzz("light");
+        render();
+      };
+    });
+    box.querySelectorAll("[data-gfav]").forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const id = b.dataset.gfav;
+        if (favs.has(id)) favs.delete(id);
+        else favs.add(id);
+        st.set(FAV_KEY, JSON.stringify(Array.from(favs)));
+        buzz("light");
+        render();
+      };
+    });
+    box.querySelectorAll("[data-gprev]").forEach((el) => {
+      el.onclick = () => {
+        const g = all.find((x) => String(x.id) === el.dataset.gprev);
+        if (g) { buzz("light"); openPreview(g); }
+      };
+    });
+    box.querySelectorAll("[data-gbuy]").forEach((b) => {
+      b.onclick = () => {
+        if (!tapOk()) return;
+        const g = all.find((x) => String(x.id) === b.dataset.gbuy);
+        if (g) buyNow(g, false);
+      };
+    });
+  };
+  const fetchCatalog = async () => {
+    if (activeCtrl) { try { activeCtrl.abort(); } catch (_) {} }
+    activeCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tm = activeCtrl ? setTimeout(() => { try { activeCtrl.abort(); } catch (_) {} }, 6000) : 0;
+    try {
+      const res = await fetch((typeof API !== "undefined" ? API : "") + "/api/gifts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
+        body: JSON.stringify({ initData: idata() }),
+        signal: activeCtrl ? activeCtrl.signal : undefined
+      });
+      if (tm) clearTimeout(tm);
+      const r = await res.json().catch(() => null);
+      if (r && r.ok && Array.isArray(r.gifts) && r.gifts.length) {
+        marketGifts = r.gifts;
+        st.set(CACHE_KEY, JSON.stringify(r.gifts));
+        render();
+      }
+    } catch (_) {
+      if (tm) clearTimeout(tm);
+    }
+  };
+  document.addEventListener("keydown", (e) => {
+    const pop = document.getElementById("g32-pop");
+    if (e.key === "Escape" && pop && pop.style.display === "flex") { pop.style.display = "none"; return; }
+    const m = document.getElementById("gifts-shop");
+    if (e.key === "Escape" && m && m.style.display === "flex") m.style.display = "none";
+  });
+  window.renderGifts = function () {
+    armId = "";
+    buzz("light");
+    const cached = st.json(CACHE_KEY, null);
+    if (Array.isArray(cached) && cached.length && (!Array.isArray(marketGifts) || !marketGifts.length)) {
+      marketGifts = cached;
+    }
+    const modal = document.getElementById("gifts-shop");
+    if (modal) modal.style.display = "flex";
+    render();
+    loadDetailsOnce();
+    fetchCatalog();
+  };
+})();
+</script>
+<!-- @V1032:GIFTS:END -->
 </body>
 </html>
