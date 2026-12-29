@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v999 (restore fullscreen top safe-area insets and eye sync)
+      - name: Apply v1000 (Block 1 bot.py + Block 2 index.html)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,75 +30,230 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          p = Path("index.html")
-          h = p.read_text(encoding="utf-8")
+          def replace_once(src, old, new, label):
+              if old in src:
+                  return src.replace(old, new, 1)
+              print(f"SKIP | {label}")
+              return src
 
-          h = re.sub(r"<!-- @V999:SAFE:START -->.*?<!-- @V999:SAFE:END -->\n?", "", h, flags=re.S)
+          # ------------------------------------------------------------------
+          # BLOCK 1: bot.py
+          # ------------------------------------------------------------------
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
 
-          safe_block = (
-              "<!-- @V999:SAFE:START -->\n"
-              "<style id=\"v999-safe-css\">\n"
-              ":root{--v999-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}\n"
-              "#menu{padding-top:calc(12px + var(--v999-top))!important}\n"
-              "#v827-top,#v850-top,#v900-top{padding-top:calc(10px + var(--v999-top))!important}\n"
-              "#crash-screen{padding-top:calc(8px + var(--v999-top))!important}\n"
-              "#tower-screen,#arena-screen,.v6-modal{padding-top:calc(52px + var(--v999-top))!important}\n"
-              "#v824-bar{padding-top:calc(6px + var(--v999-top))!important}\n"
-              ".close-modal{top:calc(12px + var(--v999-top))!important}\n"
-              "</style>\n"
-              "<script id=\"v999-eye-js\">\n"
-              "(() => {\n"
-              "  if (window.__v999EyeReady) return;\n"
-              "  window.__v999EyeReady = 1;\n"
-              "  function syncTopInset() {\n"
-              "    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;\n"
-              "    if (!wa) return;\n"
-              "    const sTop = Number((wa.safeAreaInset && wa.safeAreaInset.top) || 0);\n"
-              "    const cTop = Number((wa.contentSafeAreaInset && wa.contentSafeAreaInset.top) || 0);\n"
-              "    if (sTop > 0) document.documentElement.style.setProperty('--tg-safe-area-inset-top', sTop + 'px');\n"
-              "    if (cTop > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', cTop + 'px');\n"
-              "    else if (wa.isFullscreen) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', '44px');\n"
-              "  }\n"
-              "  syncTopInset();\n"
-              "  setTimeout(syncTopInset, 120);\n"
-              "  setTimeout(syncTopInset, 500);\n"
-              "  try {\n"
-              "    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;\n"
-              "    if (wa && typeof wa.onEvent === 'function') {\n"
-              "      wa.onEvent('safeAreaChanged', syncTopInset);\n"
-              "      wa.onEvent('contentSafeAreaChanged', syncTopInset);\n"
-              "      wa.onEvent('fullscreenChanged', syncTopInset);\n"
-              "    }\n"
-              "  } catch (_) {}\n"
-              "  document.addEventListener('click', (e) => {\n"
-              "    const eye = e.target && e.target.closest ? e.target.closest('#v960-eye-btn') : null;\n"
-              "    if (!eye) return;\n"
-              "    setTimeout(() => {\n"
-              "      try {\n"
-              "        const hidden = localStorage.getItem('m260HideBal') === '1';\n"
-              "        const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};\n"
-              "        raw.hideBal = hidden;\n"
-              "        localStorage.setItem('mishkaPrefsV7', JSON.stringify(raw));\n"
-              "        if (typeof updateHUD === 'function') updateHUD();\n"
-              "        if (window.tg && window.tg.initData && typeof apiPost === 'function') {\n"
-              "          apiPost('/api/sync', {\n"
-              "            initData: window.tg.initData,\n"
-              "            best: (typeof state !== 'undefined' && state && state.best) || 0,\n"
-              "            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',\n"
-              "            hideNick: Boolean(raw.hideNick),\n"
-              "            hideBal: hidden\n"
-              "          });\n"
+          # 1. merge_user(): preserve all existing keys via dict(old)
+          old_merge = (
+              "        rec = {\n"
+              '            "id": uid,\n'
+          )
+          new_merge = (
+              "        rec = dict(old)\n"
+              "        rec.update({\n"
+              '            "id": uid,\n'
+          )
+          b = replace_once(b, old_merge, new_merge, "merge_user dict(old) open")
+          b = replace_once(
+              b,
+              '            "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,\n'
+              '            "ts": time.time(),\n'
               "        }\n"
-              "      } catch (_) {}\n"
-              "    }, 10);\n"
-              "  }, true);\n"
-              "})();\n"
-              "</script>\n"
-              "<!-- @V999:SAFE:END -->\n"
+              "        PLAYERS[uid] = rec",
+              '            "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,\n'
+              '            "ts": time.time(),\n'
+              "        })\n"
+              "        PLAYERS[uid] = rec",
+              "merge_user dict(old) close",
           )
 
-          assert "</body>" in h, "</body> not found"
-          h = h.replace("</body>", safe_block + "</body>", 1)
+          # 2. /api/buygift: use _inv_add_item(me, gid) for GIFT_CATALOG
+          b = replace_once(
+              b,
+              '                    if gid not in (me.get("inv") or []):\n'
+              '                        me.setdefault("inv", []).append(gid)',
+              "                    _inv_add_item(me, gid)",
+              "/api/buygift _inv_add_item",
+          )
+
+          # 3. cmd_sendall(): ensure _BC_RUNNING resets if an exception happens before _runner starts
+          old_send_tail = (
+              '    status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")\n'
+              "    markup = _bc_markup()"
+          )
+          new_send_tail = (
+              "    try:\n"
+              '        status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")\n'
+              "        markup = _bc_markup()\n"
+              "    except Exception:\n"
+              "        with _BC_LOCK:\n"
+              "            _BC_RUNNING = False\n"
+              "        raise"
+          )
+          b = replace_once(b, old_send_tail, new_send_tail, "cmd_sendall try/finally status_msg")
+
+          # 4. _sync_ledger_balance across remaining balance mutations
+          b = replace_once(
+              b,
+              "                if p:\n"
+              '                    p["stars"] = int(p.get("stars", 0) or 0) + win\n'
+              '                    p["ts"] = time.time()\n'
+              '                b["cash"] = mx',
+              "                if p:\n"
+              '                    p["stars"] = int(p.get("stars", 0) or 0) + win\n'
+              '                    _sync_ledger_balance(uid, p["stars"], reason=f"crash_auto_{idx}")\n'
+              '                    p["ts"] = time.time()\n'
+              '                b["cash"] = mx',
+              "cr_settle_auto _sync_ledger_balance",
+          )
+          b = replace_once(
+              b,
+              "                if p:\n"
+              '                    p["stars"] = int(p.get("stars", 0) or 0) + int(g.get("bet", 0) or 0)\n'
+              '                    tw_log("stale_refund"',
+              "                if p:\n"
+              '                    p["stars"] = int(p.get("stars", 0) or 0) + int(g.get("bet", 0) or 0)\n'
+              '                    _sync_ledger_balance(u, p["stars"], reason="tower_stale_refund")\n'
+              '                    tw_log("stale_refund"',
+              "tw_load_state _sync_ledger_balance",
+          )
+          b = replace_once(
+              b,
+              "                        if me:\n"
+              '                            me["stars"] = int(me.get("stars", 0) or 0) + win\n'
+              '                            me["ts"] = time.time()\n'
+              "                            save_players()\n"
+              '                            stars = me["stars"]',
+              "                        if me:\n"
+              '                            me["stars"] = int(me.get("stars", 0) or 0) + win\n'
+              '                            _sync_ledger_balance(uid, me["stars"], reason="tower_top", req_id=data.get("reqId"))\n'
+              '                            me["ts"] = time.time()\n'
+              "                            save_players(immediate=True)\n"
+              '                            stars = me["stars"]',
+              "tower top _sync_ledger_balance",
+          )
+          b = replace_once(
+              b,
+              '                            grant_to(solo["uid"], "stars", int(solo["stake"]))\n'
+              '                            ARENA["round"] = None',
+              '                            grant_to(solo["uid"], "stars", int(solo["stake"]))\n'
+              '                            _sp = PLAYERS.get(solo["uid"])\n'
+              "                            if _sp:\n"
+              '                                _sync_ledger_balance(solo["uid"], _sp["stars"], reason="arena_solo_refund")\n'
+              '                            ARENA["round"] = None',
+              "arena_loop solo refund _sync_ledger_balance",
+          )
+          b = replace_once(
+              b,
+              '                grant_to(uid, "stars", reward)\n'
+              "                try:\n"
+              '                    bot.send_message(int(uid), f"🎟 Промокод {code}',
+              '                grant_to(uid, "stars", reward)\n'
+              "                with LOCK:\n"
+              "                    _pp = PLAYERS.get(uid)\n"
+              "                    if _pp:\n"
+              '                        _sync_ledger_balance(uid, _pp["stars"], reason=f"promo_{code}", req_id=data.get("reqId"))\n'
+              "                try:\n"
+              '                    bot.send_message(int(uid), f"🎟 Промокод {code}',
+              "/api/promo _sync_ledger_balance",
+          )
+          b = replace_once(
+              b,
+              '                        me["stars"] = int(me.get("stars", 0) or 0) - n\n'
+              '                        me["ts"] = time.time()\n'
+              "                        save_players()",
+              '                        if not _claim_req_once(uid, data, "wd_stars"):\n'
+              '                            self._reply(200, json.dumps({"ok": False, "error": "duplicate"}).encode("utf-8"))\n'
+              "                            return\n"
+              '                        me["stars"] = int(me.get("stars", 0) or 0) - n\n'
+              '                        _sync_ledger_balance(uid, me["stars"], reason="withdraw_stars", req_id=data.get("reqId"))\n'
+              '                        me["ts"] = time.time()\n'
+              "                        save_players(immediate=True)",
+              "/api/request stars _sync_ledger_balance + reqId",
+          )
+
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+
+          # ------------------------------------------------------------------
+          # BLOCK 2: index.html
+          # ------------------------------------------------------------------
+          html_path = Path("index.html")
+          h = html_path.read_text(encoding="utf-8")
+
+          # 1. Fix hasDailyReady and hasQuestReady in V960
+          old_badges = (
+              "  function hasDailyReady() {\n"
+              "    if (typeof state === 'undefined' || !state) return false;\n"
+              "    const last = Number(state.lastDaily || state.dailyAt || 0);\n"
+              "    if (!last) return true;\n"
+              "    const ms = last < 1e12 ? last * 1000 : last;\n"
+              "    return (Date.now() - ms) >= 86400000;\n"
+              "  }\n"
+              "  function hasQuestReady() {\n"
+              "    if (typeof state === 'undefined' || !state) return false;\n"
+              "    const q = state.quests;\n"
+              "    const list = Array.isArray(q) ? q : (q && typeof q === 'object' ? Object.values(q) : Array.of());\n"
+              "    return list.some((it) => it && typeof it === 'object' && !it.claimed && (it.done || it.ready || (Number(it.target || 0) > 0 && Number(it.progress || 0) >= Number(it.target))));\n"
+              "  }"
+          )
+          new_badges = (
+              "  function hasDailyReady() {\n"
+              "    try {\n"
+              "      const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);\n"
+              "      const claimed = (typeof state !== 'undefined' && state && state.dailyClaimed) || '';\n"
+              "      return String(claimed) !== today;\n"
+              "    } catch (_) { return false; }\n"
+              "  }\n"
+              "  function hasQuestReady() {\n"
+              "    try {\n"
+              "      const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);\n"
+              "      const cache = JSON.parse(localStorage.getItem('mishkaQuestsV6') || 'null');\n"
+              "      if (!cache || cache.day !== today || !Array.isArray(cache.qs)) return false;\n"
+              "      return cache.qs.some((it) => it && !it.done && Number(it.prog || 0) < Number(it.goal || 1));\n"
+              "    } catch (_) { return false; }\n"
+              "  }"
+          )
+          h = replace_once(h, old_badges, new_badges, "V960 hasDailyReady + hasQuestReady")
+
+          # 2. Reset __v827PendingReq on network catch in Upgrade
+          h = replace_once(
+              h,
+              "    } catch (_) {\n"
+              "      if (reqTm) clearTimeout(reqTm);\n"
+              "      spinning = false;\n"
+              '      $("v827-roll").disabled = false;',
+              "    } catch (_) {\n"
+              "      if (reqTm) clearTimeout(reqTm);\n"
+              '      window.__v827PendingReq = "";\n'
+              "      spinning = false;\n"
+              '      $("v827-roll").disabled = false;',
+              "V827 reset __v827PendingReq on error",
+          )
+
+          # 3. Send runDone: 1 when V824 Runner finishes a run
+          h = replace_once(
+              h,
+              "    saveBest(pts);\n"
+              '    if (typeof syncToServer === "function") syncToServer();',
+              "    saveBest(pts);\n"
+              '    if (typeof apiPost === "function" && typeof tg !== "undefined" && tg && tg.initData) {\n'
+              '      apiPost("/api/sync", { initData: tg.initData, best: Math.max(bestScore(), pts), avatar: (typeof state !== "undefined" && state && state.avatar) || "snow", runDone: 1 });\n'
+              '    } else if (typeof syncToServer === "function") syncToServer();',
+              "V824 send runDone: 1 on run end",
+          )
+
+          # 4. Skip menuTick() canvas rendering when any modal or game overlay is open
+          h = replace_once(
+              h,
+              "else{menuAcc+=dt;\n"
+              "while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}",
+              "else{\n"
+              "const _mEl=document.getElementById('menu');\n"
+              "const _menuVis=_mEl&&getComputedStyle(_mEl).display!=='none';\n"
+              "const _anyModal=Array.from(document.querySelectorAll('.modal,#v824-shell,#v827-upg,#v850-cases,#v900-dice')).some(el=>getComputedStyle(el).display!=='none');\n"
+              "if(_menuVis&&!_anyModal){menuAcc+=dt;while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}else{menuAcc=0}}",
+              "mainLoop pause menuTick under modals",
+          )
 
           for code in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
@@ -109,15 +264,14 @@ jobs:
               finally:
                   Path(tmp).unlink(missing_ok=True)
 
-          p.write_text(h, encoding="utf-8")
-          py_compile.compile("bot.py", doraise=True)
-          print("OK | v999 applied")
+          html_path.write_text(h, encoding="utf-8")
+          print("OK | v1000 applied to bot.py and index.html")
           PY
 
-      - name: Commit v999
+      - name: Commit v1000
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "fix(ui): v999 restore fullscreen safe-area top inset and eye sync"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "fix(core): v1000 preserve old fields in merge_user, ledger sync, badges, runDone, menuTick"
           git push
