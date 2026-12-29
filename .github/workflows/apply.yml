@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1014 (sync fields, ledger refunds/sells, lock timeout, reqId+timeouts, pity check, tower timers)
+      - name: Apply v1015 (strip dead menu builders, WARM_CHORDS, P67 intervals)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,30 +30,17 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          def replace_once(src, old, new, label):
-              if old in src:
-                  return src.replace(old, new, 1)
-              print(f"SKIP | {label}")
-              return src
+          def sub_once(src, pattern, repl, label):
+              out, n = re.subn(pattern, repl, src, count=1, flags=re.S)
+              if n == 0:
+                  print(f"SKIP | {label}")
+              return out
 
-          # ------------------------------------------------------------------
-          # 1. bot.py
-          # ------------------------------------------------------------------
+          # 1. bot.py: ensure _gift_names() runs outside GIFT_MARKET_LOCK with full URL
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
-
-          # Shorten _gift_names network timeout and move _gift_names() outside GIFT_MARKET_LOCK
-          b = replace_once(
-              b,
-              "with urllib.request.urlopen(req, timeout=15) as resp:\n"
-              '                data = json.loads(resp.read().decode("utf-8"))',
-              "with urllib.request.urlopen(req, timeout=4) as resp:\n"
-              '                data = json.loads(resp.read().decode("utf-8"))',
-              "_gift_names 4s timeout",
-          )
-          b = replace_once(
-              b,
-              "            lst.sort(key=lambda x: x[\"tg\"])\n"
+          old_gm = (
+              '            lst.sort(key=lambda x: x["tg"])\n'
               "            nm = _gift_names()\n"
               "            for x in lst:\n"
               '                info = nm.get(x["id"])\n'
@@ -63,8 +50,10 @@ jobs:
               "            if lst:\n"
               '                GIFT_MARKET["list"] = lst\n'
               '                GIFT_MARKET["ts"] = now\n'
-              '            return GIFT_MARKET["list"]',
-              "            lst.sort(key=lambda x: x[\"tg\"])\n"
+              '            return GIFT_MARKET["list"]'
+          )
+          new_gm = (
+              '            lst.sort(key=lambda x: x["tg"])\n'
               "            for x in lst:\n"
               '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
               "        nm = _gift_names()\n"
@@ -76,198 +65,47 @@ jobs:
               "            if lst:\n"
               '                GIFT_MARKET["list"] = lst\n'
               '                GIFT_MARKET["ts"] = time.time()\n'
-              '            return GIFT_MARKET["list"]',
-              "refresh_gift_market fetch _gift_names outside lock",
+              '            return GIFT_MARKET["list"]'
           )
-
-          # Return dailyDay, dailyStreak, wheelDay, hideNick, hideBal in /api/sync
-          b = replace_once(
-              b,
-              '                                   "passXp": rec.get("passXp", 0),\n'
-              '                                   "seasonPts": rec.get("seasonPts", 0)},',
-              '                                   "passXp": rec.get("passXp", 0),\n'
-              '                                   "dailyDay": rec.get("dailyDay") or "",\n'
-              '                                   "dailyStreak": int(rec.get("dailyStreak", 0) or 0),\n'
-              '                                   "wheelDay": rec.get("wheelDay") or "",\n'
-              '                                   "hideNick": bool(rec.get("hideNick", False)),\n'
-              '                                   "hideBal": bool(rec.get("hideBal", False)),\n'
-              '                                   "seasonPts": rec.get("seasonPts", 0)},',
-              "/api/sync return daily/wheel/privacy fields",
-          )
-
-          # Sync ledger on inventory sells (/api/inv/sell_all and /api/inv/sell)
-          b = replace_once(
-              b,
-              '                    me["inv"] = keep\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + sold_sum\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              '                    me["inv"] = keep\n'
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + sold_sum\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason="inv_sell_all", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              "/api/inv/sell_all ledger sync",
-          )
-          b = replace_once(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + price\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                    inv_copy = list(me["inv"])',
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + price\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason="inv_sell", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                    inv_copy = list(me["inv"])',
-              "/api/inv/sell ledger sync",
-          )
-
-          # Sync ledger on stale tower refund inside /api/tower/start
-          b = replace_once(
-              b,
-              '                        me["stars"] = int(me.get("stars", 0) or 0) + int(stale.get("bet", 0) or 0)\n'
-              "                        TOWER_GAMES.pop(uid, None)\n"
-              "                        save_players()",
-              '                        me["stars"] = int(me.get("stars", 0) or 0) + int(stale.get("bet", 0) or 0)\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="tower_stale_start")\n'
-              "                        TOWER_GAMES.pop(uid, None)\n"
-              "                        save_players(immediate=True)",
-              "/api/tower/start stale refund ledger sync",
-          )
-
-          # Sync ledger on rejected withdraw refunds (/api/requests/done and cb_requests)
-          b = replace_once(
-              b,
-              '                    if req.get("type") == "stars":\n'
-              '                        grant_to(uid, "stars", int(req.get("n", 0) or 0))',
-              '                    if req.get("type") == "stars":\n'
-              '                        grant_to(uid, "stars", int(req.get("n", 0) or 0))\n'
-              "                        with LOCK:\n"
-              "                            _rp = PLAYERS.get(uid)\n"
-              "                            if _rp:\n"
-              '                                _sync_ledger_balance(uid, _rp["stars"], reason="wd_reject_stars")',
-              "/api/requests/done stars refund ledger sync",
-          )
-          b = replace_once(
-              b,
-              '                    elif req.get("type") == "buy":\n'
-              '                        grant_to(uid, "stars", int(req.get("n", 0) or 0))',
-              '                    elif req.get("type") == "buy":\n'
-              '                        grant_to(uid, "stars", int(req.get("n", 0) or 0))\n'
-              "                        with LOCK:\n"
-              "                            _bp = PLAYERS.get(uid)\n"
-              "                            if _bp:\n"
-              '                                _sync_ledger_balance(uid, _bp["stars"], reason="wd_reject_buy")',
-              "/api/requests/done buy refund ledger sync",
-          )
-          b = replace_once(
-              b,
-              "                if rid:\n"
-              "                    remove_request(rid)\n"
-              '                grant_to(uid, "stars", n)',
-              "                if rid:\n"
-              "                    remove_request(rid)\n"
-              '                grant_to(uid, "stars", n)\n'
-              "                with LOCK:\n"
-              "                    _cp = PLAYERS.get(uid)\n"
-              "                    if _cp:\n"
-              '                        _sync_ledger_balance(uid, _cp["stars"], reason="cb_wd_reject")',
-              "cb_requests wd_no ledger sync",
-          )
-
+          if old_gm in b:
+              b = b.replace(old_gm, new_gm, 1)
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
-          # ------------------------------------------------------------------
           # 2. index.html
-          # ------------------------------------------------------------------
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # Sync dailyClaimed from /api/sync dailyDay
-          h = replace_once(
+          # Strip dead P67 intervals (motor 100ms, lastMi 90ms, watchToast 800ms)
+          h = sub_once(
               h,
-              "if(Array.isArray(d.you.inv))state.inv=d.you.inv;",
-              "if(Array.isArray(d.you.inv))state.inv=d.you.inv;if(d.you.dailyDay)state.dailyClaimed=d.you.dailyDay;",
-              "syncToServer hydrate dailyClaimed",
+              r"/\* мотор краша \*/.*?watchToast\(\);setInterval\(watchToast,800\);",
+              "/* v1015: dead P67 motor/lastMi/watchToast intervals removed */\nwindow.__err67=0;\nwatchToast();",
+              "P67 motor/lastMi/watchToast intervals",
           )
 
-          # Cancelable Tower pick/end timers cleared on exitTower()
-          h = replace_once(
+          # Strip dead buildNewMenu() from V600
+          h = sub_once(
               h,
-              "let twFairLast=null;",
-              "let twFairLast=null,twPickTimer=0,twEndTimer=0;",
-              "Tower timer vars",
-          )
-          h = replace_once(
-              h,
-              "function exitTower(){isTower=false;twLock=false;twEnding=false;",
-              "function exitTower(){isTower=false;twLock=false;twEnding=false;clearTimeout(twPickTimer);clearTimeout(twEndTimer);twPickTimer=0;twEndTimer=0;",
-              "exitTower clear timers",
-          )
-          h = replace_once(
-              h,
-              "twLock=false;setTimeout(()=>{twEnding=false;renderTowerIdle()},1000);return}",
-              "twLock=false;clearTimeout(twEndTimer);twEndTimer=setTimeout(()=>{twEndTimer=0;twEnding=false;if(isTower)renderTowerIdle()},1000);return}",
-              "Tower boom timer cancelable",
-          )
-          h = replace_once(
-              h,
-              "setTimeout(()=>{renderTowerActive();twLock=false},420)",
-              "clearTimeout(twPickTimer);twPickTimer=setTimeout(()=>{twPickTimer=0;if(isTower)renderTowerActive();twLock=false},420)",
-              "Tower pick timer cancelable",
-          )
-          h = replace_once(
-              h,
-              "setTimeout(()=>{twEnding=false;renderTowerIdle()},1000)}\n"
-              "async function twCashout()",
-              "clearTimeout(twEndTimer);twEndTimer=setTimeout(()=>{twEndTimer=0;twEnding=false;if(isTower)renderTowerIdle()},1000)}\n"
-              "async function twCashout()",
-              "Tower finishTop timer cancelable",
-          )
-          h = replace_once(
-              h,
-              "setTimeout(()=>{twEnding=false;renderTowerIdle()},1000)}\n"
-              "else{const er=r&&r.error;",
-              "clearTimeout(twEndTimer);twEndTimer=setTimeout(()=>{twEndTimer=0;twEnding=false;if(isTower)renderTowerIdle()},1000)}\n"
-              "else{const er=r&&r.error;",
-              "Tower cashout timer cancelable",
+              r"  /\* 8\. НОВОЕ МЕНЮ \*/\n  function buildNewMenu\(\) \{.*?  /\* v1009: buildNewMenu disabled in favor of paintMenu960 \*/",
+              "  /* v1015: dead V600 buildNewMenu removed */",
+              "V600 buildNewMenu",
           )
 
-          # Upgrade V827 inventory sell/withdraw: add reqId + 8s AbortController timeout
-          h = replace_once(
+          # Strip dead renderMenuV7() from V700
+          h = sub_once(
               h,
-              "const r = await fetch('/api/inv/sell', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });",
-              "const _c = typeof AbortController !== 'undefined' ? new AbortController() : null; const _t = _c ? setTimeout(() => { try { _c.abort(); } catch (_) {} }, 8000) : 0; const r = await fetch('/api/inv/sell', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx, reqId: 'sell_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) }), signal: _c ? _c.signal : undefined }).finally(() => { if (_t) clearTimeout(_t); });",
-              "V827 sell reqId + timeout",
-          )
-          h = replace_once(
-              h,
-              "const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), type: 'gift', req: { type: 'gift', id: item.gid, gift: item.name }, item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });",
-              "const _c = typeof AbortController !== 'undefined' ? new AbortController() : null; const _t = _c ? setTimeout(() => { try { _c.abort(); } catch (_) {} }, 8000) : 0; const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), type: 'gift', req: { type: 'gift', id: item.gid, gift: item.name }, item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx, reqId: 'wreq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) }), signal: _c ? _c.signal : undefined }).finally(() => { if (_t) clearTimeout(_t); });",
-              "V827 withdraw reqId + timeout",
+              r"  /\* 7\. ОБНОВЛЁННОЕ МЕНЮ v7 \*/\n  function renderMenuV7\(\) \{.*?  /\* v1009: renderMenuV7 disabled in favor of paintMenu960 \*/",
+              "  /* v1015: dead V700 renderMenuV7 removed */",
+              "V700 renderMenuV7",
           )
 
-          # Cases V850 history pity check for legacy records without rawWin
-          h = replace_once(
+          # Strip dead WARM_CHORDS / ambCtx ambient synthesizer from V960
+          h = sub_once(
               h,
-              'const expRaw = it.rawWin != null ? Number(it.rawWin) : Number(it.win);\n'
-              '              hmacInfo = " · HMAC " + (rawPick === expRaw ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");',
-              'const legacyPity = Boolean(it.pity && it.rawWin == null && rawPick < Number(it.price || 0));\n'
-              '              const expRaw = it.rawWin != null ? Number(it.rawWin) : Number(it.win);\n'
-              '              hmacInfo = " · HMAC " + ((legacyPity || rawPick === expRaw) ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");',
-              "V850 legacy pity HMAC check",
-          )
-
-          # Dice V900 reset_seed timeout + reqId
-          h = replace_once(
-              h,
-              "const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) });",
-              "const _c = typeof AbortController !== 'undefined' ? new AbortController() : null; const _t = _c ? setTimeout(() => { try { _c.abort(); } catch (_) {} }, 8000) : 0; const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata(), reqId: 'drst_' + Date.now() }), signal: _c ? _c.signal : undefined }).finally(() => { if (_t) clearTimeout(_t); });",
-              "V900 reset_seed timeout + reqId",
+              r"  let ambientOn = false;.*?  document\.addEventListener\('pointerdown', \(\) => \{\n    if \(ambientOn && !ambTimer\) startAmbientLoop\(\);\n    else ensureAmbient\(\);\n  \}, \{ passive: true \}\);",
+              "  const ambientOn = false;\n  let ambCtx = null;\n  let ambTimer = 0;\n  function startAmbientLoop() {}",
+              "V960 WARM_CHORDS ambient synth",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -283,13 +121,13 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v1014 applied, verified {len(scripts)} inline scripts and bot.py")
+          print(f"OK | v1015 applied, verified {len(scripts)} inline scripts and bot.py")
           PY
 
-      - name: Commit v1014
+      - name: Commit v1015
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(sync,ledger,ui): v1014 sync fields, ledger refunds/sells, lock timeout, reqId, pity, tower timers"
+          git diff --cached --quiet || git commit -m "chore(cleanup): v1015 strip buildNewMenu, renderMenuV7, WARM_CHORDS, P67 intervals"
           git push
