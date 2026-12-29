@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1020 (idempotent guard for runner-hud, watchToast, _gift_names)
+      - name: Apply v1021 (full Crash fixes across index.html and bot.py)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,15 +30,165 @@ jobs:
           import tempfile
           from pathlib import Path
 
+          def replace_once(src, old, new, label):
+              if old in src:
+                  return src.replace(old, new, 1)
+              print(f"SKIP | {label}")
+              return src
+
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          h = re.sub(
-              r"(?<!if\(\$\('runner-hud'\)\))\$\('runner-hud'\)\.style\.display='none';",
-              "if($('runner-hud'))$('runner-hud').style.display='none';",
+          # 1. Exact decimal half-up rounding in multFromMs (matches Python Decimal ROUND_HALF_UP)
+          h = replace_once(
               h,
+              "  function multFromMs(tMs) {\n"
+              "    const s = Math.max(0, tMs) / 1000;\n"
+              "    const raw = Math.exp(SPEED_K * s);\n"
+              "    if (raw >= 25) return 25;\n"
+              "    return Math.max(1.0, Math.round(100 * raw) / 100);\n"
+              "  }",
+              "  function multFromMs(tMs) {\n"
+              "    const s = Math.max(0, tMs) / 1000;\n"
+              "    const raw = Math.exp(SPEED_K * s);\n"
+              "    if (raw >= 25) return 25;\n"
+              "    return Math.max(1.0, Math.floor(raw * 100 + 0.5 + 1e-9) / 100);\n"
+              "  }",
+              "Crash multFromMs half-up rounding",
           )
-          h = re.sub(r"\bwatchToast\(\);\s*", "", h)
+
+          # 2. Throttle paintFeedMults() to ~10 Hz instead of 60 FPS querySelectorAll
+          h = replace_once(
+              h,
+              "  function paintFeedMults() { // v807: c8-list live mults\n"
+              '    if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;',
+              "  let _lastFeedMultPaint = 0;\n"
+              "  function paintFeedMults() {\n"
+              '    if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;\n'
+              "    const _nowPm = performance.now();\n"
+              "    if (_nowPm - _lastFeedMultPaint < 95) return;\n"
+              "    _lastFeedMultPaint = _nowPm;",
+              "Crash throttle paintFeedMults to 10Hz",
+          )
+
+          # 3. Integer payout text while cashoutBusy (no .toFixed(2) mismatch vs integer credit)
+          h = replace_once(
+              h,
+              '          btn.textContent = "Забираю " + (activeBet * pendingMult).toFixed(2) + " ⭐…";',
+              '          btn.textContent = "Забираю " + Math.floor(activeBet * pendingMult) + " ⭐…";',
+              "Crash integer cashoutBusy label",
+          )
+
+          # 4. Drop unused `seen` field from /api/crash/cashout request and show clear messages on bet errors
+          h = replace_once(
+              h,
+              "    const r = await apiPost(\"/api/crash/cashout\", {\n"
+              "      initData: getInitData(),\n"
+              "      idx: roundIdx,\n"
+              "      seen: pendingMult\n"
+              "    });",
+              "    const r = await apiPost(\"/api/crash/cashout\", {\n"
+              "      initData: getInitData(),\n"
+              "      idx: roundIdx\n"
+              "    });",
+              "Crash remove unused seen payload field",
+          )
+          h = replace_once(
+              h,
+              '    } else if (r && r.error === "stars") {\n'
+              '      toast("Не хватает звёзд", true);\n'
+              "    }",
+              '    } else if (r && r.error) {\n'
+              '      const map = { stars: "Не хватает звёзд", closed: "Окно ставок закрыто", already: "Ставка на этот раунд уже принята", range: "Ставка от 1 до 500 ⭐", rate: "Слишком часто — подожди секунду" };\n'
+              '      toast(map[r.error] || r.message || "Не удалось поставить", true);\n'
+              "    }",
+              "Crash placeBetNow full error toasts",
+          )
+
+          # 5. Keep hideNick independent when toggling streamer eye/privacy button in Crash
+          h = replace_once(
+              h,
+              "        const p7 = JSON.parse(localStorage.getItem(\"mishkaPrefsV7\") || \"{}\");\n"
+              "        p7.hideNick = streamerMode;\n"
+              "        p7.hideBal = streamerMode;\n"
+              "        localStorage.setItem(\"mishkaPrefsV7\", JSON.stringify(p7));\n"
+              "        localStorage.setItem(\"m260HideBal\", streamerMode ? \"1\" : \"0\");",
+              "        const p7 = JSON.parse(localStorage.getItem(\"mishkaPrefsV7\") || \"{}\");\n"
+              "        p7.hideBal = streamerMode;\n"
+              "        localStorage.setItem(\"mishkaPrefsV7\", JSON.stringify(p7));\n"
+              "        localStorage.setItem(\"m260HideBal\", streamerMode ? \"1\" : \"0\");",
+              "Crash #c8-btn-str keep hideNick independent",
+          )
+          h = replace_once(
+              h,
+              "        hideNick: streamerMode,\n"
+              "        hideBal: streamerMode\n"
+              "      });",
+              "        hideBal: streamerMode\n"
+              "      });",
+              "Crash #c8-btn-str sync only hideBal",
+          )
+
+          # 6. Reset clear confirmation when switching back to round feed tab
+          h = replace_once(
+              h,
+              '    document.getElementById("c8-tab-round").addEventListener("click", () => {\n'
+              '      feedTab = "round";',
+              '    document.getElementById("c8-tab-round").addEventListener("click", () => {\n'
+              '      feedTab = "round";\n'
+              '      window.__c841ResetClear = 1;',
+              "Crash reset clear-history arm on tab switch",
+          )
+
+          # 7. Respect manual stake edits when Martingale is enabled
+          h = replace_once(
+              h,
+              "        stEl.addEventListener(\"input\", () => {\n"
+              '          const clean = String(stEl.value || "").replace(/\\D+/g, "");\n'
+              "          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;\n"
+              '          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}\n'
+              "        });",
+              "        stEl.addEventListener(\"input\", () => {\n"
+              '          const clean = String(stEl.value || "").replace(/\\D+/g, "");\n'
+              "          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;\n"
+              "          window.__c843ManualStake = clamped;\n"
+              '          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}\n'
+              "        });",
+              "Crash track manual stake edit for Martingale",
+          )
+          h = replace_once(
+              h,
+              "            const nextVal = top.status === 'win' ? c843BaseStake : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));",
+              "            const baseForMart = window.__c843ManualStake || c843BaseStake;\n"
+              "            window.__c843ManualStake = 0;\n"
+              "            const nextVal = top.status === 'win' ? baseForMart : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));",
+              "Crash apply manual stake in Martingale step",
+          )
+
+          # 8. Cache rocket element size and SVG state in V802 to avoid 60 FPS layout writes
+          h = replace_once(
+              h,
+              "    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];\n"
+              "    const sz = gift.size || 126;\n"
+              '    el.style.width = sz + "px";\n'
+              '    el.style.height = sz + "px";\n'
+              "    mountRealNft(el, gift);",
+              "    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];\n"
+              "    const sz = gift.size || 126;\n"
+              '    if (el.dataset.sz !== String(sz)) {\n'
+              "      el.dataset.sz = String(sz);\n"
+              '      el.style.width = sz + "px";\n'
+              '      el.style.height = sz + "px";\n'
+              "    }\n"
+              "    if (activeGiftId !== gift.id || !activeAnim) mountRealNft(el, gift);",
+              "Crash V802 avoid per-frame width/height/querySelector",
+          )
+
+          # 9. Clean double if($('runner-hud')) from v1020
+          h = h.replace(
+              "if($('runner-hud'))if($('runner-hud'))$('runner-hud').style.display='none';",
+              "if($('runner-hud'))$('runner-hud').style.display='none';",
+          )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -54,49 +204,28 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
 
+          # 10. Clean unused `seen` parsing in bot.py /api/crash/cashout
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
-          b_new, n = re.subn(
-              r'            lst\.sort\(key=lambda x: x\["tg"\]\)\n'
-              r'            nm = _gift_names\(\)\n'
-              r'            for x in lst:\n'
-              r'                info = nm\.get\(x\["id"\]\)\n'
-              r'                if info:\n'
-              r'                    x\["name"\] = info\["name"\]\n'
-              r'                x\["img"\] = "([^"]+)" \+ x\["id"\] \+ "\.webp"\n'
-              r'            if lst:\n'
-              r'                GIFT_MARKET\["list"\] = lst\n'
-              r'                GIFT_MARKET\["ts"\] = now\n'
-              r'            return GIFT_MARKET\["list"\]',
-              lambda m: (
-                  '            lst.sort(key=lambda x: x["tg"])\n'
-                  '            for x in lst:\n'
-                  f'                x["img"] = "{m.group(1)}" + x["id"] + ".webp"\n'
-                  '        nm = _gift_names()\n'
-                  '        with GIFT_MARKET_LOCK:\n'
-                  '            for x in lst:\n'
-                  '                info = nm.get(x["id"])\n'
-                  '                if info:\n'
-                  '                    x["name"] = info["name"]\n'
-                  '            if lst:\n'
-                  '                GIFT_MARKET["list"] = lst\n'
-                  '                GIFT_MARKET["ts"] = time.time()\n'
-                  '            return GIFT_MARKET["list"]'
-              ),
+          b = replace_once(
               b,
-              count=1,
+              "                try:\n"
+              '                    _seen_raw = data.get("seen")\n'
+              "                    seen = round(max(1.0, min(25.0, float(_seen_raw))), 2) if _seen_raw is not None else 0.0\n"
+              "                except Exception:\n"
+              "                    seen = 0.0\n",
+              "",
+              "bot.py drop unused seen parse in cashout",
           )
-          if n:
-              b = b_new
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | v1020 verified ({len(scripts)} inline scripts, gm_moved={n})")
+          print(f"OK | v1021 Crash fixes applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1020
+      - name: Commit v1021
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(boot): v1020 idempotent runner-hud, watchToast, _gift_names"
+          git diff --cached --quiet || git commit -m "fix(crash): v1021 half-up mult, 10Hz feed, error toasts, independent hideBal, cached NFT size"
           git push
