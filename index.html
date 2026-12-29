@@ -1559,6 +1559,20 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .modal,#ar-players,#cr-bets{touch-action:pan-y}
 </style>
 <style id="v808-fixed-close">.close-modal{position:fixed!important;top:calc(12px + env(safe-area-inset-top))!important;right:12px!important;z-index:90!important}</style>
+<!-- @V1004:AUDIO:START -->
+<script id="v1004-audio-js">
+window.__v1004SfxScale = function () {
+  try {
+    const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};
+    const vol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Number(raw.sfxVol))) : 80;
+    const on = raw.sfxOn != null ? Boolean(raw.sfxOn) : (vol > 0);
+    return on ? (vol / 100) : 0;
+  } catch (_) {
+    return 0.8;
+  }
+};
+</script>
+<!-- @V1004:AUDIO:END -->
 </head>
 <body>
 <div id="mishka-boot" style="position:fixed;inset:0;z-index:999999;background:#070d1f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .28s ease">
@@ -5723,7 +5737,8 @@ maskAllBalancesNow();
       const l = Math.log(Math.max(1, liveMult));
       humOsc.frequency.setTargetAtTime(68 + l * 46, ac.currentTime, 0.06);
       humFlt.frequency.setTargetAtTime(240 + l * 420, ac.currentTime, 0.06);
-      humGain.gain.setTargetAtTime(0.035, ac.currentTime, 0.08);
+      const _hs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;
+      humGain.gain.setTargetAtTime(0.035 * _hs, ac.currentTime, 0.08);
     }
   }
 
@@ -5753,7 +5768,8 @@ maskAllBalancesNow();
         o.type = win ? "triangle" : "sawtooth";
         o.frequency.setValueAtTime(f, t);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(win ? 0.09 : 0.08, t + 0.015);
+        const _cs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (win ? 0.09 : 0.08) * _cs), t + 0.015);
         g.gain.exponentialRampToValueAtTime(0.0001, t + (win ? 0.28 : 0.24));
         o.connect(g);
         g.connect(ac.destination);
@@ -7413,7 +7429,9 @@ maskAllBalancesNow();
     o.frequency.setValueAtTime(Math.max(40, f1), t);
     o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol || 0.07, t + 0.01);
+    const _rs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;
+    if (_rs <= 0) return;
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (vol || 0.07) * _rs), t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(ac.destination);
     o.start(t); o.stop(t + dur + 0.03);
@@ -7430,7 +7448,9 @@ maskAllBalancesNow();
     const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.6;
     const g = ac.createGain();
     const t = ac.currentTime;
-    g.gain.setValueAtTime(vol || 0.04, t);
+    const _ns = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;
+    if (_ns <= 0) return;
+    g.gain.setValueAtTime(Math.max(0.0002, (vol || 0.04) * _ns), t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(ac.destination);
     s.start(t); s.stop(t + dur + 0.02);
@@ -9840,8 +9860,9 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
         const master = ac.createGain(); master.gain.value = 0.22;
         lp.connect(comp); comp.connect(master); master.connect(ac.destination);
-        dsp = { ac, inNode: lp };
+        dsp = { ac, inNode: lp, master };
       }
+      if (dsp.master) dsp.master.gain.value = 0.22 * (window.__v1004SfxScale ? window.__v1004SfxScale() : 1);
       return dsp;
     } catch (_) { return null; }
   }
@@ -10681,7 +10702,17 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
     o.stop(t + dur + 0.02);
   }
 
+  function isOnlyMenuOpen() {
+    const m = document.getElementById('menu');
+    if (!m || getComputedStyle(m).display === 'none') return false;
+    const overlays = document.querySelectorAll('.modal,#v824-shell,#v827-upg,#v850-cases,#v900-dice');
+    for (let i = 0; i < overlays.length; i++) {
+      if (getComputedStyle(overlays[i]).display !== 'none') return false;
+    }
+    return true;
+  }
   function tickGroove() {
+    if (!isOnlyMenuOpen()) return;
     const dest = ensureGrooveBus();
     if (!dest || !gCtx) return;
     const bar = BARS[Math.floor(gStep / 16) % BARS.length];

@@ -27,7 +27,7 @@ import urllib.request
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-ADMIN_ID = 8834515141
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "8834515141") or 8834515141)
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "https://amvera.tech").rstrip("/")
@@ -968,6 +968,7 @@ def tg_push_backup(force=False):
             except Exception:
                 pass
         updated = False
+        _prev_backup_id = _BACKUP_MSG_ID
         if _BACKUP_MSG_ID:
             try:
                 with open(BACKUP_FILE, "rb") as f:
@@ -994,6 +995,11 @@ def tg_push_backup(force=False):
                     disable_notification=True,
                 )
             _BACKUP_MSG_ID = msg.message_id
+            if _prev_backup_id and _prev_backup_id != _BACKUP_MSG_ID:
+                try:
+                    bot.delete_message(ADMIN_ID, _prev_backup_id)
+                except Exception:
+                    pass
             try:
                 bot.pin_chat_message(ADMIN_ID, msg.message_id, disable_notification=True)
             except Exception as pe:
