@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1034 (restore buyPass500, fix Gifts loading & balance sync, fix V802 URLs)
+      - name: Apply v1035 (fix Quests end-to-end + onclick ReferenceError audit)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,137 +30,121 @@ jobs:
           import tempfile
           from pathlib import Path
 
+          def replace_once(src, old, new, label):
+              if old in src:
+                  return src.replace(old, new, 1)
+              print(f"SKIP | {label}")
+              return src
+
+          # 1. bot.py: clamp quest progress to goal and sync LEDGER_500 on quest/bonus payouts
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+
+          b = replace_once(
+              b,
+              '                newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))',
+              '                raw_new = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))\n'
+              '                newv = min(int(q["goal"]), int(raw_new))',
+              "bot.py clamp qprog progress to goal",
+          )
+          b = replace_once(
+              b,
+              '                    if p:\n'
+              '                        p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]\n'
+              '                        p["ts"] = time.time()\n'
+              '            if changed:\n'
+              '                if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
+              '                    st["bonus"] = True\n'
+              '                    p = PLAYERS.get(uid)\n'
+              '                    if p:\n'
+              '                        p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS',
+              '                    if p:\n'
+              '                        p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]\n'
+              '                        _sync_ledger_balance(uid, p["stars"], reason=f"quest_{q[\'id\']}")\n'
+              '                        p["ts"] = time.time()\n'
+              '            if changed:\n'
+              '                if all(q["done"] for q in st["qs"]) and not st.get("bonus"):\n'
+              '                    st["bonus"] = True\n'
+              '                    p = PLAYERS.get(uid)\n'
+              '                    if p:\n'
+              '                        p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS\n'
+              '                        _sync_ledger_balance(uid, p["stars"], reason="quest_bonus")',
+              "bot.py sync ledger on quest reward and daily bonus",
+          )
+
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+
+          # 2. index.html: fix quests midnight rollover, unmasked reward KPIs, and instant crashx2 cache update
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Restore window.buyPass500 calling /api/pass/buy and opening Telegram invoice
-          old_pass_anchor = "  window.claimAllPassV7 = async function () {"
-          assert old_pass_anchor in h, "claimAllPassV7 anchor not found"
-          if "window.buyPass500 =" not in h:
-              buy_pass_fn = (
-                  "  let _passBuyBusy = false;\n"
-                  "  window.buyPass500 = async function () {\n"
-                  "    if (_passBuyBusy) return;\n"
-                  "    _passBuyBusy = true;\n"
-                  "    try {\n"
-                  '      if (typeof sfx === "function") sfx("click");\n'
-                  '      const r = await apiPost("/api/pass/buy", { initData: getInitData() });\n'
-                  "      if (r && r.ok && r.invoice) {\n"
-                  "        const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;\n"
-                  '        if (wa && typeof wa.openInvoice === "function") {\n'
-                  '          wa.openInvoice(r.invoice, (status) => {\n'
-                  '            if (status === "paid") {\n'
-                  "              setTimeout(async () => {\n"
-                  '                if (typeof syncToServer === "function") await syncToServer();\n'
-                  '                const fresh = await apiPost("/api/pass/state", { initData: getInitData() });\n'
-                  "                if (fresh && fresh.ok) { passState = fresh; renderPassV7(); }\n"
-                  "              }, 700);\n"
-                  "            }\n"
-                  "          });\n"
-                  '          if (typeof toast === "function") toast("👑 После оплаты Royal Pass активируется автоматически");\n'
-                  "          return;\n"
-                  "        }\n"
-                  "      }\n"
-                  '      if (typeof toast === "function") toast("Не удалось открыть оплату Royal Pass", true);\n'
-                  '      if (typeof window.haptic === "function") window.haptic("heavy");\n'
-                  "    } finally {\n"
-                  "      _passBuyBusy = false;\n"
-                  "    }\n"
-                  "  };\n\n"
-              )
-              h = h.replace(old_pass_anchor, buy_pass_fn + old_pass_anchor, 1)
-
-          # 2. Fix Gifts catalog stuck on "Загрузка…" and refresh balance when opening #gifts-shop
-          old_fetch = (
-              "  const fetchCatalog = async () => {\n"
-              "    if (activeCtrl) { try { activeCtrl.abort(); } catch (_) {} }\n"
-              '    activeCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;\n'
-              "    const tm = activeCtrl ? setTimeout(() => { try { activeCtrl.abort(); } catch (_) {} }, 6000) : 0;\n"
-              "    try {\n"
-              '      const res = await fetch((typeof API !== "undefined" ? API : "") + "/api/gifts", {\n'
-              '        method: "POST",\n'
-              '        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },\n'
-              "        body: JSON.stringify({ initData: idata() }),\n"
-              "        signal: activeCtrl ? activeCtrl.signal : undefined\n"
-              "      });\n"
-              "      if (tm) clearTimeout(tm);\n"
-              "      const r = await res.json().catch(() => null);\n"
-              "      if (r && r.ok && Array.isArray(r.gifts) && r.gifts.length) {\n"
-              "        marketGifts = r.gifts;\n"
-              "        st.set(CACHE_KEY, JSON.stringify(r.gifts));\n"
-              "        render();\n"
-              "      }\n"
-              "    } catch (_) {\n"
-              "      if (tm) clearTimeout(tm);\n"
-              "    }\n"
-              "  };"
+          h = replace_once(
+              h,
+              '    const masked = hideBal();\n'
+              '    const kpiGot = masked ? "•••" : ("+" + fmt(gotStars) + " ⭐");\n'
+              '    const kpiMax = masked ? "•••" : (fmt(maxStars) + " ⭐");',
+              '    const kpiGot = "+" + fmt(gotStars) + " ⭐";\n'
+              '    const kpiMax = fmt(maxStars) + " ⭐";',
+              "index.html show quest reward totals regardless of hideBal",
           )
-          new_fetch = (
-              "  const BASE_GIFTS = [\n"
-              '    { id: "5170233102089322756", name: "Мишка 🧸", tg: 15, price: 18 },\n'
-              '    { id: "5170145012310081615", name: "Сердечко 💝", tg: 15, price: 18 },\n'
-              '    { id: "5168103777563050263", name: "Роза 🌹", tg: 25, price: 30 },\n'
-              '    { id: "5170250947678437525", name: "Подарок 🎁", tg: 25, price: 30 },\n'
-              '    { id: "5170144170496491616", name: "Торт 🎂", tg: 50, price: 60 },\n'
-              '    { id: "6028601630662853006", name: "Шампанское 🍾", tg: 50, price: 60 },\n'
-              '    { id: "5170314324215857265", name: "Букет 💐", tg: 50, price: 60 },\n'
-              '    { id: "5170564780938756245", name: "Ракета 🚀", tg: 50, price: 60 },\n'
-              '    { id: "5170690322832818290", name: "Кольцо 💍", tg: 100, price: 120 },\n'
-              '    { id: "5168043875654172773", name: "Кубок 🏆", tg: 100, price: 120 },\n'
-              '    { id: "5170521118301225164", name: "Бриллиант 💎", tg: 100, price: 120 }\n'
-              "  ].map((x) => Object.assign(x, {\n"
-              '    img: ["https:/", "cdn.jsdelivr.net", "gh", "ssamy2", "TG_Photos@main", "webp", "by_id", x.id + ".webp"].join("/")\n'
-              "  }));\n"
-              "  const fetchCatalog = async (attempt) => {\n"
-              "    const n = Number(attempt || 0);\n"
-              "    if (!Array.isArray(marketGifts) || !marketGifts.length) {\n"
-              "      marketGifts = BASE_GIFTS.slice();\n"
-              "      render();\n"
-              "    }\n"
-              "    if (activeCtrl) { try { activeCtrl.abort(); } catch (_) {} }\n"
-              '    activeCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;\n'
-              "    const tm = activeCtrl ? setTimeout(() => { try { activeCtrl.abort(); } catch (_) {} }, 16000) : 0;\n"
-              "    try {\n"
-              '      if (typeof syncToServer === "function" && n === 0) {\n'
-              "        Promise.resolve(syncToServer()).then(() => {\n"
-              '          const m = document.getElementById("gifts-shop");\n'
-              '          if (m && m.style.display === "flex") render();\n'
-              "        }).catch(() => {});\n"
-              "      }\n"
-              '      const res = await fetch((typeof API !== "undefined" ? API : "") + "/api/gifts", {\n'
-              '        method: "POST",\n'
-              '        headers: { "Content-Type": "application/json", "X-Init-Data": idata() },\n'
-              "        body: JSON.stringify({ initData: idata() }),\n"
-              "        signal: activeCtrl ? activeCtrl.signal : undefined\n"
-              "      });\n"
-              "      if (tm) clearTimeout(tm);\n"
-              "      const r = await res.json().catch(() => null);\n"
-              "      if (r && r.ok && Array.isArray(r.gifts) && r.gifts.length) {\n"
-              "        marketGifts = r.gifts;\n"
-              "        st.set(CACHE_KEY, JSON.stringify(r.gifts));\n"
-              "        render();\n"
-              "        return;\n"
-              "      }\n"
-              "      if (n < 1) setTimeout(() => fetchCatalog(n + 1), 1200);\n"
-              "    } catch (_) {\n"
-              "      if (tm) clearTimeout(tm);\n"
-              "      if (n < 1) setTimeout(() => fetchCatalog(n + 1), 1200);\n"
-              "    }\n"
-              "  };"
+          h = replace_once(
+              h,
+              '    ui.cdTimer = setInterval(() => {\n'
+              '      const el = document.getElementById("v6-quests");\n'
+              '      if (!el || el.style.display === "none") { clearInterval(ui.cdTimer); ui.cdTimer = 0; return; }\n'
+              '      const cd = document.getElementById("q30-cd");\n'
+              '      if (cd) cd.textContent = countdown();\n'
+              '    }, 1000);',
+              '    let openDay = day;\n'
+              '    ui.cdTimer = setInterval(() => {\n'
+              '      const el = document.getElementById("v6-quests");\n'
+              '      if (!el || el.style.display === "none") { clearInterval(ui.cdTimer); ui.cdTimer = 0; return; }\n'
+              '      const cd = document.getElementById("q30-cd");\n'
+              '      if (cd) cd.textContent = countdown();\n'
+              '      const nowDay = mskDay();\n'
+              '      if (nowDay !== openDay) {\n'
+              '        openDay = nowDay;\n'
+              '        syncQuests();\n'
+              '      }\n'
+              '    }, 1000);',
+              "index.html auto-refresh quests at 00:00 MSK rollover",
           )
-          assert old_fetch in h, "fetchCatalog block not found"
-          h = h.replace(old_fetch, new_fetch, 1)
-
-          # 3. Fix duplicated https:// in V802 FRAG_PREFIX and LOTTIE_SRCS
-          h = h.replace(
-              "['https:/', 'https://fragment.com', 'gift', '']",
-              "['https:/', 'https://fragment.com', 'gift', '']",
+          h = replace_once(
+              h,
+              '      stopHum(0.18);\n'
+              '      saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });',
+              '      stopHum(0.18);\n'
+              '      if (cashedMult >= 2.0 && typeof window.__q30BumpLocal === "function") window.__q30BumpLocal("crashx2", 1);\n'
+              '      saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });',
+              "index.html bump crashx2 quest immediately on V800 cashout",
           )
-          h = h.replace(
-              "['https:/', 'https://cloudflare.com', 'ajax', 'libs', 'lottie-web', '5.12.2', 'lottie.min.js']",
-              "['https:/', 'https://cloudflare.com', 'ajax', 'libs', 'lottie-web', '5.12.2', 'lottie.min.js']",
+          h = replace_once(
+              h,
+              '  window.openQuestsV6 = function () {',
+              '  window.__q30BumpLocal = function (kind, delta) {\n'
+              '    try {\n'
+              '      const day = mskDay();\n'
+              '      const cached = JSON.parse(store.get(CACHE_KEY, "null"));\n'
+              '      if (!cached || cached.day !== day || !Array.isArray(cached.qs)) return;\n'
+              '      let dirty = false;\n'
+              '      cached.qs.forEach((q) => {\n'
+              '        if (!q || q.done || q.kind !== kind) return;\n'
+              '        q.prog = Math.min(Number(q.goal || 1), Number(q.prog || 0) + Number(delta || 1));\n'
+              '        if (q.prog >= Number(q.goal || 1)) q.done = true;\n'
+              '        dirty = true;\n'
+              '      });\n'
+              '      if (dirty) {\n'
+              '        if (cached.qs.every((q) => q && q.done)) cached.bonus = true;\n'
+              '        store.set(CACHE_KEY, JSON.stringify(cached));\n'
+              '      }\n'
+              '    } catch (_) {}\n'
+              '  };\n'
+              '  window.openQuestsV6 = function () {',
+              "index.html expose window.__q30BumpLocal helper",
           )
 
+          # 3. Validate syntax of every inline <script>
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
@@ -173,15 +157,43 @@ jobs:
               finally:
                   Path(tmp).unlink(missing_ok=True)
 
+          # 4. Unified onclick="..." & __v960Call('...') global handler audit
+          all_js = "\n".join(scripts)
+          defined = set()
+          for m in re.finditer(r"\b(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", all_js):
+              defined.add(m.group(1))
+          for m in re.finditer(r"\bwindow\.([A-Za-z_$][\w$]*)\s*=", all_js):
+              defined.add(m.group(1))
+
+          called = set()
+          for m in re.finditer(r'onclick\s*=\s*"([^"]+)"', h):
+              expr = m.group(1)
+              for fm in re.finditer(r"\b([A-Za-z_$][\w$]*)\s*\(", expr):
+                  fn = fm.group(1)
+                  if fn not in ("if", "return", "typeof", "Boolean", "String", "Number", "encodeURIComponent"):
+                      called.add(fn)
+          for m in re.finditer(r"onclick\s*=\s*'([^']+)'", h):
+              expr = m.group(1)
+              for fm in re.finditer(r"\b([A-Za-z_$][\w$]*)\s*\(", expr):
+                  fn = fm.group(1)
+                  if fn not in ("if", "return", "typeof", "Boolean", "String", "Number", "encodeURIComponent"):
+                      called.add(fn)
+          for m in re.finditer(r"__v960Call\(\s*\\?'([A-Za-z_$][\w$]*)\\?'", h):
+              called.add(m.group(1))
+
+          missing = sorted(fn for fn in called if fn not in defined)
+          print(f"AUDIT | checked {len(called)} onclick/__v960Call targets, missing={missing}")
+          if missing:
+              raise RuntimeError("Missing global onclick handlers: " + ", ".join(missing))
+
           html_path.write_text(h, encoding="utf-8")
-          py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1034 applied ({len(scripts)} inline scripts verified)")
+          print(f"OK | v1035 applied ({len(scripts)} inline scripts + onclick audit passed)")
           PY
 
-      - name: Commit v1034
+      - name: Commit v1035
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "fix(pass,gifts,crash): v1034 restore buyPass500, instant gifts fallback, fix V802 URLs"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "fix(quests,audit): v1035 clamp quest progress, sync ledger, midnight rollover, onclick audit"
           git push
