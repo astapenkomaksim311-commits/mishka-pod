@@ -5029,6 +5029,10 @@ maskAllBalancesNow();
   /* 4. КОСТИ-ДУЭЛЬ: 4 ОТДЕЛЬНЫХ КУБИКА И ЧЕСТНОЕ ×2.0 */
   let diceStake = 10;
   let diceBusy = false;
+  window.__v981DiceAudio = function (sfxOn) {
+    st.sound = Boolean(sfxOn);
+    paint();
+  };
   window.openDiceV6 = function () {
     sfx("click");
     const body = openV6Modal("v6-dice", "🎲 Кости-дуэль", "Брось 2 кубика против бота. Сумма выше — выплата ×2.00.");
@@ -7170,6 +7174,16 @@ maskAllBalancesNow();
     rafId = requestAnimationFrame(frame);
   }
 
+  window.__v981CrashAudio = function (sfxOn, hapOn) {
+    soundEnabled = Boolean(sfxOn);
+    hapticsEnabled = Boolean(hapOn);
+    if (!soundEnabled) stopHum();
+    const btn = document.getElementById('c8-btn-sfx');
+    if (btn) {
+      btn.classList.toggle('on', soundEnabled);
+      btn.textContent = soundEnabled ? '🔊' : '🔇';
+    }
+  };
   window.openCrash = function () {
     mountShell();
     document.getElementById("menu").style.display = "none";
@@ -11248,6 +11262,8 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
     if (typeof sound !== 'undefined' && sound) {
       sound.on = isSfxActive();
     }
+    if (window.__v981CrashAudio) window.__v981CrashAudio(isSfxActive(), Boolean(cfg.haptics));
+    if (window.__v981DiceAudio) window.__v981DiceAudio(isSfxActive());
     paintMusicBtn();
   }
 
