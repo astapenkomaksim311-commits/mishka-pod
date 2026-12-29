@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1026 (Crash cleanup, fixed NFT rocket, leaderboard privacy, + button, haptic, smooth 0.01x)
+      - name: Apply v1028 (NFT lock without mid-flight swap + haptic test + Crash top bar + live payout + 1.01x start)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,199 +39,46 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Remove circled Crash elements: 10%/25%/50%/MAX row, "Подробнее", "Мои ставки" tab, "<2× подряд" badge
-          h = re.sub(
-              r"    if \(!document\.getElementById\(\"v1024-pcts\"\)\) \{.*?      else panel\.insertBefore\(row, cta\);\n    \}\n",
-              "",
-              h,
-              count=1,
-              flags=re.S,
-          )
-          h = re.sub(
-              r"      const bank = document\.getElementById\(\"c841-bank\"\);.*?        if \(lb\.textContent !== want\) lb\.textContent = want;\n      \}\n",
-              "",
-              h,
-              count=1,
-              flags=re.S,
-          )
-
-          # 2. Remove circled Settings sections ("МЕНЮ И ЛЕНТА ПОБЕД", "СЕРВЕР И ОБСЛУЖИВАНИЕ") and "Тест вибрации" button
+          # 1. Restore visible "Тест вибрации" button next to "Тест звука"
           h = replace_once(
               h,
-              '        \'<div class="v980-seg c2">\' +\n'
+              '\'<button id="v980-test-sfx" class="v980-act" style="width:100%" type="button">🔔 Тест звука</button>\' +',
+              '\'<div class="v980-seg c2">\' +\n'
               '          \'<button id="v980-test-sfx" class="v980-act" type="button">🔔 Тест звука</button>\' +\n'
               '          \'<button id="v980-test-hap" class="v980-act" type="button">📳 Тест вибрации</button>\' +\n'
               "        '</div>' +",
-              '        \'<button id="v980-test-sfx" class="v980-act" style="width:100%" type="button">🔔 Тест звука</button>\' +',
-              "remove #v980-test-hap button",
-          )
-          h = re.sub(
-              r"      '<div class=\"v980-sec\">Меню и лента побед</div>'.*?      '</div>';\n\n    syncControls\(\);",
-              "      '';\n\n    syncControls();",
-              h,
-              count=1,
-              flags=re.S,
+              "restore #v980-test-hap button in Settings",
           )
           h = replace_once(
               h,
-              "    document.getElementById('v980-test-hap').onclick = () => {\n"
-              "      if (!cfg.haptics) { if (typeof toast === 'function') toast('Вибрация выключена', true); return; }\n"
-              "      try { if (typeof haptic === 'function') haptic('success'); } catch (_) {}\n"
-              "    };",
+              "#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge,#v980-test-hap{display:none!important}",
+              "#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge{display:none!important}",
+              "unhide #v980-test-hap in CSS",
+          )
+          h = replace_once(
+              h,
+              "#crash-screen{padding-top:calc(52px + var(--v999-top, env(safe-area-inset-top, 0px)))!important}",
+              "#crash-screen{padding-top:calc(64px + var(--v999-top, env(safe-area-inset-top, 44px)))!important}",
+              "push Crash top bar cleanly below Telegram fullscreen header",
+          )
+
+          # 2. Wire #v980-test-hap and global window.haptic() everywhere
+          h = replace_once(
+              h,
               "    const _th = document.getElementById('v980-test-hap');\n"
               "    if (_th) _th.onclick = () => { if (window.__v1026PulseHaptic) window.__v1026PulseHaptic(); };",
-              "null-guard removed #v980-test-hap handler",
-          )
-          for btn_id in ("v980-sw-big", "v980-sw-red", "v980-btn-sync", "v980-btn-feed"):
-              h = replace_once(
-                  h,
-                  f"document.getElementById('{btn_id}').onclick =",
-                  f"if (document.getElementById('{btn_id}')) document.getElementById('{btn_id}').onclick =",
-                  f"null-guard #{btn_id}",
-              )
-          h = replace_once(
-              h,
-              "    const rstBtn = document.getElementById('v980-btn-reset');\n    rstBtn.onclick =",
-              "    const rstBtn = document.getElementById('v980-btn-reset');\n    if (rstBtn) rstBtn.onclick =",
-              "null-guard #v980-btn-reset",
-          )
-
-          # 3. Guarantee real haptic pulse when enabled (Telegram WebApp HapticFeedback + navigator.vibrate fallback)
-          h = replace_once(
-              h,
-              "    document.getElementById('v980-sw-hap').onclick = () => {\n"
-              "      cfg.haptics = !cfg.haptics;\n"
+              "    const _th = document.getElementById('v980-test-hap');\n"
+              "    if (_th) _th.onclick = () => {\n"
+              "      cfg.haptics = true;\n"
               "      saveCfg();\n"
               "      applyAllPrefs();\n"
               "      syncControls();\n"
+              "      if (window.__v1026PulseHaptic) window.__v1026PulseHaptic(true);\n"
               "    };",
-              "    document.getElementById('v980-sw-hap').onclick = () => {\n"
-              "      cfg.haptics = !cfg.haptics;\n"
-              "      saveCfg();\n"
-              "      applyAllPrefs();\n"
-              "      syncControls();\n"
-              "      if (cfg.haptics && window.__v1026PulseHaptic) window.__v1026PulseHaptic();\n"
-              "    };",
-              "pulse haptic on toggle enable",
-          )
-
-          # 4. Refresh Leaderboard immediately after privacy toggle (hideNick / hideBal)
-          h = replace_once(
-              h,
-              "    document.getElementById('v980-sw-nick').onclick = () => {\n"
-              "      cfg.hideNick = !cfg.hideNick;\n"
-              "      saveCfg();\n"
-              "      syncPrivacyServer();\n"
-              "      refreshAllMenu();\n"
-              "      syncControls();\n"
-              "    };\n"
-              "    document.getElementById('v980-sw-bal').onclick = () => {\n"
-              "      cfg.hideBal = !cfg.hideBal;\n"
-              "      saveCfg();\n"
-              "      syncPrivacyServer();\n"
-              "      refreshAllMenu();\n"
-              "      syncControls();\n"
-              "    };",
-              "    const _pushAndRefreshLb = async () => {\n"
-              "      try {\n"
-              "        const idata = (window.tg && window.tg.initData) || '';\n"
-              "        if (idata && typeof apiPost === 'function') {\n"
-              "          await apiPost('/api/sync', {\n"
-              "            initData: idata,\n"
-              "            best: (typeof state !== 'undefined' && state && state.best) || 0,\n"
-              "            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',\n"
-              "            hideNick: Boolean(cfg.hideNick),\n"
-              "            hideBal: Boolean(cfg.hideBal)\n"
-              "          });\n"
-              "        }\n"
-              "      } catch (_) {}\n"
-              "      const lbM = document.getElementById('v7-lb');\n"
-              "      if (lbM && lbM.style.display === 'flex' && typeof window.openLeaderboard === 'function') {\n"
-              "        window.openLeaderboard();\n"
-              "      }\n"
-              "    };\n"
-              "    document.getElementById('v980-sw-nick').onclick = () => {\n"
-              "      cfg.hideNick = !cfg.hideNick;\n"
-              "      saveCfg();\n"
-              "      refreshAllMenu();\n"
-              "      syncControls();\n"
-              "      _pushAndRefreshLb();\n"
-              "    };\n"
-              "    document.getElementById('v980-sw-bal').onclick = () => {\n"
-              "      cfg.hideBal = !cfg.hideBal;\n"
-              "      saveCfg();\n"
-              "      refreshAllMenu();\n"
-              "      syncControls();\n"
-              "      _pushAndRefreshLb();\n"
-              "    };",
-              "await /api/sync and refresh leaderboard on privacy toggle",
+              "wire #v980-test-hap to enable & fire haptic pulse",
           )
           h = replace_once(
               h,
-              'const r = await apiGet("/api/leaderboard");',
-              'const r = await apiGet("/api/leaderboard?t=" + Date.now());',
-              "cache-bust /api/leaderboard",
-          )
-
-          # 5. Add visible "+" button right next to stars balance in main menu
-          h = replace_once(
-              h,
-              '\'<button class="v960-bal" type="button" onclick="__v960Call(\\\'topUpStars\\\',undefined,\\\'topup\\\')">⭐ \' + readBalText() + \'</button>\'',
-              '\'<button class="v960-bal" type="button" aria-label="Пополнить звёзды" onclick="__v960Call(\\\'topUpStars\\\',undefined,\\\'topup\\\')">⭐ \' + readBalText() + \' <b style="margin-left:3px;padding:0 5px;border-radius:999px;background:rgba(250,204,21,.32);color:#fff;font-size:12px;line-height:1.35">+</b></button>\'',
-              "add + buy button next to stars in menu",
-          )
-
-          # 6. Lock NFT rocket strictly once per flight and never swap mid-flight
-          h = replace_once(
-              h,
-              "    const rKey = Number(idxSeed) || 0;\n"
-              "    if (lockedGiftObj === null || lockedRoundSeed !== rKey) {\n"
-              "      lockedRoundSeed = rKey;\n"
-              "      lockedGiftObj = NFT_GIFTS[Math.abs(rKey) % NFT_GIFTS.length];\n"
-              "    }",
-              "    if (lockedGiftObj === null) {\n"
-              "      const rKey = Math.abs(Math.floor(Number(idxSeed) || 0));\n"
-              "      lockedRoundSeed = rKey;\n"
-              "      lockedGiftObj = NFT_GIFTS[rKey % NFT_GIFTS.length];\n"
-              "    }",
-              "V802 strictly lock NFT rocket until flight ends",
-          )
-
-          # 7. Smooth sequential 0.01x steps (1.01, 1.02, 1.03...) and update ONLY .v1023-bval (never touching avatar)
-          h = replace_once(
-              h,
-              "      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));\n"
-              "      liveMult = multFromMs(flyElapsed);\n"
-              "      smoothMultDisplay = liveMult;",
-              "      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));\n"
-              "      const rawStep = multFromMs(flyElapsed);\n"
-              "      if (rawStep > liveMult) {\n"
-              "        liveMult = Math.min(rawStep, Math.round((liveMult + 0.01) * 100) / 100);\n"
-              "      }\n"
-              "      smoothMultDisplay = liveMult;",
-              "Crash sequential 0.01x step progression",
-          )
-          h = replace_once(
-              h,
-              '      const span = rows[i].querySelector("span:last-child");\n'
-              "      if (span && span.textContent !== txt) span.textContent = txt;",
-              '      const span = rows[i].querySelector(".v1023-bval");\n'
-              "      if (span && span.textContent !== txt) span.textContent = txt;",
-              "Crash update only .v1023-bval without touching avatar",
-          )
-
-          # 8. Add final CSS/JS rules (hide circled Crash nodes permanently + safe top padding + haptic helper)
-          h = re.sub(r"<!-- @V1026:FIX:START -->.*?<!-- @V1026:FIX:END -->\n?", "", h, flags=re.S)
-          v1026_block = (
-              "<!-- @V1026:FIX:START -->\n"
-              '<style id="v1026-fix-css">\n'
-              "#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge,#v980-test-hap{display:none!important}\n"
-              "#c8-shell .c8-tabs{grid-template-columns:1fr!important}\n"
-              "#crash-screen{padding-top:calc(52px + var(--v999-top, env(safe-area-inset-top, 0px)))!important}\n"
-              ".v1023-bleft .ava,.v1023-bleft .ava::before,.v1023-bleft .ava::after{overflow:hidden!important}\n"
-              "</" + "style>\n"
-              '<script id="v1026-fix-js">\n'
-              "(() => {\n"
               "  window.__v1026PulseHaptic = function () {\n"
               "    try {\n"
               "      const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
@@ -245,14 +92,243 @@ jobs:
               "    try {\n"
               "      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([40, 30, 50]);\n"
               "    } catch (_) {}\n"
+              "  };",
+              "  function _hapAllowed() {\n"
+              "    try {\n"
+              "      const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};\n"
+              "      return raw.haptics !== false;\n"
+              "    } catch (_) { return true; }\n"
+              "  }\n"
+              "  function _fireHaptic(kind, force) {\n"
+              "    if (!force && !_hapAllowed()) return;\n"
+              "    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;\n"
+              "    const hf = wa && wa.HapticFeedback;\n"
+              "    if (hf) {\n"
+              "      try {\n"
+              "        if (kind === 'success' || kind === 'error' || kind === 'warning') {\n"
+              "          if (typeof hf.notificationOccurred === 'function') hf.notificationOccurred(kind);\n"
+              "        } else if (kind === 'select' && typeof hf.selectionChanged === 'function') {\n"
+              "          hf.selectionChanged();\n"
+              "        } else if (typeof hf.impactOccurred === 'function') {\n"
+              "          hf.impactOccurred(kind === 'heavy' ? 'heavy' : (kind === 'medium' ? 'medium' : 'light'));\n"
+              "        }\n"
+              "      } catch (_) {}\n"
+              "    }\n"
+              "    try {\n"
+              "      if (navigator && typeof navigator.vibrate === 'function') {\n"
+              "        navigator.vibrate(kind === 'heavy' || kind === 'error' ? [45, 25, 55] : 25);\n"
+              "      }\n"
+              "    } catch (_) {}\n"
+              "  }\n"
+              "  window.__v1026PulseHaptic = function (force) {\n"
+              "    _fireHaptic('heavy', Boolean(force));\n"
+              "    setTimeout(() => _fireHaptic('success', Boolean(force)), 90);\n"
               "  };\n"
-              "})();\n"
-              "</" + "script>\n"
-              "<!-- @V1026:FIX:END -->\n"
+              "  window.haptic = function (kind) { _fireHaptic(kind || 'light', false); };",
+              "upgrade global window.haptic and __v1026PulseHaptic",
           )
-          close_body = "</" + "body>"
-          assert close_body in h, "closing body tag not found"
-          h = h.replace(close_body, v1026_block + close_body, 1)
+
+          # 3. Keep live star payout ("1.10× → 11 ⭐") in bet card during flight
+          h = replace_once(
+              h,
+              "    const txt = liveMult.toFixed(2) + \"×\";\n"
+              "    const n = Math.min(rows.length, liveRows.length);\n"
+              "    for (let i = 0; i < n; i++) {\n"
+              "      if (liveRows[i].cash) continue;\n"
+              "      const span = rows[i].querySelector(\".v1023-bval\");\n"
+              "      if (span && span.textContent !== txt) span.textContent = txt;\n"
+              "    }",
+              "    const mTxt = liveMult.toFixed(2) + \"×\";\n"
+              "    const n = Math.min(rows.length, liveRows.length);\n"
+              "    for (let i = 0; i < n; i++) {\n"
+              "      const row = liveRows[i];\n"
+              "      if (row.cash) continue;\n"
+              "      const span = rows[i].querySelector(\".v1023-bval\");\n"
+              "      const want = mTxt + \" → \" + Math.floor(Number(row.amt || 0) * liveMult) + \" ⭐\";\n"
+              "      if (span && span.textContent !== want) span.textContent = want;\n"
+              "    }",
+              "keep live payout inside Crash bet rows during flight",
+          )
+
+          # 4. Start Crash flight smoothly from 1.00x -> 1.01x -> 1.02x without jumping to 1.03x/1.04x
+          h = replace_once(
+              h,
+              "      if (flyT0Local == null) {\n"
+              "        flyT0Local = performance.now();\n"
+              "        flyElapsed0 = Math.min(roundFlyMs, Math.max(0, off - BET_WINDOW_MS));\n"
+              "      }",
+              "      if (flyT0Local == null) {\n"
+              "        flyT0Local = performance.now();\n"
+              "        flyElapsed0 = Math.min(roundFlyMs, Math.max(0, off - BET_WINDOW_MS));\n"
+              "        if (flyElapsed0 < 250) liveMult = 1.0;\n"
+              "      }",
+              "start Crash flight smoothly from 1.00x",
+          )
+
+          # 5. Strictly lock ONE NFT rocket per flight (warm cache on Crash open, never swap SVG/Lottie mid-flight)
+          old_v802 = re.search(r"/\* @V802:CRASH:JS:START \*/.*?/\* @V802:CRASH:JS:END \*/", h, flags=re.S)
+          assert old_v802, "V802 block not found"
+          new_v802 = (
+              "/* @V802:CRASH:JS:START */\n"
+              "(() => {\n"
+              '  "use strict";\n'
+              "  if (window.__c808Loaded) return;\n"
+              "  window.__c808Loaded = 1;\n"
+              '  const FRAG_PREFIX = "https://fragment.com";\n'
+              '  const LOTTIE_SRCS = [\n'
+              '    "https://cloudflare.com",\n'
+              '    "https://jsdelivr.net"\n'
+              "  ];\n"
+              "  const NFT_GIFTS = [\n"
+              '    { id: "stellarrocket-10726", name: "Clever Bird", baseTilt: -0.62, size: 128 },\n'
+              '    { id: "stellarrocket-117000", name: "Fishing Cat", baseTilt: -0.64, size: 128 },\n'
+              '    { id: "stellarrocket-68951", name: "Ruby Sparkle", baseTilt: -0.66, size: 124 }\n'
+              "  ];\n"
+              "  const jsonCache = new Map();\n"
+              "  const inflight = new Map();\n"
+              "  let activeAnim = null;\n"
+              '  let mountedGiftId = "";\n'
+              "  let flightGift = null;\n"
+              "  let flightRoundId = null;\n"
+              "  let lottieLoading = false;\n"
+              "  const lottieWaiters = [];\n"
+              "  function ensureLottieLib(cb) {\n"
+              '    if (window.lottie && typeof window.lottie.loadAnimation === "function") {\n'
+              "      if (cb) cb();\n"
+              "      return;\n"
+              "    }\n"
+              "    if (cb) lottieWaiters.push(cb);\n"
+              "    if (lottieLoading) return;\n"
+              "    lottieLoading = true;\n"
+              "    const tryNext = (i) => {\n"
+              "      if (i >= LOTTIE_SRCS.length) { lottieLoading = false; lottieWaiters.length = 0; return; }\n"
+              '      const s = document.createElement("script");\n'
+              "      s.src = LOTTIE_SRCS[i];\n"
+              "      s.onload = () => {\n"
+              "        lottieLoading = false;\n"
+              "        while (lottieWaiters.length) { try { lottieWaiters.shift()(); } catch (_) {} }\n"
+              "      };\n"
+              "      s.onerror = () => tryNext(i + 1);\n"
+              "      document.head.appendChild(s);\n"
+              "    };\n"
+              "    tryNext(0);\n"
+              "  }\n"
+              "  function isBackdropLayer(ly, compW, compH) {\n"
+              '    if (!ly || typeof ly !== "object") return false;\n'
+              '    const nm = String(ly.nm || "").toLowerCase();\n'
+              '    if (nm.includes("backdrop") || nm.includes("background") || nm.includes("pattern") || nm === "bg" || nm.startsWith("bg_") || nm.endsWith("_bg")) return true;\n'
+              "    if (ly.ty === 1 && Number(ly.sw || 0) >= compW * 0.85 && Number(ly.sh || 0) >= compH * 0.85) return true;\n"
+              '    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("backdrop"))) return true;\n'
+              "    return false;\n"
+              "  }\n"
+              "  function stripNftBackdrop(data) {\n"
+              '    if (!data || typeof data !== "object") return null;\n'
+              "    const copy = JSON.parse(JSON.stringify(data));\n"
+              "    const cw = Number(copy.w || 512);\n"
+              "    const ch = Number(copy.h || 512);\n"
+              "    if (Array.isArray(copy.layers)) copy.layers.forEach((ly) => { if (isBackdropLayer(ly, cw, ch)) ly.hd = true; });\n"
+              "    if (Array.isArray(copy.assets)) copy.assets.forEach((as) => {\n"
+              "      if (as && Array.isArray(as.layers)) {\n"
+              "        const aw = Number(as.w || cw), ah = Number(as.h || ch);\n"
+              "        as.layers.forEach((ly) => { if (isBackdropLayer(ly, aw, ah)) ly.hd = true; });\n"
+              "      }\n"
+              "    });\n"
+              "    return copy;\n"
+              "  }\n"
+              "  function loadNftJson(giftId) {\n"
+              "    if (jsonCache.has(giftId)) return Promise.resolve(jsonCache.get(giftId));\n"
+              "    if (inflight.has(giftId)) return inflight.get(giftId);\n"
+              '    const base = typeof API !== "undefined" ? API : "";\n'
+              "    const urls = [\n"
+              '      base + "/api/nft_lottie?id=" + encodeURIComponent(giftId),\n'
+              '      FRAG_PREFIX + encodeURIComponent(giftId) + ".lottie.json"\n'
+              "    ];\n"
+              "    const task = (async () => {\n"
+              "      for (const u of urls) {\n"
+              "        try {\n"
+              '          const res = await fetch(u, { cache: "force-cache" });\n'
+              "          if (!res.ok) continue;\n"
+              "          const raw = await res.json();\n"
+              "          if (raw && Array.isArray(raw.layers)) {\n"
+              "            const cleaned = stripNftBackdrop(raw);\n"
+              "            if (cleaned) { jsonCache.set(giftId, cleaned); return cleaned; }\n"
+              "          }\n"
+              "        } catch (_) {}\n"
+              "      }\n"
+              "      return null;\n"
+              "    })().finally(() => inflight.delete(giftId));\n"
+              "    inflight.set(giftId, task);\n"
+              "    return task;\n"
+              "  }\n"
+              "  window.__warmNftRockets = function () {\n"
+              "    ensureLottieLib(() => { NFT_GIFTS.forEach((g) => loadNftJson(g.id)); });\n"
+              "  };\n"
+              "  function mountLockedGift(el, gift) {\n"
+              "    if (mountedGiftId === gift.id && activeAnim) return;\n"
+              "    mountedGiftId = gift.id;\n"
+              "    ensureLottieLib(() => {\n"
+              "      loadNftJson(gift.id).then((animData) => {\n"
+              "        if (!flightGift || flightGift.id !== gift.id || !animData || !window.lottie) return;\n"
+              "        if (activeAnim) { try { activeAnim.destroy(); } catch (_) {} activeAnim = null; }\n"
+              '        el.innerHTML = "";\n'
+              "        activeAnim = window.lottie.loadAnimation({\n"
+              "          container: el,\n"
+              '          renderer: "svg",\n'
+              "          loop: true,\n"
+              "          autoplay: true,\n"
+              "          animationData: JSON.parse(JSON.stringify(animData)),\n"
+              '          rendererSettings: { preserveAspectRatio: "xMidYMid meet", clearCanvas: true }\n'
+              "        });\n"
+              '        const svg = el.querySelector("svg");\n'
+              '        if (svg) svg.style.background = "transparent";\n'
+              "      });\n"
+              "    });\n"
+              "  }\n"
+              "  window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {\n"
+              '    const stage = document.querySelector(".c8-stage");\n'
+              "    if (!stage) return;\n"
+              '    let el = document.getElementById("c8-nft-rocket");\n'
+              "    if (!el) {\n"
+              '      el = document.createElement("div");\n'
+              '      el.id = "c8-nft-rocket";\n'
+              "      stage.appendChild(el);\n"
+              "    }\n"
+              "    if (!visible) {\n"
+              '      el.style.opacity = "0";\n'
+              "      flightGift = null;\n"
+              "      flightRoundId = null;\n"
+              "      return;\n"
+              "    }\n"
+              "    if (!flightGift) {\n"
+              "      flightRoundId = Math.abs(Math.floor(Number(idxSeed) || 0));\n"
+              "      flightGift = NFT_GIFTS[flightRoundId % NFT_GIFTS.length];\n"
+              "      mountLockedGift(el, flightGift);\n"
+              "    }\n"
+              "    const sz = flightGift.size || 126;\n"
+              "    if (el.dataset.sz !== String(sz)) {\n"
+              "      el.dataset.sz = String(sz);\n"
+              '      el.style.width = sz + "px";\n'
+              '      el.style.height = sz + "px";\n'
+              "    }\n"
+              '    el.style.opacity = "1";\n'
+              "    const rot = tangentAng - flightGift.baseTilt;\n"
+              "    el.style.transform =\n"
+              '      "translate3d(" + (x - sz / 2).toFixed(1) + "px," +\n'
+              '      (y - sz / 2).toFixed(1) + "px,0) rotate(" +\n'
+              '      rot.toFixed(4) + "rad)";\n'
+              "  };\n"
+              "  const _origOpenCrashNft = window.openCrash;\n"
+              '  if (typeof _origOpenCrashNft === "function") {\n'
+              "    window.openCrash = function () {\n"
+              "      const out = _origOpenCrashNft.apply(this, arguments);\n"
+              "      if (window.__warmNftRockets) window.__warmNftRockets();\n"
+              "      return out;\n"
+              "    };\n"
+              "  }\n"
+              "})();\n"
+              "/* @V802:CRASH:JS:END */"
+          )
+          h = h[:old_v802.start()] + new_v802 + h[old_v802.end():]
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -268,13 +344,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1026 applied ({len(scripts)} inline scripts verified)")
+          print(f"OK | v1028 applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1026
+      - name: Commit v1028
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(crash,settings,menu): v1026 strip circled UI, lock rocket, sync leaderboard privacy, + topup, haptic, 0.01x steps"
+          git diff --cached --quiet || git commit -m "fix(crash,nft,haptics): v1028 prewarm & lock single NFT rocket per flight, restore haptic test, top bar, live payout, 1.01x start"
           git push
