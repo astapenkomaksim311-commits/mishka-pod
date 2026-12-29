@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1016 (strip legacy DOM #bet-modal, #cr-cvwrap, #runner-hud, #game-over, Wave 2)
+      - name: Apply v1017 (strip legacy #menu markup and __p273 HTMLInputElement.prototype.value hook)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,54 +39,28 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Remove legacy hidden Crash inner elements and #bet-modal
+          # 1. Remove legacy hidden children inside #menu
           h = sub_once(
               h,
-              r'<div id="crash-screen" class="modal">.*?\n</div>\n\n<div id="bet-modal">.*?\n</div>',
-              '<div id="crash-screen" class="modal">\n  <button class="close-modal" onclick="exitCrash()">✕</button>\n</div>',
-              "legacy #crash-screen children and #bet-modal",
+              r'<div id="menu">\n  <h1>🐻 Mishka</h1>.*?\n</div>',
+              '<div id="menu"></div>',
+              "legacy #menu inner markup",
           )
 
-          # 2. Remove legacy #runner-hud and #game-over
+          # 2. Remove redundant CSS rules hiding legacy #menu children
           h = sub_once(
               h,
-              r'<div id="runner-hud">.*?\n</div>\n<div id="game-over">.*?\n</div>\n',
+              r"#menu > h1,\n#menu > \.tagline,\n#menu > \.rec-line,\n#menu > button,\n#menu > \.btn-row \{\n  display: none !important;\n\}\n",
               "",
-              "legacy #runner-hud and #game-over",
+              "V600 legacy #menu hide CSS",
           )
 
-          # 3. Null-guard base script references to removed legacy elements
+          # 3. Remove global HTMLInputElement.prototype.value setter hook in __p273
           h = sub_once(
               h,
-              r"const ccv=\$\('cr-canvas'\),cctx=ccv\.getContext\('2d'\);",
-              "const ccv=$('cr-canvas')||document.createElement('canvas'),cctx=ccv.getContext('2d');",
-              "null-guard ccv",
-          )
-          h = sub_once(
-              h,
-              r"const betInput=\$\('bet-input'\);\nbetInput\.addEventListener\('change',\(\)=>\{",
-              "const betInput=$('bet-input');\nif(betInput)betInput.addEventListener('change',()=>{",
-              "null-guard betInput",
-          )
-          h = sub_once(
-              h,
-              r"\$\('runner-hud'\)\.style\.display='none';",
-              "if($('runner-hud'))$('runner-hud').style.display='none';",
-              "null-guard runner-hud init",
-          )
-
-          # 4. Remove superseded Wave 2 quests block and __qLock280 innerHTML hook
-          h = sub_once(
-              h,
-              r"<!-- ===== MISHKA UPGRADES · ВОЛНА 2 · ЗАДАНИЯ ===== -->.*?<!-- ===== /MISHKA UPGRADES · ВОЛНА 2 ===== -->\n?",
-              "",
-              "legacy Wave 2 quests block",
-          )
-          h = sub_once(
-              h,
-              r"<script>\n\(function\(\)\{\n  if \(window\.__qLock280\) return;.*?</script>\n?",
-              "",
-              "legacy __qLock280 innerHTML hook",
+              r"/\* 1\. Блокируем запись битой строки без слэша \(из Пакета 264\) прямо на уровне свойства \.value \*/.*?  \}\);\n\}\n",
+              "/* v1017: global HTMLInputElement.prototype.value hook removed */\n",
+              "__p273 HTMLInputElement.prototype.value hook",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -103,13 +77,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1016 applied, verified {len(scripts)} inline scripts")
+          print(f"OK | v1017 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1016
+      - name: Commit v1017
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "chore(cleanup): v1016 remove legacy #bet-modal, #cr-cvwrap, #runner-hud, #game-over, Wave 2"
+          git diff --cached --quiet || git commit -m "chore(cleanup): v1017 strip legacy #menu markup and __p273 input value hook"
           git push
