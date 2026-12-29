@@ -1939,7 +1939,7 @@ c.innerHTML+=`<div class="card"><div style="font-size:26px">⭐</div>
 <button class="card-btn" style="background:#f39c12;color:#000" onclick="doTopup(${n})">Купить</button></div>`});
 $('topup').style.display='flex'}
 async function doTopup(n){
-if(n<10||n>200){tg.showAlert('Можно от 10 до 200 ⭐ за раз');haptic('heavy');return}
+if(n<1||n>500){tg.showAlert('Можно от 1 до 500 ⭐ за раз');haptic('heavy');return}
 const r=await apiPost('/api/topup',{initData:tg.initData||'',stars:n});
 if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);
 toast('⭐ После оплаты звёзды зачислятся автоматически');
@@ -2041,8 +2041,8 @@ c.innerHTML+=`<div class="card"><div class="card-info">${who}${un?` <span style=
 <span style="font-size:11px;color:#8aa">${what} · ID ${escH(String(q.uid||''))}</span></div>
 ${q.username?`<button class="card-btn" style="background:#2f7fd4" onclick="openChat('${un}')">💬</button>`:''}
 ${btns}</div>`})}
-async function autoGift(id){await apiPost('/api/requests/done',{id:id,mode:'auto'});sfx('click');toast('🎁 Подарок выдан игроку автоматически');fetchRequests(true)}
-async function doneReq(id,cancel){await apiPost('/api/requests/done',{id:id,cancel:!!cancel});sfx('click');toast(cancel?'✕ Отклонено — игроку придёт уведомление':'✓ Принято — игроку придёт уведомление');fetchRequests(true)}
+async function autoGift(id){await apiPost('/api/requests/done',{initData:(tg&&tg.initData)||'',id:id,mode:'auto'});sfx('click');toast('🎁 Подарок выдан игроку автоматически');fetchRequests(true)}
+async function doneReq(id,cancel){await apiPost('/api/requests/done',{initData:(tg&&tg.initData)||'',id:id,cancel:!!cancel});sfx('click');toast(cancel?'✕ Отклонено — игроку придёт уведомление':'✓ Принято — игроку придёт уведомление');fetchRequests(true)}
 function renderAdmin(){sfx('click');fetchRequests(true);$('admin').style.display='flex'}
 
 // ===== ЛИДЕРЫ =====
@@ -2208,7 +2208,7 @@ else{const er=r&&r.error;
 toast(er==='range'?'Ставка от 10 до 500 ⭐':(er==='stars'?'Не хватает звёзд (сервер)':(er==='closed'?'Раунд закрыт':(er==='already'?'Ты уже в раунде':(er==='full'?'Раунд полон':'Сервер недоступен')))),true);haptic('heavy')}}
 async function arCancel(){sfx('click');
 const r=await apiPost('/api/arena/cancel',{initData:tg.initData||''});
-if(r&&r.ok){toast('✕ Ставка отменена — звёзды вернулись');sfx('tick');arPoll(true)}
+if(r&&r.ok){if(r.stars!=null){state.stars=r.stars;saveState();}toast('✕ Ставка отменена — звёзды вернулись');sfx('tick');arPoll(true)}
 else{const er=r&&r.error;
 toast(er==='closed'?'Раунд уже разыгрывается — отменить нельзя':(er==='nobet'?'У тебя нет ставки в этом раунде':'Сервер недоступен'),true);haptic('heavy')}}
 
@@ -3032,7 +3032,7 @@ for(let d=0;d<3;d++)h+='<button class="tw-door tw-demo" onclick="toast(\'Сна�
 h+='</div>';
 for(let i=2;i<=TOWER_FLOORS;i++)h+=`<div class="tw-floor" data-floor="${i}"><div class="tw-fl">${i}</div><div class="tw-door tw-locked">🔒</div><div class="tw-door tw-locked">🔒</div><div class="tw-door tw-locked">🔒</div></div>`;
 g.innerHTML=h}
-const ld=$('tw-ladder');if(ld)ld.innerHTML='<b>Лестница:</b> x2.55 → x7.65 → x22.95 → x68.85 → x206.55 → x619.65 → x1858.95 → x5576.85 → <b>джекпот x16730.55</b>';
+const ld=$('tw-ladder');if(ld)ld.innerHTML='<b>Лестница:</b> x2.55 → x7.65 → x22.95 → x68.85 → x206.55 → x619.65 → x1858.95 → x5576.85 → <b>джекпот x16730.55 (макс. 250 000 ⭐)</b>';
 const info=$('tw-info');if(info)info.innerText='Сделай ставку и выбери дверь на 1-м этаже';
 const cw=$('tw-cash');if(cw){cw.disabled=true;cw.style.display='none'}
 const st=$('tw-start');if(st){st.disabled=false;st.innerText='Играть 🎄'}
@@ -9346,7 +9346,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         if (wh) { wh.classList.remove('flash-win', 'flash-miss'); void wh.offsetWidth; wh.classList.add(d.win ? 'flash-win' : 'flash-miss'); setTimeout(() => wh.classList.remove('flash-win', 'flash-miss'), 900); }
         if (fairEl && d.hash && d.seed) {
           fairEl.textContent = 'SHA-256: ' + String(d.hash).slice(0, 14) + '… · seed: ' + String(d.seed).slice(0, 14) + '…';
-          if (d.canonical && String(d.hash).length === 64 && String(d.seed).length === 32) v829VerifyHmac(d.seed, d.canonical, d.roll).then((okH) => { if (okH === true) fairEl.textContent += ' · HMAC ✓'; });
+          if (d.canonical && String(d.hash).length === 64 && String(d.seed).length === 32 && window.crypto && crypto.subtle) { crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.seed)).then((sb) => { const sh = Array.from(new Uint8Array(sb)).map((x) => x.toString(16).padStart(2, '0')).join(''); if (sh === d.hash) return v829VerifyHmac(d.seed, d.canonical, d.roll); return false; }).then((okH) => { if (okH === true) fairEl.textContent += ' · SHA256+HMAC ✓'; }); }
         }
         render();
         renderInv();
@@ -11856,8 +11856,8 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V990:FIX:END -->
-<!-- @V991:FIX:START -->
-<style id="v991-fix-css">
+<!-- @V992:FIX:START -->
+<style id="v992-fix-css">
 :root{--v991-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
 #menu{padding-top:calc(10px + var(--v991-top))!important}
 #v827-top,#v850-top,#v900-top{padding-top:calc(10px + var(--v991-top))!important}
@@ -11866,11 +11866,11 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 #v824-bar{padding-top:calc(6px + var(--v991-top))!important}
 .close-modal{top:calc(12px + var(--v991-top))!important}
 </style>
-<script id="v991-fix-js">
+<script id="v992-fix-js">
 (() => {
   "use strict";
-  if (window.__v991Ready) return;
-  window.__v991Ready = 1;
+  if (window.__v992Ready) return;
+  window.__v992Ready = 1;
 
   function readCfg() {
     let raw = {};
@@ -11889,7 +11889,47 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
     };
   }
 
+  document.addEventListener('click', (e) => {
+    const eye = e.target && e.target.closest ? e.target.closest('#v960-eye-btn') : null;
+    if (!eye) return;
+    setTimeout(() => {
+      try {
+        const hidden = localStorage.getItem('m260HideBal') === '1';
+        const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};
+        raw.hideBal = hidden;
+        localStorage.setItem('mishkaPrefsV7', JSON.stringify(raw));
+        if (window.tg && window.tg.initData && typeof apiPost === 'function') {
+          apiPost('/api/sync', {
+            initData: window.tg.initData,
+            best: (typeof state !== 'undefined' && state && state.best) || 0,
+            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',
+            hideNick: Boolean(raw.hideNick),
+            hideBal: hidden
+          });
+        }
+        enforceModesState();
+      } catch (_) {}
+    }, 10);
+  }, true);
+
+  try {
+    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+    if (hf && !hf.__v992Wrapped) {
+      hf.__v992Wrapped = 1;
+      ['impactOccurred', 'notificationOccurred', 'selectionChanged'].forEach((m) => {
+        if (typeof hf[m] === 'function') {
+          const orig = hf[m].bind(hf);
+          hf[m] = function () {
+            if (!readCfg().haptics) return;
+            return orig.apply(hf, arguments);
+          };
+        }
+      });
+    }
+  } catch (_) {}
+
   let locking = false;
+  let sharedObserver = null;
   function setTextSafe(el, txt) {
     if (el && el.textContent !== txt) el.textContent = txt;
   }
@@ -11931,12 +11971,14 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 
   function watchModeBalances() {
     if (typeof MutationObserver === 'undefined') return;
-    const obs = new MutationObserver(() => enforceModesState());
+    if (!sharedObserver) {
+      sharedObserver = new MutationObserver(() => enforceModesState());
+    }
     ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val', 'v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el && !el.dataset.v991Obs) {
-        el.dataset.v991Obs = '1';
-        obs.observe(el, { childList: true, characterData: true, subtree: true });
+      if (el && !el.dataset.v992Obs) {
+        el.dataset.v992Obs = '1';
+        sharedObserver.observe(el, { childList: true, characterData: true, subtree: true });
       }
     });
   }
@@ -11967,6 +12009,6 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
   enforceModesState();
 })();
 </script>
-<!-- @V991:FIX:END -->
+<!-- @V992:FIX:END -->
 </body>
 </html>

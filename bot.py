@@ -9,7 +9,7 @@ import telebot
 import json
 import os
 import math
-from decimal import Decimal, ROUND_FLOOR
+from decimal import Decimal, ROUND_FLOOR, ROUND_HALF_UP
 import time
 import random
 import secrets
@@ -172,7 +172,7 @@ def _inv_pop_item(player_rec, item_uid="", gid="", index=None):
             if it["uid"] == str(item_uid):
                 picked_idx = i
                 break
-    if picked_idx < 0 and index is not None:
+    if picked_idx < 0 and not item_uid and index is not None:
         try:
             idx_int = int(index)
             if 0 <= idx_int < len(norm) and (not gid or norm[idx_int]["gid"] == str(gid)):
@@ -845,13 +845,9 @@ def load_all():
     SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
     PROMOS = load_json(PROMOS_FILE, {})
     WD_HISTORY = load_json(WD_HISTORY_FILE, [])
-    _ch = False
-    if "MISHKAMAX" not in PROMOS:
-        PROMOS["MISHKAMAX"] = {"uses": 1, "used": [], "reward": 100}
-        PROMOS["MOONBOOST26"] = {"uses": 1, "used": [], "reward": 100}
-        PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 100}
-        _ch = True
-    if _ch:
+    if not PROMOS:
+        for _pk in ("MISHKAMAX", "MOONBOOST26", "BEARPOWER"):
+            PROMOS.setdefault(_pk, {"uses": 1, "used": [], "reward": 100})
         save_json(PROMOS_FILE, PROMOS)
     reset = load_json(RESET_FILE, {"zeroed2": False})  # v807: reset check
     if not reset.get("zeroed2"):
@@ -1278,7 +1274,7 @@ def cr_mult_from_t(t):
     m = math.exp(CRASH_SPEED_K * s)
     if m >= 25.0:
         return 25.0
-    return round(m, 2)  # v807: sync round with client
+    return float(Decimal(str(m)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 def cr_fly_ms(m):
     if m <= 1.01:
@@ -1378,7 +1374,7 @@ def cr_settle_auto(idx, ms):
                 if win >= FEED_MIN_WIN:
                     fed.append((uid, b.get("name") or "Игрок", int(b["amt"]), mx, int(win)))
         if changed:
-            save_players()
+            save_players(immediate=True)
     for u, nm, amt, mx2, wn in fed:
         cap_x = f"×{cr_mult_of(idx):.2f}".replace(".", ",")
         feed_win("🚀 <b>Краш</b>", u, nm, amt, mx2, wn, img="crash",
@@ -1740,7 +1736,7 @@ def grant_to(uid, kind, n):
                 p.setdefault("skins", []).append(n)
         elif kind == "gift":
             _inv_add_item(p, n)
-        save_players()
+        save_players(immediate=True)
         return True
 
 
@@ -1780,10 +1776,12 @@ def notify_admin_request(req):
         else:
             gift = esc(req.get("gift", "?"))
             stars = req.get("stars", 0)
+            _rid_cb = str(req.get("id") or "")
+            _sfx_cb = f"{uid}_{_rid_cb}" if len(f"gft_auto_{uid}_{_rid_cb}".encode("utf-8")) <= 64 else uid
             markup.add(
-                InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"gft_auto_{uid}"),
-                InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{uid}"),
-                InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{uid}"))
+                InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"gft_auto_{_sfx_cb}"),
+                InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{_sfx_cb}"),
+                InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{_sfx_cb}"))
             bot.send_message(ADMIN_ID,
                              f"🔔🔔🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gift} ({stars} ⭐)\n\n"
                              f"👉 Жми «Подарить автоматически», чтобы бот сам выдал подарок.",
@@ -1994,10 +1992,11 @@ def cb_requests(c):
             bot.answer_callback_query(c.id)
             return
         if d.startswith("gft_auto_"):
-            parts = d.split("_")
+            parts = d.split("_", 3)
             uid = parts[2]
+            target_rid = parts[3] if len(parts) > 3 else ""
             with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "gift"]
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "gift" and (not target_rid or r.get("id") == target_rid)]
             for rid in rids:
                 req = next((r for r in REQUESTS if r.get("id") == rid), None)
                 if req:
@@ -2056,10 +2055,11 @@ def cb_requests(c):
                 except Exception:
                     pass
         else:
-            parts = d.split("_")
+            parts = d.split("_", 3)
             uid = parts[2]
+            target_rid = parts[3] if len(parts) > 3 else ""
             with LOCK:
-                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
+                _removed_gifts = [dict(r) for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy") and (not target_rid or r.get("id") == target_rid)]
                 rids = [r["id"] for r in _removed_gifts]
             for rid in rids:
                 _greq = next((r for r in _removed_gifts if r.get("id") == rid), None)
@@ -2126,7 +2126,7 @@ def arena_draw(r):
         if h < acc:
             winner = pl
             break
-    win = int(total * (1 - ARENA_FEE))
+    win = total if len(r["players"]) < 2 else max(winner["stake"], _money_mul(total, 1.0 - ARENA_FEE))
     mx = round(win / max(1, winner["stake"]), 2)
     grant_to(winner["uid"], "stars", win)
     if len(r["players"]) >= 2:
@@ -2353,13 +2353,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
             else:
-                html_path = getattr(ApiHandler, "_cached_html_path", "")
-                if html_path and os.path.isfile(html_path):
-                    mt = os.path.getmtime(html_path)
-                    if mt != getattr(ApiHandler, "_cached_html_mtime", 0):
-                        with open(html_path, "rb") as f:
+                _base_dir = os.path.dirname(os.path.abspath(__file__))
+                _live_cands = [p for p in (os.path.join(_base_dir, 'index.html'), '/data/index.html') if os.path.isfile(p)]
+                if _live_cands:
+                    _newest = max(_live_cands, key=os.path.getmtime)
+                    _mt = os.path.getmtime(_newest)
+                    if _newest != getattr(ApiHandler, '_cached_html_path', '') or _mt != getattr(ApiHandler, '_cached_html_mtime', 0):
+                        with open(_newest, 'rb') as f:
                             ApiHandler._cached_html = f.read()
-                        ApiHandler._cached_html_mtime = mt
+                        ApiHandler._cached_html_path = _newest
+                        ApiHandler._cached_html_mtime = _mt
                 if not hasattr(ApiHandler, "_cached_html"):
                     base = os.path.dirname(os.path.abspath(__file__))
                     roots = []
@@ -2408,7 +2411,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 data = {}
 
             if self.path.startswith("/api/requests/done"):
-                user = validate_init_data(data.get("initData", ""))
+                user = validate_init_data(data.get("initData", "") or self.headers.get("X-Init-Data", ""))
                 if not user or int(user.get("id", 0)) != ADMIN_ID:
                     self._reply(403, b'{"ok": false, "error": "forbidden"}')
                     return
@@ -2797,9 +2800,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if int(me.get("stars", 0) or 0) < bet:
                         self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
+                    if not _rate_ok(f"tw_start:{uid}", 0.35) or not _claim_req_once(uid, data, "tower_start"):
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Запрос уже обработан"}, ensure_ascii=False).encode("utf-8"))
+                        return
                     me["stars"] = int(me.get("stars", 0) or 0) - bet
+                    _sync_ledger_balance(uid, me["stars"], reason="tower_start", req_id=data.get("reqId"))
                     me["ts"] = time.time()
-                    save_players()
+                    save_players(immediate=True)
                     stars = me["stars"]
                     seed = f"{uid}:{int(time.time() * 1000)}:{os.urandom(8).hex()}"
                     ghash = hashlib.sha256(seed.encode()).hexdigest()
@@ -2827,6 +2834,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     if door < 0 or door > 2:
                         self._reply(200, b'{"ok": false, "error": "bad"}')
+                        return
+                    if not _rate_ok(f"tw_pick:{uid}", 0.25) or not _claim_req_once(uid, data, "tower_pick"):
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Ход уже обработан"}, ensure_ascii=False).encode("utf-8"))
                         return
                     floor = int(g["floor"])
                     if floor >= TOWER_FLOORS:
@@ -2902,10 +2912,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                         tw_save_state()
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
+                    if not _claim_req_once(uid, data, "tower_cashout"):
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Вывод уже обработан"}, ensure_ascii=False).encode("utf-8"))
+                        return
                     me["stars"] = int(me.get("stars", 0) or 0) + win
+                    _sync_ledger_balance(uid, me["stars"], reason="tower_cashout", req_id=data.get("reqId"))
                     me["ts"] = time.time()
                     pname = me.get("name") or "Игрок"
-                    save_players()
+                    save_players(immediate=True)
                     stars = me["stars"]
                     qprog(uid, "tower", 1)
                     _pass_add_xp(uid, min(tbet * 0.5, tbet * 0.12 * tfloor))
@@ -2982,9 +2996,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if r and len(r["players"]) >= ARENA_MAXP:
                         self._reply(200, b'{"ok": false, "error": "full"}')
                         return
+                    if not _rate_ok(f"ar_bet:{uid}", 0.35) or not _claim_req_once(uid, data, "arena_bet"):
+                        self._reply(200, json.dumps({"ok": False, "error": "duplicate", "message": "Ставка уже обработана"}, ensure_ascii=False).encode("utf-8"))
+                        return
                     me["stars"] = int(me.get("stars", 0) or 0) - stake
+                    _sync_ledger_balance(uid, me["stars"], reason="arena_bet", req_id=data.get("reqId"))
                     me["ts"] = time.time()
-                    save_players()
+                    save_players(immediate=True)
                     stars = me["stars"]
                     if not r:
                         r = arena_round_new()
@@ -3011,12 +3029,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     r["players"].remove(pl)
                     me = PLAYERS.get(uid)
+                    ar_stars_out = None
                     if me:
                         me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]
-                        save_players()
+                        _sync_ledger_balance(uid, me["stars"], reason="arena_cancel")
+                        ar_stars_out = me["stars"]
+                        save_players(immediate=True)
                     if not r["players"]:
                         ARENA["round"] = None
-                self._reply(200, b'{"ok": true}')
+                self._reply(200, json.dumps({"ok": True, "stars": ar_stars_out}).encode("utf-8"))
 
             elif self.path.startswith("/api/case/catalog"):
                 cat = {}
@@ -3123,7 +3144,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                             me["caseNonce"] = nonce
                             canonical = f"case_v850:{uid}:{tier}:{nonce}:{cseed}"
                             rv = int(hmac.new(seed.encode(), canonical.encode(), hashlib.sha256).hexdigest()[:12], 16) / float(0x1000000000000)
-                            val = _case_pick_from_roll(tier, rv)
+                            raw_val = _case_pick_from_roll(tier, rv)
+                            val = raw_val
                             pity_hit = False
                             if pity_cur >= 9 and val < unit_price:
                                 val = int(unit_price)
@@ -3142,7 +3164,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                             st_c["bestDrop"] = max(st_c["bestDrop"], int(val))
                             drops.append(int(val))
                             strips.append(_case_make_strip(tier, val, 28, 38))
-                            pf = {"nonce": nonce, "tier": tier, "price": int(unit_price), "win": int(val), "roll": round(rv, 6), "hash": ghash, "seed": seed, "canonical": canonical, "pity": pity_hit}
+                            pf = {"nonce": nonce, "tier": tier, "price": int(unit_price), "rawWin": int(raw_val), "win": int(val), "roll": round(rv, 6), "hash": ghash, "seed": seed, "canonical": canonical, "pity": pity_hit}
                             proofs.append(pf)
                             ch.insert(0, pf)
                         pity_map[tier] = pity_cur
@@ -3150,6 +3172,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         me["caseHist"] = ch[:40]
                         next_commit = hashlib.sha256(me["casePendingSeed"].encode()).hexdigest()
                         me["stars"] = _snap_stars - total_cost + total_win
+                        _sync_ledger_balance(uid, me["stars"], reason="case_open", req_id=data.get("reqId"))
                         me["ts"] = time.time()
                         save_players(immediate=True)
                         stars = me["stars"]
@@ -3191,6 +3214,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                 for _ok in list(_cmap.keys())[:-12]:
                                     _cmap.pop(_ok, None)
                             _mp["caseLastByReq"] = _cmap
+                            save_players(immediate=True)
                 self._reply(200, json.dumps(_c_resp, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/upgrade/catalog"):
                 self._reply(200, json.dumps({"ok": True, "version": "v833", "min": UPG_MIN, "max": UPG_MAX, "maxRatio": 0.75, "edge": UPG_EDGE, "houseEdge": round(1.0 - UPG_EDGE, 4), "gifts": UPGRADE_GIFTS, "serverTime": int(time.time() * 1000)}, ensure_ascii=False).encode("utf-8"))
@@ -3341,6 +3365,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         win = roll < chance
                         mult_val = round(g["price"] / float(total_stake), 2)
                         me["stars"] = _snap_stars - extra_stars
+                        _sync_ledger_balance(uid, me["stars"], reason="upgrade_roll", req_id=data.get("reqId"))
                         won_item = _inv_add_item(me, gid) if win else None
                         me["inv"] = _inv_norm_list(me.get("inv", []))
                         inv_out = list(me["inv"])
@@ -3403,6 +3428,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                 for _ok in list(_lmap.keys())[:-12]:
                                     _lmap.pop(_ok, None)
                             _mp["upgLastByReq"] = _lmap
+                            save_players(immediate=True)
                 self._reply(200, json.dumps(_roll_resp, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/inv/sell"):
                 user = validate_init_data(data.get("initData", ""))
@@ -3464,7 +3490,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     for k, t in tot.items():
                         p = PLAYERS.get(k)
                         if p:
-                            if p.get("username"):
+                            if p.get("hideNick"):
+                                t["name"] = "Стример"
+                            elif p.get("username"):
                                 t["name"] = "@" + p["username"]
                             t["avatar"] = p.get("avatar", "snow")
                 top = sorted(tot.values(), key=lambda t: -t["total"])[:10]
@@ -3596,6 +3624,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         win_roll = mine > bots
                         win = _money_mul(bet, DICE_PAYOUT) if win_roll else 0
                         me["stars"] = _snap_stars - bet + win
+                        _sync_ledger_balance(uid, me["stars"], reason="dice_roll", req_id=data.get("reqId"))
                         me["ts"] = time.time()
                         st_d = _dice_stats_norm(me)
                         st_d["rolls"] += 1
@@ -3688,6 +3717,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                 for _ok in list(_dmap.keys())[:-16]:
                                     _dmap.pop(_ok, None)
                             _mp["diceLastByReq"] = _dmap
+                            save_players(immediate=True)
                 self._reply(200, json.dumps(_d_resp, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/pass/state"):
                 user = validate_init_data(data.get("initData", ""))
@@ -3887,7 +3917,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     for pid, p in PLAYERS.items():
                         if str(p.get("refBy") or "") == uid:
                             friends.append({
-                                "name": p.get("name") or "Игрок",
+                                "name": "Стример" if p.get("hideNick") else (p.get("name") or "Игрок"),
                                 "avatar": p.get("avatar") or "snow",
                                 "lvl": player_level(p),
                             })
@@ -4021,7 +4051,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 ms = int(time.time() * 1000)
                 cur, _start = cr_anchor(ms)
                 with LOCK:
-                    for k in [k for k in CRASH_BETS if k < cur]:
+                    for k in [k for k in CRASH_BETS if k < cur - 4]:
                         CRASH_BETS.pop(k, None)
                 self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
 
@@ -4128,10 +4158,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not b or not me:
                         self._reply(200, json.dumps({"ok": False, "error": "nobet", "message": "Нет активной ставки в раунде"}, ensure_ascii=False).encode("utf-8"))
                         return
-                    if seen >= 1.0:
-                        mx = min(seen, m)
-                    else:
-                        mx = m
+                    mx = m
                     win = _money_mul(b["amt"], mx)
                     me["stars"] = int(me.get("stars", 0) or 0) + win
                     me["ts"] = time.time()
@@ -4167,6 +4194,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                 for _ok in list(_cm.keys())[:-12]:
                                     _cm.pop(_ok, None)
                             _mp["crashLastCash"] = _cm
+                            save_players(immediate=True)
                 self._reply(200, json.dumps(_c_resp, ensure_ascii=False).encode("utf-8"))
 
             elif self.path.startswith("/api/ach/claim"):
@@ -4270,6 +4298,18 @@ def cmd_start(message):
     reward_to_inviter = False
     with LOCK:
         is_brand_new = (uid not in PLAYERS)
+        if not is_brand_new and ref and ref.isdigit() and ref != uid and ref in PLAYERS:
+            _cur_p = PLAYERS[uid]
+            if not _cur_p.get("refBy") and not _cur_p.get("refChecked"):
+                _cur_p["refBy"] = ref
+                _cur_p["refChecked"] = True
+                _cur_p["stars"] = int(_cur_p.get("stars", 0) or 0) + REF_NEWBIE_BONUS
+                _inv_p = PLAYERS[ref]
+                _inv_p["stars"] = int(_inv_p.get("stars", 0) or 0) + REF_JOIN_BONUS
+                _inv_p["refCount"] = int(_inv_p.get("refCount", 0) or 0) + 1
+                _inv_p["refEarned"] = round(float(_inv_p.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)
+                reward_to_inviter = True
+                save_players(immediate=True)
         if is_brand_new:
             PLAYERS[uid] = {
                 "id": uid,
@@ -4459,29 +4499,29 @@ def qprog(uid, kind, val=1, mode="inc"):
         uid = str(uid)
         with LOCK:
             st = _quests_today(uid)
-        changed = False
-        for q in st["qs"]:
-            if q["done"] or q["kind"] != kind:
-                continue
-            newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))
-            if newv > q["prog"]:
-                q["prog"] = newv
-                changed = True
-            if q["prog"] >= q["goal"]:
-                q["done"] = True
-                changed = True
-                p = PLAYERS.get(uid)
-                if p:
-                    p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]
-                    p["ts"] = time.time()
-        if changed:
-            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):
-                st["bonus"] = True
-                p = PLAYERS.get(uid)
-                if p:
-                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS
-            _quests_save(uid, st)
-            save_players()
+            changed = False
+            for q in st["qs"]:
+                if q["done"] or q["kind"] != kind:
+                    continue
+                newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))
+                if newv > q["prog"]:
+                    q["prog"] = newv
+                    changed = True
+                if q["prog"] >= q["goal"]:
+                    q["done"] = True
+                    changed = True
+                    p = PLAYERS.get(uid)
+                    if p:
+                        p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]
+                        p["ts"] = time.time()
+            if changed:
+                if all(q["done"] for q in st["qs"]) and not st.get("bonus"):
+                    st["bonus"] = True
+                    p = PLAYERS.get(uid)
+                    if p:
+                        p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS
+                _quests_save(uid, st)
+                save_players(immediate=True)
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
@@ -4542,7 +4582,7 @@ DICE_V900_TERMS = ["динамика", "ровность", "предсказуе
 DICE_MIN = 1
 DICE_MAX = 100
 DICE_PAYOUT = 2.0
-DICE_WIN_CHANCE = 0.48
+DICE_WIN_CHANCE = 0.50
 # ===== MISHKA PASS (ПАСС РОЯЛЬ) =====
 PASS_PRICE = 150
 PASS_STEP_XP = 100
@@ -4825,20 +4865,7 @@ def cmd_sendall(message):
         )
         return
 
-    _sig_raw = f"{message.message_id}:{src_chat_id}:{src_msg_id}:{text_body}:{only_new}"
-    _sig = hashlib.sha256(_sig_raw.encode('utf-8')).hexdigest()
-    _now_bc = time.time()
-    _prev_bc = load_json(BC_DEDUP_FILE, {})
-    if not isinstance(_prev_bc, dict):
-        _prev_bc = {}
-    _last_ts = float(_prev_bc.get(_sig, 0) or 0)
-    if _now_bc - _last_ts < 60.0:
-        with _BC_LOCK:
-            _BC_RUNNING = False
-        return
-    _prev_bc = {k: v for k, v in _prev_bc.items() if _now_bc - float(v or 0) < 300.0}
-    _prev_bc[_sig] = _now_bc
-    save_json(BC_DEDUP_FILE, _prev_bc)
+    # unified dedup check handled under flock below
 
     import fcntl as _bc_fcntl
     os.makedirs('/data', exist_ok=True)
@@ -4854,6 +4881,7 @@ def cmd_sendall(message):
         if _now_ts - float(_ded.get(_content_sig, 0) or 0) < 180.0:
             with _BC_LOCK:
                 _BC_RUNNING = False
+            bot.send_message(message.chat.id, "⏳ Такая же рассылка уже запускалась менее 3 минут назад.")
             return
         _ded = {k: v for k, v in _ded.items() if _now_ts - float(v or 0) < 600.0}
         _ded[_content_sig] = _now_ts
