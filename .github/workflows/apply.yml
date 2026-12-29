@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1025 (copy actual SHA-256 commit hash in #v1024-copy-last)
+      - name: Apply v1026 (Crash cleanup, fixed NFT rocket, leaderboard privacy, + button, haptic, smooth 0.01x)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,37 +39,220 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          h = replace_once(
+          # 1. Remove circled Crash elements: 10%/25%/50%/MAX row, "Подробнее", "Мои ставки" tab, "<2× подряд" badge
+          h = re.sub(
+              r"    if \(!document\.getElementById\(\"v1024-pcts\"\)\) \{.*?      else panel\.insertBefore\(row, cta\);\n    \}\n",
+              "",
               h,
-              "  function renderStrip() {\n"
-              '    const strip = document.getElementById("c8-strip");\n'
-              "    if (!strip) return;",
-              "  function renderStrip() {\n"
-              "    window.__c8LastHistItem = histItems.length ? histItems[0] : null;\n"
-              '    const strip = document.getElementById("c8-strip");\n'
-              "    if (!strip) return;",
-              "expose latest histItem on window.__c8LastHistItem",
+              count=1,
+              flags=re.S,
+          )
+          h = re.sub(
+              r"      const bank = document\.getElementById\(\"c841-bank\"\);.*?        if \(lb\.textContent !== want\) lb\.textContent = want;\n      \}\n",
+              "",
+              h,
+              count=1,
+              flags=re.S,
           )
 
-          old_copy = (
-              '      cb.onclick = () => {\n'
-              '        const topPill = document.querySelector("#c8-strip .c8-pill");\n'
-              '        const statTxt = (document.getElementById("c840-strip-stat") || {}).textContent || "";\n'
-              '        const out = (topPill ? topPill.textContent : "—") + (statTxt ? " · " + statTxt : "");\n'
-              "        try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}\n"
-              "      };"
+          # 2. Remove circled Settings sections ("МЕНЮ И ЛЕНТА ПОБЕД", "СЕРВЕР И ОБСЛУЖИВАНИЕ") and "Тест вибрации" button
+          h = replace_once(
+              h,
+              '        \'<div class="v980-seg c2">\' +\n'
+              '          \'<button id="v980-test-sfx" class="v980-act" type="button">🔔 Тест звука</button>\' +\n'
+              '          \'<button id="v980-test-hap" class="v980-act" type="button">📳 Тест вибрации</button>\' +\n'
+              "        '</div>' +",
+              '        \'<button id="v980-test-sfx" class="v980-act" style="width:100%" type="button">🔔 Тест звука</button>\' +',
+              "remove #v980-test-hap button",
           )
-          new_copy = (
-              '      cb.onclick = () => {\n'
-              '        const last = window.__c8LastHistItem || null;\n'
-              '        const topPill = document.querySelector("#c8-strip .c8-pill");\n'
-              '        const multTxt = last && last.mult != null ? (Number(last.mult).toFixed(2) + "×") : (topPill ? topPill.textContent : "—");\n'
-              '        const hashTxt = (last && last.commit) ? String(last.commit) : "";\n'
-              '        const out = (last && last.idx != null ? ("#" + last.idx + " ") : "") + multTxt + (hashTxt ? (" · SHA-256: " + hashTxt) : "");\n'
-              "        try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}\n"
-              "      };"
+          h = re.sub(
+              r"      '<div class=\"v980-sec\">Меню и лента побед</div>'.*?      '</div>';\n\n    syncControls\(\);",
+              "      '';\n\n    syncControls();",
+              h,
+              count=1,
+              flags=re.S,
           )
-          h = replace_once(h, old_copy, new_copy, "copy full SHA-256 commit in #v1024-copy-last")
+          h = replace_once(
+              h,
+              "    document.getElementById('v980-test-hap').onclick = () => {\n"
+              "      if (!cfg.haptics) { if (typeof toast === 'function') toast('Вибрация выключена', true); return; }\n"
+              "      try { if (typeof haptic === 'function') haptic('success'); } catch (_) {}\n"
+              "    };",
+              "    const _th = document.getElementById('v980-test-hap');\n"
+              "    if (_th) _th.onclick = () => { if (window.__v1026PulseHaptic) window.__v1026PulseHaptic(); };",
+              "null-guard removed #v980-test-hap handler",
+          )
+          for btn_id in ("v980-sw-big", "v980-sw-red", "v980-btn-sync", "v980-btn-feed"):
+              h = replace_once(
+                  h,
+                  f"document.getElementById('{btn_id}').onclick =",
+                  f"if (document.getElementById('{btn_id}')) document.getElementById('{btn_id}').onclick =",
+                  f"null-guard #{btn_id}",
+              )
+          h = replace_once(
+              h,
+              "    const rstBtn = document.getElementById('v980-btn-reset');\n    rstBtn.onclick =",
+              "    const rstBtn = document.getElementById('v980-btn-reset');\n    if (rstBtn) rstBtn.onclick =",
+              "null-guard #v980-btn-reset",
+          )
+
+          # 3. Guarantee real haptic pulse when enabled (Telegram WebApp HapticFeedback + navigator.vibrate fallback)
+          h = replace_once(
+              h,
+              "    document.getElementById('v980-sw-hap').onclick = () => {\n"
+              "      cfg.haptics = !cfg.haptics;\n"
+              "      saveCfg();\n"
+              "      applyAllPrefs();\n"
+              "      syncControls();\n"
+              "    };",
+              "    document.getElementById('v980-sw-hap').onclick = () => {\n"
+              "      cfg.haptics = !cfg.haptics;\n"
+              "      saveCfg();\n"
+              "      applyAllPrefs();\n"
+              "      syncControls();\n"
+              "      if (cfg.haptics && window.__v1026PulseHaptic) window.__v1026PulseHaptic();\n"
+              "    };",
+              "pulse haptic on toggle enable",
+          )
+
+          # 4. Refresh Leaderboard immediately after privacy toggle (hideNick / hideBal)
+          h = replace_once(
+              h,
+              "    document.getElementById('v980-sw-nick').onclick = () => {\n"
+              "      cfg.hideNick = !cfg.hideNick;\n"
+              "      saveCfg();\n"
+              "      syncPrivacyServer();\n"
+              "      refreshAllMenu();\n"
+              "      syncControls();\n"
+              "    };\n"
+              "    document.getElementById('v980-sw-bal').onclick = () => {\n"
+              "      cfg.hideBal = !cfg.hideBal;\n"
+              "      saveCfg();\n"
+              "      syncPrivacyServer();\n"
+              "      refreshAllMenu();\n"
+              "      syncControls();\n"
+              "    };",
+              "    const _pushAndRefreshLb = async () => {\n"
+              "      try {\n"
+              "        const idata = (window.tg && window.tg.initData) || '';\n"
+              "        if (idata && typeof apiPost === 'function') {\n"
+              "          await apiPost('/api/sync', {\n"
+              "            initData: idata,\n"
+              "            best: (typeof state !== 'undefined' && state && state.best) || 0,\n"
+              "            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',\n"
+              "            hideNick: Boolean(cfg.hideNick),\n"
+              "            hideBal: Boolean(cfg.hideBal)\n"
+              "          });\n"
+              "        }\n"
+              "      } catch (_) {}\n"
+              "      const lbM = document.getElementById('v7-lb');\n"
+              "      if (lbM && lbM.style.display === 'flex' && typeof window.openLeaderboard === 'function') {\n"
+              "        window.openLeaderboard();\n"
+              "      }\n"
+              "    };\n"
+              "    document.getElementById('v980-sw-nick').onclick = () => {\n"
+              "      cfg.hideNick = !cfg.hideNick;\n"
+              "      saveCfg();\n"
+              "      refreshAllMenu();\n"
+              "      syncControls();\n"
+              "      _pushAndRefreshLb();\n"
+              "    };\n"
+              "    document.getElementById('v980-sw-bal').onclick = () => {\n"
+              "      cfg.hideBal = !cfg.hideBal;\n"
+              "      saveCfg();\n"
+              "      refreshAllMenu();\n"
+              "      syncControls();\n"
+              "      _pushAndRefreshLb();\n"
+              "    };",
+              "await /api/sync and refresh leaderboard on privacy toggle",
+          )
+          h = replace_once(
+              h,
+              'const r = await apiGet("/api/leaderboard");',
+              'const r = await apiGet("/api/leaderboard?t=" + Date.now());',
+              "cache-bust /api/leaderboard",
+          )
+
+          # 5. Add visible "+" button right next to stars balance in main menu
+          h = replace_once(
+              h,
+              '\'<button class="v960-bal" type="button" onclick="__v960Call(\\\'topUpStars\\\',undefined,\\\'topup\\\')">⭐ \' + readBalText() + \'</button>\'',
+              '\'<button class="v960-bal" type="button" aria-label="Пополнить звёзды" onclick="__v960Call(\\\'topUpStars\\\',undefined,\\\'topup\\\')">⭐ \' + readBalText() + \' <b style="margin-left:3px;padding:0 5px;border-radius:999px;background:rgba(250,204,21,.32);color:#fff;font-size:12px;line-height:1.35">+</b></button>\'',
+              "add + buy button next to stars in menu",
+          )
+
+          # 6. Lock NFT rocket strictly once per flight and never swap mid-flight
+          h = replace_once(
+              h,
+              "    const rKey = Number(idxSeed) || 0;\n"
+              "    if (lockedGiftObj === null || lockedRoundSeed !== rKey) {\n"
+              "      lockedRoundSeed = rKey;\n"
+              "      lockedGiftObj = NFT_GIFTS[Math.abs(rKey) % NFT_GIFTS.length];\n"
+              "    }",
+              "    if (lockedGiftObj === null) {\n"
+              "      const rKey = Math.abs(Math.floor(Number(idxSeed) || 0));\n"
+              "      lockedRoundSeed = rKey;\n"
+              "      lockedGiftObj = NFT_GIFTS[rKey % NFT_GIFTS.length];\n"
+              "    }",
+              "V802 strictly lock NFT rocket until flight ends",
+          )
+
+          # 7. Smooth sequential 0.01x steps (1.01, 1.02, 1.03...) and update ONLY .v1023-bval (never touching avatar)
+          h = replace_once(
+              h,
+              "      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));\n"
+              "      liveMult = multFromMs(flyElapsed);\n"
+              "      smoothMultDisplay = liveMult;",
+              "      const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));\n"
+              "      const rawStep = multFromMs(flyElapsed);\n"
+              "      if (rawStep > liveMult) {\n"
+              "        liveMult = Math.min(rawStep, Math.round((liveMult + 0.01) * 100) / 100);\n"
+              "      }\n"
+              "      smoothMultDisplay = liveMult;",
+              "Crash sequential 0.01x step progression",
+          )
+          h = replace_once(
+              h,
+              '      const span = rows[i].querySelector("span:last-child");\n'
+              "      if (span && span.textContent !== txt) span.textContent = txt;",
+              '      const span = rows[i].querySelector(".v1023-bval");\n'
+              "      if (span && span.textContent !== txt) span.textContent = txt;",
+              "Crash update only .v1023-bval without touching avatar",
+          )
+
+          # 8. Add final CSS/JS rules (hide circled Crash nodes permanently + safe top padding + haptic helper)
+          h = re.sub(r"<!-- @V1026:FIX:START -->.*?<!-- @V1026:FIX:END -->\n?", "", h, flags=re.S)
+          v1026_block = (
+              "<!-- @V1026:FIX:START -->\n"
+              '<style id="v1026-fix-css">\n'
+              "#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge,#v980-test-hap{display:none!important}\n"
+              "#c8-shell .c8-tabs{grid-template-columns:1fr!important}\n"
+              "#crash-screen{padding-top:calc(52px + var(--v999-top, env(safe-area-inset-top, 0px)))!important}\n"
+              ".v1023-bleft .ava,.v1023-bleft .ava::before,.v1023-bleft .ava::after{overflow:hidden!important}\n"
+              "</" + "style>\n"
+              '<script id="v1026-fix-js">\n'
+              "(() => {\n"
+              "  window.__v1026PulseHaptic = function () {\n"
+              "    try {\n"
+              "      const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
+              "      if (hf) {\n"
+              "        if (typeof hf.impactOccurred === 'function') hf.impactOccurred('heavy');\n"
+              "        setTimeout(() => {\n"
+              "          try { if (typeof hf.notificationOccurred === 'function') hf.notificationOccurred('success'); } catch (_) {}\n"
+              "        }, 80);\n"
+              "      }\n"
+              "    } catch (_) {}\n"
+              "    try {\n"
+              "      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([40, 30, 50]);\n"
+              "    } catch (_) {}\n"
+              "  };\n"
+              "})();\n"
+              "</" + "script>\n"
+              "<!-- @V1026:FIX:END -->\n"
+          )
+          close_body = "</" + "body>"
+          assert close_body in h, "closing body tag not found"
+          h = h.replace(close_body, v1026_block + close_body, 1)
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -85,13 +268,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1025 applied ({len(scripts)} inline scripts verified)")
+          print(f"OK | v1026 applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1025
+      - name: Commit v1026
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(crash): v1025 copy full SHA-256 commit hash of latest round"
+          git diff --cached --quiet || git commit -m "fix(crash,settings,menu): v1026 strip circled UI, lock rocket, sync leaderboard privacy, + topup, haptic, 0.01x steps"
           git push
