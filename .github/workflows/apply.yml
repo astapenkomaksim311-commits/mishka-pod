@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1006 (Runner dispose + updateHUD, compact Dice SPECS, fix typo)
+      - name: Apply v1007 (Crash queue idx + 220ms retry, Upgrade history HMAC verify)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,93 +36,71 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
-          # 1. bot.py: fix typo in DICE_V900_TERMS
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-          b = replace_once(
-              b,
-              '"работа способность", "работоспособность"',
-              '"отзывчивость", "работоспособность"',
-              "bot.py DICE_V900_TERMS typo",
-          )
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # 2. index.html: Runner 3D geometry/material dispose + updateHUD on closeGame + compact SPECS
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          dispose_helper = (
-              "  function disposeObs(obj) {\n"
-              "    if (!obj) return;\n"
-              "    const shared = new Set();\n"
-              "    if (G.mats) {\n"
-              "      Object.values(G.mats).forEach((v) => {\n"
-              "        if (Array.isArray(v)) v.forEach((m) => shared.add(m));\n"
-              "        else if (v) shared.add(v);\n"
-              "      });\n"
-              "    }\n"
-              "    obj.traverse((node) => {\n"
-              "      if (node.geometry && typeof node.geometry.dispose === 'function') node.geometry.dispose();\n"
-              "      const mat = node.material;\n"
-              "      if (Array.isArray(mat)) {\n"
-              "        mat.forEach((m) => { if (m && !shared.has(m) && typeof m.dispose === 'function') m.dispose(); });\n"
-              "      } else if (mat && !shared.has(mat) && typeof mat.dispose === 'function') {\n"
-              "        mat.dispose();\n"
-              "      }\n"
-              "    });\n"
-              "    G.scene.remove(obj);\n"
-              "  }\n"
-              "  function reset() {"
-          )
-          h = replace_once(h, "  function reset() {", dispose_helper, "V824 add disposeObs helper")
+          # 1. Crash V800: bind queuedBet to target round idx (roundIdx + 1)
           h = replace_once(
               h,
-              "    G.obs.forEach((o) => G.scene.remove(o.m));",
-              "    G.obs.forEach((o) => disposeObs(o.m));",
-              "V824 reset dispose obstacles",
+              "queuedBet = { amt: stake, auto: autoVal };",
+              "queuedBet = { amt: stake, auto: autoVal, idx: roundIdx + 1 };",
+              "V800 bind queuedBet to roundIdx + 1",
           )
           h = replace_once(
               h,
-              "        if (o.m.position.z > 18) {\n"
-              "          G.scene.remove(o.m); G.obs.splice(i, 1); continue;\n"
-              "        }",
-              "        if (o.m.position.z > 18) {\n"
-              "          disposeObs(o.m); G.obs.splice(i, 1); continue;\n"
-              "        }",
-              "V824 loop dispose passed obstacles",
+              "      if (queuedBet) {\n"
+              "        const qb = queuedBet;\n"
+              "        queuedBet = null;\n"
+              "        placeBetNow(qb.amt, qb.auto);\n"
+              "      }",
+              "      if (queuedBet) {\n"
+              "        const qb = queuedBet;\n"
+              "        queuedBet = null;\n"
+              "        if (Number(qb.idx) === Number(cur.idx)) {\n"
+              "          placeBetNow(qb.amt, qb.auto);\n"
+              "        }\n"
+              "      }",
+              "V800 execute queuedBet only for matching round idx",
           )
           h = replace_once(
               h,
-              '    if (menu) { menu.style.display = "flex"; menu.style.opacity = "1"; menu.style.visibility = "visible"; }\n'
-              "  }",
-              '    if (menu) { menu.style.display = "flex"; menu.style.opacity = "1"; menu.style.visibility = "visible"; }\n'
-              '    if (typeof updateHUD === "function") updateHUD();\n'
-              "  }",
-              "V824 closeGame updateHUD",
+              "      const svQ = JSON.parse(localStorage.getItem(\"c8Queue\") || \"null\");\n"
+              "      if (svQ && Number(svQ.amt) >= MIN_BET) queuedBet = svQ;",
+              "      const svQ = JSON.parse(localStorage.getItem(\"c8Queue\") || \"null\");\n"
+              "      if (svQ && Number(svQ.amt) >= MIN_BET && Number.isInteger(Number(svQ.idx))) queuedBet = svQ;\n"
+              "      else localStorage.removeItem(\"c8Queue\");",
+              "V800 require integer idx when restoring c8Queue",
           )
 
-          compact_specs = (
-              "  const SPECS = (() => {\n"
-              "    const groups = [\n"
-              "      ['Акустика и DSP', 'компрессор, срез ВЧ, мягкая огибающая щелчка'],\n"
-              "      ['Физика броска', 'ровная фаза, синхронная остановка четырёх граней'],\n"
-              "      ['Сетка и типографика', 'табличные цифры, контраст, нулевой сдвиг вёрстки'],\n"
-              "      ['Сеть и целостность', 'идемпотентный reqId, откат баланса, таймаут'],\n"
-              "      ['Энергия и память', 'автостоп таймеров в фоне, без утечек слушателей'],\n"
-              "      ['Честность 2d6', 'HMAC-SHA256, отсев ничьих 146/1296, сверка сида']\n"
-              "    ];\n"
-              "    return Array.from({ length: 500 }, (_, i) => {\n"
-              "      const pair = groups[i % groups.length];\n"
-              "      return { id: i + 1, g: pair[0], t: pair[0] + ' · узел #' + (i + 1), d: pair[1] };\n"
-              "    });\n"
-              "  })();"
+          # 2. Crash V800: align cashout retry delay (220ms) with server 200ms rate limit
+          h = replace_once(
+              h,
+              "setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 120);",
+              "setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 220);",
+              "V800 cashout retry delay 220ms",
           )
-          specs_re = re.compile(r"  const SPECS = \[.*?\];", flags=re.S)
-          if specs_re.search(h):
-              h = specs_re.sub(lambda _m: compact_specs, h, count=1)
-          else:
-              print("SKIP | V900 compact SPECS")
+
+          # 3. Upgrade V827: verify HMAC-SHA256 when clicking a history row
+          old_hist_click = (
+              "          if (window.crypto && crypto.subtle) {\n"
+              "            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
+              "            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
+              "            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Несовпадение · ') + 'nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';\n"
+              "          }"
+          )
+          new_hist_click = (
+              "          if (window.crypto && crypto.subtle) {\n"
+              "            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
+              "            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
+              "            let hmacTag = '';\n"
+              "            if (hex === it.hash && it.canonical && typeof v829VerifyHmac === 'function') {\n"
+              "              const okH = await v829VerifyHmac(it.seed, it.canonical, it.roll);\n"
+              "              if (okH !== null) hmacTag = okH ? ' · HMAC ✓' : ' · HMAC ≠';\n"
+              "            }\n"
+              "            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал' : '❌ Несовпадение') + hmacTag + ' · nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';\n"
+              "          }"
+          )
+          h = replace_once(h, old_hist_click, new_hist_click, "V827 history HMAC-SHA256 verification")
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -137,13 +115,14 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v1006 applied, verified {len(scripts)} inline scripts and bot.py")
+          py_compile.compile("bot.py", doraise=True)
+          print(f"OK | v1007 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1006
+      - name: Commit v1007
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "chore(runner,dice): v1006 dispose 3D obstacles, updateHUD on exit, compact SPECS"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(crash,upgrade): v1007 bind queuedBet to round idx, 220ms retry, history HMAC check"
           git push
