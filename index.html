@@ -11962,5 +11962,64 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V992:FIX:END -->
+<!-- @V999:SAFE:START -->
+<style id="v999-safe-css">
+:root{--v999-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
+#menu{padding-top:calc(12px + var(--v999-top))!important}
+#v827-top,#v850-top,#v900-top{padding-top:calc(10px + var(--v999-top))!important}
+#crash-screen{padding-top:calc(8px + var(--v999-top))!important}
+#tower-screen,#arena-screen,.v6-modal{padding-top:calc(52px + var(--v999-top))!important}
+#v824-bar{padding-top:calc(6px + var(--v999-top))!important}
+.close-modal{top:calc(12px + var(--v999-top))!important}
+</style>
+<script id="v999-eye-js">
+(() => {
+  if (window.__v999EyeReady) return;
+  window.__v999EyeReady = 1;
+  function syncTopInset() {
+    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;
+    if (!wa) return;
+    const sTop = Number((wa.safeAreaInset && wa.safeAreaInset.top) || 0);
+    const cTop = Number((wa.contentSafeAreaInset && wa.contentSafeAreaInset.top) || 0);
+    if (sTop > 0) document.documentElement.style.setProperty('--tg-safe-area-inset-top', sTop + 'px');
+    if (cTop > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', cTop + 'px');
+    else if (wa.isFullscreen) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', '44px');
+  }
+  syncTopInset();
+  setTimeout(syncTopInset, 120);
+  setTimeout(syncTopInset, 500);
+  try {
+    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;
+    if (wa && typeof wa.onEvent === 'function') {
+      wa.onEvent('safeAreaChanged', syncTopInset);
+      wa.onEvent('contentSafeAreaChanged', syncTopInset);
+      wa.onEvent('fullscreenChanged', syncTopInset);
+    }
+  } catch (_) {}
+  document.addEventListener('click', (e) => {
+    const eye = e.target && e.target.closest ? e.target.closest('#v960-eye-btn') : null;
+    if (!eye) return;
+    setTimeout(() => {
+      try {
+        const hidden = localStorage.getItem('m260HideBal') === '1';
+        const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};
+        raw.hideBal = hidden;
+        localStorage.setItem('mishkaPrefsV7', JSON.stringify(raw));
+        if (typeof updateHUD === 'function') updateHUD();
+        if (window.tg && window.tg.initData && typeof apiPost === 'function') {
+          apiPost('/api/sync', {
+            initData: window.tg.initData,
+            best: (typeof state !== 'undefined' && state && state.best) || 0,
+            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',
+            hideNick: Boolean(raw.hideNick),
+            hideBal: hidden
+          });
+        }
+      } catch (_) {}
+    }, 10);
+  }, true);
+})();
+</script>
+<!-- @V999:SAFE:END -->
 </body>
 </html>
