@@ -10574,7 +10574,8 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   document.addEventListener('keydown', (e) => { const m = $('v900-dice'); if (!m || m.style.display !== 'flex') return; if (e.key === 'Escape' && !st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; } else if (e.code === 'Space' && !st.busy && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); roll(); } });
   window.__v982DiceAudio = function (sfxOn) {
     st.sound = Boolean(sfxOn);
-    paint();
+    const btn = $('v900-snd');
+    if (btn) { btn.classList.toggle('on', st.sound); btn.textContent = st.sound ? '🔊' : '🔇'; }
   };
   window.openDiceV6 = function () { $('v900-dice').style.display = 'flex'; renderSpecs(); paint(); fetchCommit(); };
   window.openDice = window.openDiceV6;
@@ -11896,160 +11897,6 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V990:FIX:END -->
-<!-- @V992:FIX:START -->
-<style id="v992-fix-css">
-:root{--v991-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
-#menu{padding-top:calc(10px + var(--v991-top))!important}
-#v827-top,#v850-top,#v900-top{padding-top:calc(10px + var(--v991-top))!important}
-#crash-screen{padding-top:calc(8px + var(--v991-top))!important}
-#tower-screen,#arena-screen,.v6-modal{padding-top:calc(52px + var(--v991-top))!important}
-#v824-bar{padding-top:calc(6px + var(--v991-top))!important}
-.close-modal{top:calc(12px + var(--v991-top))!important}
-</style>
-<script id="v992-fix-js">
-(() => {
-  "use strict";
-  if (window.__v992Ready) return;
-  window.__v992Ready = 1;
-
-  function readCfg() {
-    let raw = {};
-    try { raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; } catch (_) {}
-    const mVol = Number.isFinite(Number(raw.musicVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.musicVol)))) : 75;
-    const sVol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.sfxVol)))) : 80;
-    return {
-      hideNick: Boolean(raw.hideNick),
-      hideBal: raw.hideBal != null ? Boolean(raw.hideBal) : (localStorage.getItem('m260HideBal') === '1'),
-      musicOn: raw.musicOn != null ? Boolean(raw.musicOn) : (mVol > 0),
-      musicVol: mVol,
-      sfxOn: raw.sfxOn != null ? Boolean(raw.sfxOn) : (sVol > 0),
-      sfxVol: sVol,
-      haptics: raw.haptics != null ? Boolean(raw.haptics) : true,
-      reduceMotion: Boolean(raw.reduceMotion)
-    };
-  }
-
-  document.addEventListener('click', (e) => {
-    const eye = e.target && e.target.closest ? e.target.closest('#v960-eye-btn') : null;
-    if (!eye) return;
-    setTimeout(() => {
-      try {
-        const hidden = localStorage.getItem('m260HideBal') === '1';
-        const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};
-        raw.hideBal = hidden;
-        localStorage.setItem('mishkaPrefsV7', JSON.stringify(raw));
-        if (window.tg && window.tg.initData && typeof apiPost === 'function') {
-          apiPost('/api/sync', {
-            initData: window.tg.initData,
-            best: (typeof state !== 'undefined' && state && state.best) || 0,
-            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',
-            hideNick: Boolean(raw.hideNick),
-            hideBal: hidden
-          });
-        }
-        enforceModesState();
-      } catch (_) {}
-    }, 10);
-  }, true);
-
-  try {
-    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
-    if (hf && !hf.__v992Wrapped) {
-      hf.__v992Wrapped = 1;
-      ['impactOccurred', 'notificationOccurred', 'selectionChanged'].forEach((m) => {
-        if (typeof hf[m] === 'function') {
-          const orig = hf[m].bind(hf);
-          hf[m] = function () {
-            if (!readCfg().haptics) return;
-            return orig.apply(hf, arguments);
-          };
-        }
-      });
-    }
-  } catch (_) {}
-
-  let locking = false;
-  let sharedObserver = null;
-  function setTextSafe(el, txt) {
-    if (el && el.textContent !== txt) el.textContent = txt;
-  }
-
-  function enforceModesState() {
-    if (locking) return;
-    locking = true;
-    try {
-      const c = readCfg();
-      const sfxOn = Boolean(c.sfxOn && c.sfxVol > 0);
-      const rawStars = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars) || 0)) : 0;
-      const plain = c.hideBal ? '•••' : String(rawStars);
-      const withStar = c.hideBal ? '••• ⭐' : (rawStars + ' ⭐');
-      ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val'].forEach((id) => {
-        setTextSafe(document.getElementById(id), plain);
-      });
-      ['v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {
-        setTextSafe(document.getElementById(id), withStar);
-      });
-      if (typeof sound !== 'undefined' && sound) sound.on = sfxOn;
-      if (window.__FX67 && window.__FX67.gain) {
-        window.__FX67.gain.value = sfxOn ? (0.65 * (c.sfxVol / 100)) : 0;
-      }
-      if (window.A500 && window.A500.prefs) {
-        window.A500.prefs.sfx = sfxOn;
-        window.A500.prefs.volume = sfxOn ? (c.sfxVol / 100) : 0;
-        window.A500.prefs.haptics = c.haptics;
-        window.A500.prefs.hideNick = c.hideNick;
-        if (window.A500.audio && window.A500.audio.master) {
-          window.A500.audio.master.gain.value = sfxOn ? (c.sfxVol / 100) : 0;
-        }
-      }
-      if (window.__v982CrashAudio) window.__v982CrashAudio(sfxOn, c.haptics);
-      if (window.__v982DiceAudio) window.__v982DiceAudio(sfxOn);
-    } finally {
-      locking = false;
-    }
-  }
-
-  function watchModeBalances() {
-    if (typeof MutationObserver === 'undefined') return;
-    if (!sharedObserver) {
-      sharedObserver = new MutationObserver(() => enforceModesState());
-    }
-    ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val', 'v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el && !el.dataset.v992Obs) {
-        el.dataset.v992Obs = '1';
-        sharedObserver.observe(el, { childList: true, characterData: true, subtree: true });
-      }
-    });
-  }
-
-  const origHud = window.updateHUD;
-  window.updateHUD = function () {
-    if (locking) return;
-    const out = typeof origHud === 'function' ? origHud.apply(this, arguments) : undefined;
-    watchModeBalances();
-    enforceModesState();
-    return out;
-  };
-
-  ['openCrash', 'openTower', 'openArena', 'openCases500', 'openUpgrade500', 'openDiceV6', 'startRunner', 'openSettingsV7'].forEach((name) => {
-    const orig = window[name];
-    if (typeof orig !== 'function') return;
-    window[name] = function () {
-      const out = orig.apply(this, arguments);
-      setTimeout(() => {
-        watchModeBalances();
-        enforceModesState();
-      }, 25);
-      return out;
-    };
-  });
-
-  watchModeBalances();
-  enforceModesState();
-})();
-</script>
-<!-- @V992:FIX:END -->
 <!-- @V996:BOOT:START -->
 <script>
 (function(){
@@ -12072,5 +11919,48 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V996:BOOT:END -->
+<!-- @V992:FIX:START -->
+<script>
+(() => {
+  if (window.__v992Ready) return;
+  window.__v992Ready = 1;
+  let locking = false;
+  function applyState() {
+    if (locking) return;
+    locking = true;
+    try {
+      const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};
+      const hideBal = raw.hideBal != null ? Boolean(raw.hideBal) : (localStorage.getItem('m260HideBal') === '1');
+      const sVol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.sfxVol)))) : 80;
+      const sfxOn = (raw.sfxOn != null ? Boolean(raw.sfxOn) : sVol > 0) && sVol > 0;
+      const stars = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars) || 0)) : 0;
+      ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val'].forEach((id) => {
+        const el = document.getElementById(id);
+        const v = hideBal ? '•••' : String(stars);
+        if (el && el.textContent !== v) el.textContent = v;
+      });
+      ['v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {
+        const el = document.getElementById(id);
+        const v = hideBal ? '••• ⭐' : (stars + ' ⭐');
+        if (el && el.textContent !== v) el.textContent = v;
+      });
+      if (typeof sound !== 'undefined' && sound) sound.on = sfxOn;
+      if (window.__v982CrashAudio) window.__v982CrashAudio(sfxOn, raw.haptics !== false);
+      if (window.__v982DiceAudio) window.__v982DiceAudio(sfxOn);
+    } catch (_) {} finally {
+      locking = false;
+    }
+  }
+  const origHud = window.updateHUD;
+  window.updateHUD = function () {
+    if (locking) return;
+    const out = typeof origHud === 'function' ? origHud.apply(this, arguments) : undefined;
+    applyState();
+    return out;
+  };
+  applyState();
+})();
+</script>
+<!-- @V992:FIX:END -->
 </body>
 </html>
