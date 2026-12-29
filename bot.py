@@ -3373,7 +3373,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     qprog(uid, "upgrade", 1)
                     _pass_add_xp(uid, total_stake * 0.2)
                 if win:
-                    push_live_win("gift", g["name"], g["emoji"], uid)
+                    push_live_win("upgrade", f'{g["name"]} ({g["price"]} ⭐)', g["emoji"], uid, "Апгрейд")
                     threading.Timer(
                         1.15 if data.get("turbo") else 3.9,
                         feed_win,
