@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1021 (full Crash fixes across index.html and bot.py)
+      - name: Apply v1022 (Crash sound button, NFT rocket lifecycle, exact auto-cashout everywhere)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,155 +39,193 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Exact decimal half-up rounding in multFromMs (matches Python Decimal ROUND_HALF_UP)
+          # 1. Fix Crash sound toggle (#c8-btn-sfx): persist to mishkaPrefsV7 + c8Sfx and sync all audio buses
           h = replace_once(
               h,
-              "  function multFromMs(tMs) {\n"
-              "    const s = Math.max(0, tMs) / 1000;\n"
-              "    const raw = Math.exp(SPEED_K * s);\n"
-              "    if (raw >= 25) return 25;\n"
-              "    return Math.max(1.0, Math.round(100 * raw) / 100);\n"
-              "  }",
-              "  function multFromMs(tMs) {\n"
-              "    const s = Math.max(0, tMs) / 1000;\n"
-              "    const raw = Math.exp(SPEED_K * s);\n"
-              "    if (raw >= 25) return 25;\n"
-              "    return Math.max(1.0, Math.floor(raw * 100 + 0.5 + 1e-9) / 100);\n"
-              "  }",
-              "Crash multFromMs half-up rounding",
-          )
-
-          # 2. Throttle paintFeedMults() to ~10 Hz instead of 60 FPS querySelectorAll
-          h = replace_once(
-              h,
-              "  function paintFeedMults() { // v807: c8-list live mults\n"
-              '    if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;',
-              "  let _lastFeedMultPaint = 0;\n"
-              "  function paintFeedMults() {\n"
-              '    if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;\n'
-              "    const _nowPm = performance.now();\n"
-              "    if (_nowPm - _lastFeedMultPaint < 95) return;\n"
-              "    _lastFeedMultPaint = _nowPm;",
-              "Crash throttle paintFeedMults to 10Hz",
-          )
-
-          # 3. Integer payout text while cashoutBusy (no .toFixed(2) mismatch vs integer credit)
-          h = replace_once(
-              h,
-              '          btn.textContent = "Забираю " + (activeBet * pendingMult).toFixed(2) + " ⭐…";',
-              '          btn.textContent = "Забираю " + Math.floor(activeBet * pendingMult) + " ⭐…";',
-              "Crash integer cashoutBusy label",
-          )
-
-          # 4. Drop unused `seen` field from /api/crash/cashout request and show clear messages on bet errors
-          h = replace_once(
-              h,
-              "    const r = await apiPost(\"/api/crash/cashout\", {\n"
-              "      initData: getInitData(),\n"
-              "      idx: roundIdx,\n"
-              "      seen: pendingMult\n"
+              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
+              "      soundEnabled = !soundEnabled;\n"
+              '      e.currentTarget.classList.toggle("on", soundEnabled);\n'
+              '      e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";\n'
+              "      if (!soundEnabled) stopHum();\n"
               "    });",
-              "    const r = await apiPost(\"/api/crash/cashout\", {\n"
-              "      initData: getInitData(),\n"
-              "      idx: roundIdx\n"
+              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
+              "      soundEnabled = !soundEnabled;\n"
+              '      e.currentTarget.classList.toggle("on", soundEnabled);\n'
+              '      e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";\n'
+              "      try {\n"
+              '        const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}") || {};\n'
+              "        p7.sfxOn = soundEnabled;\n"
+              "        if (soundEnabled && !(Number(p7.sfxVol) > 0)) p7.sfxVol = 80;\n"
+              '        localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));\n'
+              '        localStorage.setItem("c8Sfx", soundEnabled ? "1" : "0");\n'
+              '        localStorage.setItem("v900Snd", soundEnabled ? "1" : "0");\n'
+              "        const lvl = soundEnabled ? (Number(p7.sfxVol || 80) / 100) : 0;\n"
+              "        if (window.__FX67 && window.__FX67.gain) window.__FX67.gain.value = 0.65 * lvl;\n"
+              "        if (window.A500 && window.A500.prefs) {\n"
+              "          window.A500.prefs.sfx = soundEnabled;\n"
+              "          window.A500.prefs.volume = lvl;\n"
+              "          if (window.A500.audio && window.A500.audio.master) window.A500.audio.master.gain.value = lvl;\n"
+              "        }\n"
+              '        if (typeof sound !== "undefined" && sound) sound.on = soundEnabled;\n'
+              "      } catch (_) {}\n"
+              "      if (!soundEnabled) stopHum();\n"
+              "      else ensureHum();\n"
               "    });",
-              "Crash remove unused seen payload field",
+              "Crash #c8-btn-sfx full audio persistence",
           )
+
+          # 2. Live input parsing for #c8-auto-val (comma/dot safe, updates chart line & payout immediately)
           h = replace_once(
               h,
-              '    } else if (r && r.error === "stars") {\n'
-              '      toast("Не хватает звёзд", true);\n'
+              '    document.getElementById("c8-auto-val").addEventListener("change", (e) => {\n'
+              '      const norm = String(e.target.value || "").replace(",", ".");\n'
+              "      const n = Math.max(1.1, Math.min(24.99, Number(norm) || 2.0));\n"
+              "      autoTarget = Math.round(n * 100) / 100;\n"
+              "      e.target.value = autoTarget.toFixed(2);\n"
+              '      try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}\n'
+              "    });",
+              '    const _autoInpEl = document.getElementById("c8-auto-val");\n'
+              "    const _syncAutoInput = (commitFmt) => {\n"
+              '      const norm = String(_autoInpEl.value || "").replace(",", ".").replace(/[^0-9.]/g, "");\n'
+              "      const parsed = parseFloat(norm);\n"
+              "      if (Number.isFinite(parsed)) {\n"
+              "        const clamped = Math.max(1.1, Math.min(24.99, parsed));\n"
+              "        autoTarget = Math.floor(clamped * 100 + 0.5 + 1e-9) / 100;\n"
+              '        try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}\n'
+              "      }\n"
+              "      if (commitFmt) _autoInpEl.value = autoTarget.toFixed(2);\n"
+              "      updateCta();\n"
+              "    };\n"
+              '    _autoInpEl.addEventListener("input", () => _syncAutoInput(false));\n'
+              '    _autoInpEl.addEventListener("change", () => _syncAutoInput(true));',
+              "Crash live auto-cashout input sync",
+          )
+
+          # 3. Hide NFT rocket immediately outside FLYING phase (BETTING / CRASHED / RESETTING)
+          h = replace_once(
+              h,
+              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);\n'
               "    }",
-              '    } else if (r && r.error) {\n'
-              '      const map = { stars: "Не хватает звёзд", closed: "Окно ставок закрыто", already: "Ставка на этот раунд уже принята", range: "Ставка от 1 до 500 ⭐", rate: "Слишком часто — подожди секунду" };\n'
-              '      toast(map[r.error] || r.message || "Не удалось поставить", true);\n'
+              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);\n'
+              "    } else if (window.__placeNftRocket) {\n"
+              "      window.__placeNftRocket(false, 0, 0, 0, roundIdx);\n"
               "    }",
-              "Crash placeBetNow full error toasts",
+              "Crash hide NFT rocket outside FLYING",
           )
 
-          # 5. Keep hideNick independent when toggling streamer eye/privacy button in Crash
+          # 4. Exact auto-cashout line coordinate & label on canvas (matches curve tip + shows star payout)
           h = replace_once(
               h,
-              "        const p7 = JSON.parse(localStorage.getItem(\"mishkaPrefsV7\") || \"{}\");\n"
-              "        p7.hideNick = streamerMode;\n"
-              "        p7.hideBal = streamerMode;\n"
-              "        localStorage.setItem(\"mishkaPrefsV7\", JSON.stringify(p7));\n"
-              "        localStorage.setItem(\"m260HideBal\", streamerMode ? \"1\" : \"0\");",
-              "        const p7 = JSON.parse(localStorage.getItem(\"mishkaPrefsV7\") || \"{}\");\n"
-              "        p7.hideBal = streamerMode;\n"
-              "        localStorage.setItem(\"mishkaPrefsV7\", JSON.stringify(p7));\n"
-              "        localStorage.setItem(\"m260HideBal\", streamerMode ? \"1\" : \"0\");",
-              "Crash #c8-btn-str keep hideNick independent",
-          )
-          h = replace_once(
-              h,
-              "        hideNick: streamerMode,\n"
-              "        hideBal: streamerMode\n"
-              "      });",
-              "        hideBal: streamerMode\n"
-              "      });",
-              "Crash #c8-btn-str sync only hideBal",
-          )
-
-          # 6. Reset clear confirmation when switching back to round feed tab
-          h = replace_once(
-              h,
-              '    document.getElementById("c8-tab-round").addEventListener("click", () => {\n'
-              '      feedTab = "round";',
-              '    document.getElementById("c8-tab-round").addEventListener("click", () => {\n'
-              '      feedTab = "round";\n'
-              '      window.__c841ResetClear = 1;',
-              "Crash reset clear-history arm on tab switch",
-          )
-
-          # 7. Respect manual stake edits when Martingale is enabled
-          h = replace_once(
-              h,
-              "        stEl.addEventListener(\"input\", () => {\n"
-              '          const clean = String(stEl.value || "").replace(/\\D+/g, "");\n'
-              "          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;\n"
-              '          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}\n'
-              "        });",
-              "        stEl.addEventListener(\"input\", () => {\n"
-              '          const clean = String(stEl.value || "").replace(/\\D+/g, "");\n'
-              "          const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;\n"
-              "          window.__c843ManualStake = clamped;\n"
-              '          try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}\n'
-              "        });",
-              "Crash track manual stake edit for Martingale",
-          )
-          h = replace_once(
-              h,
-              "            const nextVal = top.status === 'win' ? c843BaseStake : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));",
-              "            const baseForMart = window.__c843ManualStake || c843BaseStake;\n"
-              "            window.__c843ManualStake = 0;\n"
-              "            const nextVal = top.status === 'win' ? baseForMart : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));",
-              "Crash apply manual stake in Martingale step",
+              "      if (autoOn && autoTarget >= 1.1 && autoTarget <= 24.99) {\n"
+              "        const aProg = Math.min(1, Math.log(autoTarget) / Math.log(25));\n"
+              "        const ay = (h - padB) - spanY * Math.pow(aProg, 0.88);\n"
+              "        c.save();\n"
+              "        c.setLineDash([5, 5]);\n"
+              '        c.strokeStyle = liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.72)" : "rgba(142,238,255,.32)";\n'
+              "        c.lineWidth = 1.2;\n"
+              "        c.beginPath(); c.moveTo(padL, ay); c.lineTo(w - 14, ay); c.stroke();\n"
+              "        c.setLineDash([]);\n"
+              '        c.fillStyle = "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";\n'
+              '        c.fillText("AUTO " + autoTarget.toFixed(2) + "×", w - 16, ay - 6);\n'
+              "        c.restore();\n"
+              "      }",
+              "      if (autoOn && autoTarget >= 1.1 && autoTarget <= 24.99) {\n"
+              "        const aProg = Math.max(0, Math.min(1, Math.log(autoTarget) / Math.log(25)));\n"
+              "        const ay = Math.max(18, Math.min(baseY - 4, baseY - spanY * Math.pow(aProg, 0.88)));\n"
+              '        const _stElA = document.getElementById("c8-stake");\n'
+              "        const _stA = isPlaced && activeBet > 0 ? activeBet : Math.max(MIN_BET, Math.min(MAX_BET, parseInt(_stElA ? _stElA.value : 10, 10) || 10));\n"
+              "        const _payA = Math.floor(_stA * autoTarget);\n"
+              "        const _hitA = liveMult >= autoTarget;\n"
+              "        c.save();\n"
+              "        c.setLineDash([5, 5]);\n"
+              '        c.strokeStyle = _hitA ? "rgba(47,245,178,.9)" : (liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.68)" : "rgba(142,238,255,.38)");\n'
+              "        c.lineWidth = _hitA ? 1.8 : 1.2;\n"
+              "        c.beginPath(); c.moveTo(padL, ay); c.lineTo(w - 14, ay); c.stroke();\n"
+              "        c.setLineDash([]);\n"
+              '        c.fillStyle = _hitA ? "#2ff5b2" : "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";\n'
+              '        c.fillText("AUTO " + autoTarget.toFixed(2) + "× · +" + _payA + " ⭐", w - 16, Math.max(12, ay - 5));\n'
+              "        c.restore();\n"
+              "      }",
+              "Crash exact AUTO line & payout label",
           )
 
-          # 8. Cache rocket element size and SVG state in V802 to avoid 60 FPS layout writes
+          # 5. Show active auto-cashout target on CTA button during BETTING and FLYING
           h = replace_once(
               h,
-              "    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];\n"
-              "    const sz = gift.size || 126;\n"
-              '    el.style.width = sz + "px";\n'
-              '    el.style.height = sz + "px";\n'
-              "    mountRealNft(el, gift);",
-              "    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];\n"
-              "    const sz = gift.size || 126;\n"
-              '    if (el.dataset.sz !== String(sz)) {\n'
-              "      el.dataset.sz = String(sz);\n"
-              '      el.style.width = sz + "px";\n'
-              '      el.style.height = sz + "px";\n'
-              "    }\n"
+              '      if (isPlaced) {\n'
+              '        btn.className = "wait";\n'
+              '        btn.textContent = "Ставка " + activeBet + " ⭐ принята";\n'
+              "      } else {\n"
+              '        btn.className = "";\n'
+              '        btn.textContent = "Поставить " + stake + " ⭐";\n'
+              "      }",
+              '      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "×") : "";\n'
+              "      if (isPlaced) {\n"
+              '        btn.className = "wait";\n'
+              '        btn.textContent = "Ставка " + activeBet + " ⭐ принята" + autoSuffix;\n'
+              "      } else {\n"
+              '        btn.className = "";\n'
+              '        btn.textContent = "Поставить " + stake + " ⭐" + autoSuffix;\n'
+              "      }",
+              "Crash CTA show autoTarget in BETTING",
+          )
+
+          # 6. Prevent 60 FPS re-mounting in V802 while Lottie JSON is downloading + preserve rocket body parts
+          h = replace_once(
+              h,
+              "  let activeGiftId = \"\";\n"
+              "  let activeAnim = null;\n"
+              "  let lottieLoading = false;",
+              '  let activeGiftId = "";\n'
+              '  let loadingGiftId = "";\n'
+              "  let activeAnim = null;\n"
+              "  let lottieLoading = false;",
+              "V802 track loadingGiftId",
+          )
+          h = replace_once(
+              h,
+              '    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("rect"))) return true;',
+              '    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("backdrop"))) return true;',
+              "V802 keep rocket shape layers",
+          )
+          h = replace_once(
+              h,
+              "  function mountRealNft(el, gift) {\n"
+              '    if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;\n'
+              "    activeGiftId = gift.id;\n"
+              "    ensureLottieLib(() => {\n"
+              "      loadNftJson(gift.id).then((animData) => {\n"
+              "        if (activeGiftId !== gift.id || !animData || !window.lottie) return;",
+              "  function mountRealNft(el, gift) {\n"
+              "    if (loadingGiftId === gift.id) return;\n"
+              '    if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;\n'
+              "    loadingGiftId = gift.id;\n"
+              "    activeGiftId = gift.id;\n"
+              "    ensureLottieLib(() => {\n"
+              "      loadNftJson(gift.id).then((animData) => {\n"
+              '        loadingGiftId = "";\n'
+              "        if (activeGiftId !== gift.id || !animData || !window.lottie) return;",
+              "V802 dedupe inflight mountRealNft",
+          )
+          h = replace_once(
+              h,
               "    if (activeGiftId !== gift.id || !activeAnim) mountRealNft(el, gift);",
-              "Crash V802 avoid per-frame width/height/querySelector",
+              "    if (loadingGiftId !== gift.id && (activeGiftId !== gift.id || !activeAnim)) mountRealNft(el, gift);",
+              "V802 guard per-frame mountRealNft",
           )
 
-          # 9. Clean double if($('runner-hud')) from v1020
-          h = h.replace(
-              "if($('runner-hud'))if($('runner-hud'))$('runner-hud').style.display='none';",
-              "if($('runner-hud'))$('runner-hud').style.display='none';",
+          # 7. Unify #c8-nft-rocket CSS sizing without !important fighting JS
+          h = replace_once(
+              h,
+              "/* @V802:CRASH:CSS:START */\n"
+              "#c8-nft-rocket {\n"
+              "  width: 122px !important;\n"
+              "  height: 122px !important;",
+              "/* @V802:CRASH:CSS:START */\n"
+              "#c8-nft-rocket {\n"
+              "  width: 128px;\n"
+              "  height: 128px;",
+              "V802 remove !important size conflict",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -204,28 +242,25 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
 
-          # 10. Clean unused `seen` parsing in bot.py /api/crash/cashout
+          # 8. Return exact numeric autoTarget in bot.py /api/crash/state
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
           b = replace_once(
               b,
-              "                try:\n"
-              '                    _seen_raw = data.get("seen")\n'
-              "                    seen = round(max(1.0, min(25.0, float(_seen_raw))), 2) if _seen_raw is not None else 0.0\n"
-              "                except Exception:\n"
-              "                    seen = 0.0\n",
-              "",
-              "bot.py drop unused seen parse in cashout",
+              '                     "auto": bool(b.get("auto")),',
+              '                     "auto": bool(b.get("auto")),\n'
+              '                     "autoTarget": float(b["auto"]) if b.get("auto") else None,',
+              "bot.py expose autoTarget in crash state bets",
           )
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | v1021 Crash fixes applied ({len(scripts)} inline scripts verified)")
+          print(f"OK | v1022 applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1021
+      - name: Commit v1022
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(crash): v1021 half-up mult, 10Hz feed, error toasts, independent hideBal, cached NFT size"
+          git diff --cached --quiet || git commit -m "fix(crash): v1022 persist sound toggle, fix NFT rocket lifecycle, unify auto-cashout display"
           git push
