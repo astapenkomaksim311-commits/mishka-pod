@@ -4618,14 +4618,16 @@ maskAllBalancesNow();
     }
   }
 
-  function stopHum() {
+  function stopHum(fadeSec) {
     if (!humOsc) return;
+    const tau = Math.max(0.04, Math.min(0.35, Number(fadeSec) || 0.09));
     try {
       const ac = window.__AC67 || (typeof getAudio === "function" ? getAudio() : null);
-      if (ac && humGain) humGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05);
+      if (ac && humGain) humGain.gain.setTargetAtTime(0.0001, ac.currentTime, tau);
       const o = humOsc;
       const sb = humSub;
-      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, 130);
+      const killMs = Math.round(tau * 1000 * 3.2);
+      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, killMs);
     } catch (_) {}
     humOsc = null;
     humSub = null;
@@ -4805,7 +4807,11 @@ maskAllBalancesNow();
       else ensureHum();
     });
 
+    let _strTapAt = 0;
     document.getElementById("c8-btn-str").addEventListener("click", (e) => {
+      const _nowS = performance.now();
+      if (_nowS - _strTapAt < 280) return;
+      _strTapAt = _nowS;
       streamerMode = !streamerMode;
       e.currentTarget.classList.toggle("on", streamerMode);
       e.currentTarget.setAttribute("aria-pressed", streamerMode ? "true" : "false");
@@ -5014,7 +5020,7 @@ maskAllBalancesNow();
     if (!btn || !stakeEl) return;
     const stake = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stakeEl.value, 10) || MIN_BET));
     if (fsm === "BETTING") {
-      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "×") : "";
+      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "× → +" + Math.floor((isPlaced ? activeBet : stake) * autoTarget) + " ⭐") : "";
       if (isPlaced) {
         btn.className = "wait";
         btn.textContent = "Ставка " + activeBet + " ⭐ принята" + autoSuffix;
@@ -5099,6 +5105,7 @@ maskAllBalancesNow();
         state.stars = Number(r.stars);
         saveState();
       }
+      stopHum(0.18);
       saveMyBet({ idx: roundIdx, status: "win", mult: cashedMult, win: cashedWin });
       playChord(true);
       tgHaptic("success");
@@ -5366,6 +5373,13 @@ maskAllBalancesNow();
       g1.addColorStop(1, "rgba(6, 11, 24, 0)");
       c.fillStyle = g1;
       c.fillRect(0, 0, w, h);
+      if (_q === 'high') {
+        const g2 = c.createRadialGradient(w * 0.78, h * 0.18, 8, w * 0.78, h * 0.18, w * 0.65);
+        g2.addColorStop(0, "hsla(" + ((glowHue + 72) % 360).toFixed(0) + ", 86%, 58%, 0.18)");
+        g2.addColorStop(1, "rgba(6, 11, 24, 0)");
+        c.fillStyle = g2;
+        c.fillRect(0, 0, w, h);
+      }
       c.strokeStyle = "rgba(130, 174, 255, 0.08)";
       c.lineWidth = 1;
       const gridStep = Math.max(28, 52 / Math.sqrt(camScale));
@@ -5456,7 +5470,7 @@ maskAllBalancesNow();
         c.fillStyle = "#ffe083";
         c.beginPath(); c.arc(cxp, cyp, 5, 0, Math.PI * 2); c.fill();
         c.font = "900 10px system-ui, sans-serif"; c.textAlign = "left";
-        c.fillText("✓ " + cashedMult.toFixed(2) + "×", Math.min(w - 64, cxp + 8), Math.max(18, cyp - 6));
+        c.fillText("✓ " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", Math.min(w - 118, cxp + 8), Math.max(18, cyp - 6));
         c.restore();
       }
       if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);
@@ -5839,7 +5853,10 @@ maskAllBalancesNow();
         b.classList.toggle("on", autoOn && Math.abs(v - autoTarget) < 0.011);
       });
       const nl = document.getElementById("c842-net");
-      if (nl) nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";
+      if (nl) {
+        nl.style.color = c842Rtt <= 180 ? "#34f5b5" : (c842Rtt <= 450 ? "#fbbf24" : "#fb7185");
+        nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";
+      }
     }
     const _prevPoll842 = pollServer;
     pollServer = async function () {
@@ -10417,7 +10434,7 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 <style id="v1023-crash-css">
 @keyframes v1023Shift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
 #c8-shell .c8-stage{border:1.5px solid rgba(94,234,212,.38);background:#050914}
-#c8-shell:not(.q-low) .c8-stage{box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}
+#c8-shell:not(.q-low) .c8-stage{border:1.5px solid transparent;background:linear-gradient(#050914,#050914) padding-box,linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#fde047,#38e8ff) border-box;background-size:100% 100%,260% 260%;animation:v1023Shift 6s ease infinite;box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}
 #c8-shell:not(.q-low) #c8-cta:not(.wait):not(.queued){background:linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:240% 240%;animation:v1023Shift 4.5s ease infinite}
 #c8-shell.q-low *,#c8-shell.q-low *::before,#c8-shell.q-low *::after{animation:none!important;transition:none!important;box-shadow:none!important}
 .v1023-qbar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:3px;border-radius:12px;background:rgba(9,15,34,.92);border:1px solid rgba(142,182,255,.2)}
@@ -10500,5 +10517,129 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V1023:CRASH:END -->
+<!-- @V1024:CRASH:START -->
+<style id="v1024-crash-css">
+.v1024-pcts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.v1024-pwrap{height:5px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.v1024-pbar{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:220% 100%;transition:width .1s linear}
+#c8-shell:not(.q-low) .v1024-pbar{animation:v1023Shift 3.5s linear infinite}
+.v1024-lowbadge{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(251,113,133,.16);border:1px solid rgba(251,113,133,.36);color:#fecdd3;font-size:10px;font-weight:900}
+</style>
+<script id="v1024-crash-js">
+(() => {
+  "use strict";
+  if (window.__v1024Ready) return;
+  window.__v1024Ready = 1;
+  let lastQTap = 0;
+  let metaTimer = 0;
+  function mountV1024() {
+    const sh = document.getElementById("c8-shell");
+    const panel = sh && sh.querySelector(".c8-panel");
+    const stakeEl = document.getElementById("c8-stake");
+    const cta = document.getElementById("c8-cta");
+    if (!sh || !panel || !stakeEl || !cta) return;
+    if (!document.getElementById("v1024-pcts")) {
+      const row = document.createElement("div");
+      row.id = "v1024-pcts";
+      row.className = "v1024-pcts";
+      [['10%', 0.1], ['25%', 0.25], ['50%', 0.5], ['MAX', 1]].forEach(([lbl, frac]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "c8-mini";
+        b.textContent = lbl;
+        b.onclick = () => {
+          const bal = Math.max(1, Math.min(500, Math.floor(Number((typeof state !== 'undefined' && state && state.stars) || 0))));
+          const v = Math.max(1, Math.min(500, Math.floor(bal * frac)));
+          stakeEl.value = String(v);
+          stakeEl.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        row.appendChild(b);
+      });
+      const presets = panel.querySelector(".c8-presets");
+      if (presets) presets.insertAdjacentElement("afterend", row);
+      else panel.insertBefore(row, cta);
+    }
+    if (!document.getElementById("v1024-pwrap")) {
+      const pw = document.createElement("div");
+      pw.id = "v1024-pwrap";
+      pw.className = "v1024-pwrap";
+      pw.innerHTML = '<i id="v1024-pbar" class="v1024-pbar"></i>';
+      panel.insertBefore(pw, cta);
+    }
+    const more = document.getElementById("c840-more");
+    if (more && !document.getElementById("v1024-copy-last")) {
+      const cb = document.createElement("button");
+      cb.id = "v1024-copy-last";
+      cb.type = "button";
+      cb.className = "c8-mini";
+      cb.style.cssText = "width:100%;margin-top:5px";
+      cb.textContent = "Копировать последний икс и хэш";
+      cb.onclick = () => {
+        const topPill = document.querySelector("#c8-strip .c8-pill");
+        const statTxt = (document.getElementById("c840-strip-stat") || {}).textContent || "";
+        const out = (topPill ? topPill.textContent : "—") + (statTxt ? " · " + statTxt : "");
+        try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}
+      };
+      more.appendChild(cb);
+    }
+    document.querySelectorAll(".v1023-qbtn").forEach((qb) => {
+      if (qb.dataset.v1024Guard) return;
+      qb.dataset.v1024Guard = "1";
+      const origClick = qb.onclick;
+      qb.onclick = function () {
+        const now = performance.now();
+        if (now - lastQTap < 280) return;
+        lastQTap = now;
+        if (origClick) return origClick.apply(this, arguments);
+      };
+    });
+    clearInterval(metaTimer);
+    metaTimer = setInterval(() => {
+      const scr = document.getElementById("crash-screen");
+      if (!scr || scr.style.display === "none") return;
+      const pills = Array.from(document.querySelectorAll("#c8-strip .c8-pill"));
+      let lowRun = 0;
+      for (let i = 0; i < pills.length; i++) {
+        const mv = parseFloat(String(pills[i].textContent || "").replace(",", "."));
+        if (Number.isFinite(mv) && mv < 2.0) lowRun++; else break;
+      }
+      const bank = document.getElementById("c841-bank");
+      if (bank) {
+        let lb = document.getElementById("v1024-lowbadge");
+        if (!lb) {
+          lb = document.createElement("span");
+          lb.id = "v1024-lowbadge";
+          lb.className = "v1024-lowbadge";
+          bank.appendChild(lb);
+        }
+        const want = "<2× подряд: " + lowRun;
+        if (lb.textContent !== want) lb.textContent = want;
+      }
+      const bar = document.getElementById("v1024-pbar");
+      if (bar) {
+        const ctaTxt = String(cta.textContent || "");
+        const mLive = ctaTxt.match(/\(([0-9]+\.[0-9]+)×\)/);
+        const av = parseFloat(String((document.getElementById("c8-auto-val") || {}).value || "2").replace(",", ".")) || 2;
+        if (mLive && av > 1) {
+          const cur = parseFloat(mLive[1]) || 1;
+          const pct = Math.max(0, Math.min(100, (Math.log(Math.max(1, cur)) / Math.log(av)) * 100));
+          bar.style.width = pct.toFixed(1) + "%";
+        } else {
+          bar.style.width = "0%";
+        }
+      }
+    }, 180);
+  }
+  const prevOpen = window.openCrash;
+  if (typeof prevOpen === "function") {
+    window.openCrash = function () {
+      const out = prevOpen.apply(this, arguments);
+      setTimeout(mountV1024, 15);
+      return out;
+    };
+  }
+})();
+</script>
+<!-- @V1024:CRASH:END -->
 </body>
 </html>
