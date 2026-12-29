@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v983 (move __v982DiceAudio into #v900-dice-js scope)
+      - name: Apply v984 (clean V600/V800 duplicates + wire v900-dice-js + reset BPM)
         run: |
           python - <<'PY'
           import re
@@ -32,42 +32,67 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          for dead in (
-              "  window.__v981DiceAudio = function (sfxOn) {\n"
-              "    st.sound = Boolean(sfxOn);\n"
-              "    paint();\n"
-              "  };\n",
-              "  window.__v982DiceAudio = function (sfxOn) {\n"
-              "    st.sound = Boolean(sfxOn);\n"
-              "    paint();\n"
-              "  };\n",
-              "  window.__v981CrashAudio = function (sfxOn, hapOn) {\n"
-              "    soundEnabled = Boolean(sfxOn);\n"
-              "    hapticsEnabled = Boolean(hapOn);\n"
-              "    if (!soundEnabled) stopHum();\n"
-              "    const btn = document.getElementById('c8-btn-sfx');\n"
-              "    if (btn) {\n"
-              "      btn.classList.toggle('on', soundEnabled);\n"
-              "      btn.textContent = soundEnabled ? '🔊' : '🔇';\n"
-              "    }\n"
-              "  };\n",
-          ):
-              h = h.replace(dead, "")
+          # 1. Вырезаем ошибочно попавшие __v981/__v982 DiceAudio из блока @V600:JS
+          m600 = re.search(r"(/\* @V600:JS:START \*/\n)(.*?)(/\* @V600:JS:END \*/)", h, flags=re.S)
+          assert m600, "missing @V600:JS block"
+          b600 = re.sub(
+              r"  window\.__v98[12]DiceAudio = function \(sfxOn\) \{\n"
+              r"    st\.sound = Boolean\(sfxOn\);\n"
+              r"    paint\(\);\n"
+              r"  \};\n",
+              "",
+              m600.group(2),
+          )
+          assert "__v982DiceAudio" not in b600, "failed to remove __v982DiceAudio from @V600:JS"
+          h = h[:m600.start(2)] + b600 + h[m600.end(2):]
 
+          # 2. Убираем дубль __v981CrashAudio из блока @V800:CRASH:JS
+          m800 = re.search(r"(/\* @V800:CRASH:JS:START \*/\n)(.*?)(/\* @V800:CRASH:JS:END \*/)", h, flags=re.S)
+          assert m800, "missing @V800:CRASH:JS block"
+          b800 = re.sub(
+              r"  window\.__v981CrashAudio = function \(sfxOn, hapOn\) \{\n.*?\n  \};\n",
+              "",
+              m800.group(2),
+              flags=re.S,
+          )
+          assert "__v982CrashAudio" in b800, "missing __v982CrashAudio in @V800:CRASH:JS"
+          h = h[:m800.start(2)] + b800 + h[m800.end(2):]
+
+          # 3. Ставим window.__v982DiceAudio внутрь замыкания #v900-dice-js (где живут st и paint)
           m900 = re.search(r'(<script id="v900-dice-js">\n)(.*?)(</script>)', h, flags=re.S)
           assert m900, "missing #v900-dice-js"
           d_body = m900.group(2)
           target = "  window.openDiceV6 = function () {"
           assert target in d_body, "openDiceV6 not found inside #v900-dice-js"
-          dice_hook = (
-              "  window.__v982DiceAudio = function (sfxOn) {\n"
-              "    st.sound = Boolean(sfxOn);\n"
-              "    paint();\n"
-              "  };\n"
-          )
           if "window.__v982DiceAudio" not in d_body:
+              dice_hook = (
+                  "  window.__v982DiceAudio = function (sfxOn) {\n"
+                  "    st.sound = Boolean(sfxOn);\n"
+                  "    paint();\n"
+                  "  };\n"
+              )
               d_body = d_body.replace(target, dice_hook + target, 1)
               h = h[:m900.start(2)] + d_body + h[m900.end(2):]
+
+          # 4. При сбросе настроек возвращаем темп 122 BPM (v982StepMs = '123') и обновляем кнопки BPM
+          old_rst = (
+              "        localStorage.setItem('v940BigWins', '0');\n"
+              "      } catch (_) {}"
+          )
+          new_rst = (
+              "        localStorage.setItem('v940BigWins', '0');\n"
+              "        localStorage.setItem('v982StepMs', '123');\n"
+              "      } catch (_) {}\n"
+              "      stepMs = 123;\n"
+              "      body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x.getAttribute('data-v982-ms') === '123'));"
+          )
+          if "stepMs = 123;" not in h:
+              assert old_rst in h, "reset block not found in #v980-settings-js"
+              h = h.replace(old_rst, new_rst, 1)
+
+          marker = "<!-- @V984:SCOPE:OK -->\n"
+          if marker not in h:
+              h = h.replace("</body>", marker + "</body>", 1)
 
           for sid in ("v900-dice-js", "v980-settings-js"):
               m = re.search(rf'<script id="{sid}">\n(.*?)</script>', h, flags=re.S)
@@ -79,13 +104,13 @@ jobs:
               Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v983 fixed __v982DiceAudio scope")
+          print("OK | v984 applied (V600/V800 cleaned, v900-dice-js hooked, BPM reset wired)")
           PY
 
-      - name: Commit v983 fix
+      - name: Commit v984 fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(dice,settings): v983 place __v982DiceAudio inside v900-dice-js scope"
+          git diff --cached --quiet || git commit -m "fix(dice,settings): v984 isolate __v982DiceAudio in v900-dice-js and reset BPM"
           git push
