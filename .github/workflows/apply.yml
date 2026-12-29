@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1012 (Runner 3D sound button + G.on resize guard, Crash c8Queue dirty write)
+      - name: Apply v1013 (cancelable Dice roll timer + capped closable error banner)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,76 +39,68 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Add sound toggle button #v824-snd to Runner 3D top bar
-          h = replace_once(
-              h,
-              '<div id="v824-btns"><button id="v824-pause" class="v824-topbtn" type="button" aria-label="Пауза">⏸</button><button id="v824-exit" class="v824-topbtn" type="button" aria-label="Выход">✕</button></div>',
-              '<div id="v824-btns"><button id="v824-snd" class="v824-topbtn" type="button" aria-label="Звук">🔊</button><button id="v824-pause" class="v824-topbtn" type="button" aria-label="Пауза">⏸</button><button id="v824-exit" class="v824-topbtn" type="button" aria-label="Выход">✕</button></div>',
-              "V824 add #v824-snd button",
+          # 1. Single capped (max 3 lines) closable error banner
+          old_err = (
+              "window.addEventListener('error',function(e){try{var d=document.createElement('div');"
+              "d.style.cssText='position:fixed;top:0;left:0;right:0;background:#900;color:#fff;z-index:99999;padding:8px;font-size:12px;white-space:pre-wrap';"
+              "d.textContent='ОШИБКА: '+e.message+' · строка '+e.lineno;document.body.appendChild(d)}catch(_){}});"
           )
+          new_err = (
+              "window.addEventListener('error',function(e){try{"
+              "var b=document.getElementById('v1013-err-banner');"
+              "if(!b){b=document.createElement('div');b.id='v1013-err-banner';"
+              "b.style.cssText='position:fixed;top:0;left:0;right:0;background:#900;color:#fff;z-index:99999;padding:8px 34px 8px 10px;font-size:12px;white-space:pre-wrap';"
+              "var x=document.createElement('button');x.type='button';x.textContent='✕';"
+              "x.style.cssText='position:absolute;top:4px;right:6px;background:transparent;border:0;color:#fff;font-size:16px;font-weight:900';"
+              "x.onclick=function(){if(b.parentNode)b.parentNode.removeChild(b)};"
+              "var list=document.createElement('div');list.id='v1013-err-list';"
+              "b.appendChild(list);b.appendChild(x);document.body.appendChild(b)}"
+              "var l=document.getElementById('v1013-err-list');"
+              "if(l){var item=document.createElement('div');item.textContent='ОШИБКА: '+e.message+' · строка '+e.lineno;"
+              "l.appendChild(item);while(l.children.length>3)l.removeChild(l.firstChild)}"
+              "}catch(_){}});"
+          )
+          h = replace_once(h, old_err, new_err, "capped closable error banner")
 
+          # 2. Cancelable rollTimer in Dice V900
           h = replace_once(
               h,
-              '    if (btn.id === "v824-pause" && !G.over) {',
-              '    if (btn.id === "v824-snd") {\n'
-              '      try {\n'
-              '        const raw = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}") || {};\n'
-              '        const curVol = Number.isFinite(Number(raw.sfxVol)) ? Number(raw.sfxVol) : 80;\n'
-              '        const curOn = (raw.sfxOn != null ? Boolean(raw.sfxOn) : curVol > 0) && curVol > 0;\n'
-              '        const nextOn = !curOn;\n'
-              '        raw.sfxOn = nextOn;\n'
-              '        if (nextOn && curVol <= 0) raw.sfxVol = 80;\n'
-              '        localStorage.setItem("mishkaPrefsV7", JSON.stringify(raw));\n'
-              '        btn.textContent = nextOn ? "🔊" : "🔇";\n'
-              '        if (typeof sound !== "undefined" && sound) sound.on = nextOn;\n'
-              '      } catch (_) {}\n'
-              '      return;\n'
-              '    }\n'
-              '    if (btn.id === "v824-pause" && !G.over) {',
-              "V824 handle #v824-snd click",
-          )
-
-          h = replace_once(
-              h,
-              '    document.getElementById("v824-best").textContent = String(bestScore());\n'
-              "    whistle();",
-              '    document.getElementById("v824-best").textContent = String(bestScore());\n'
-              '    const _sb = document.getElementById("v824-snd");\n'
-              '    if (_sb) { const _sc = window.__v1004SfxScale ? window.__v1004SfxScale() : 1; _sb.textContent = _sc > 0 ? "🔊" : "🔇"; }\n'
-              "    whistle();",
-              "V824 sync #v824-snd icon on reset",
-          )
-
-          # 2. Guard resize handler with G.on
-          h = replace_once(
-              h,
-              '  window.addEventListener("resize", sizeView);',
-              '  window.addEventListener("resize", () => { if (G.on) sizeView(); });',
-              "V824 guard resize with G.on",
-          )
-
-          # 3. Write/remove localStorage["c8Queue"] only when queuedBet changes
-          h = replace_once(
-              h,
-              "    let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1;",
-              '    let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1, c843LastQueueJson = "__init__";',
-              "Crash c843 track last queue snapshot",
+              "busy: false, autoLeft: 0, autoTimer: 0, autoStartBal: 0,",
+              "busy: false, rollTimer: 0, autoLeft: 0, autoTimer: 0, autoStartBal: 0,",
+              "V900 add rollTimer to state",
           )
           h = replace_once(
               h,
-              "      try {\n"
-              '        if (queuedBet) localStorage.setItem("c8Queue", JSON.stringify(queuedBet));\n'
-              '        else localStorage.removeItem("c8Queue");\n'
-              "      } catch (_) {}",
-              "      try {\n"
-              '        const qJson = queuedBet ? JSON.stringify(queuedBet) : "";\n'
-              "        if (qJson !== c843LastQueueJson) {\n"
-              "          c843LastQueueJson = qJson;\n"
-              '          if (qJson) localStorage.setItem("c8Queue", qJson);\n'
-              '          else localStorage.removeItem("c8Queue");\n'
-              "        }\n"
-              "      } catch (_) {}",
-              "Crash c843 dirty-check c8Queue storage",
+              "      const d = await r.json();\n"
+              "      setTimeout(() => {\n"
+              "        els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; $('v900-go').disabled = false;",
+              "      const d = await r.json();\n"
+              "      clearTimeout(st.rollTimer);\n"
+              "      st.rollTimer = setTimeout(() => {\n"
+              "        st.rollTimer = 0;\n"
+              "        els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; $('v900-go').disabled = false;\n"
+              "        const dlgNow = $('v900-dice');\n"
+              "        if (d && d.ok && typeof state !== 'undefined' && d.stars != null) { state.stars = Math.max(0, Math.floor(Number(d.stars))); if (typeof saveState === 'function') saveState(); if (typeof updateHUD === 'function') updateHUD(); }\n"
+              "        if (!dlgNow || dlgNow.style.display !== 'flex') return;",
+              "V900 cancelable rollTimer and closed-dialog guard",
+          )
+          h = replace_once(
+              h,
+              "  $('v900-close').onclick = () => { if (!st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; } };",
+              "  $('v900-close').onclick = () => { clearTimeout(st.rollTimer); st.rollTimer = 0; st.busy = false; $('v900-go').disabled = false; st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; };",
+              "V900 clear rollTimer on close button",
+          )
+          h = replace_once(
+              h,
+              "  document.addEventListener('visibilitychange', () => { if (document.hidden) { st.autoLeft = 0; clearTimeout(st.autoTimer); } });",
+              "  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(st.rollTimer); st.rollTimer = 0; st.autoLeft = 0; clearTimeout(st.autoTimer); } });",
+              "V900 clear rollTimer on visibilitychange",
+          )
+          h = replace_once(
+              h,
+              "if (e.key === 'Escape' && !st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; }",
+              "if (e.key === 'Escape') { clearTimeout(st.rollTimer); st.rollTimer = 0; st.busy = false; $('v900-go').disabled = false; st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; }",
+              "V900 clear rollTimer on Escape",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -125,13 +117,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1012 applied, verified {len(scripts)} inline scripts")
+          print(f"OK | v1013 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1012
+      - name: Commit v1013
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(runner,crash): v1012 add Runner sound toggle, guard resize, dirty-check c8Queue"
+          git diff --cached --quiet || git commit -m "fix(dice,errors): v1013 cancelable dice roll timer and capped closable error banner"
           git push
