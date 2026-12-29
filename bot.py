@@ -2156,7 +2156,7 @@ def arena_draw(r):
     feed_win("🏟 <b>Арена</b>", winner["uid"], winner["name"], int(winner["stake"]), float(mx), int(win),
              extra=f"🏦 Банк: {feed_money(total)} ⭐ · Игроков: {len(r['players'])}", img="arena",
              meta={"chance": round(100.0 * winner["stake"] / total, 1), "bank": total})
-    push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])
+    push_live_win("arena", f"+{int(win)} ⭐", "🏟", winner["uid"], "Арена")
 
 
 def arena_loop():
@@ -2872,7 +2872,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         feed_win("🏰 <b>Башня</b>", uid, (me.get("name") if me else None) or "Игрок",
                                  int(tbet), float(mult), int(win),
                                  extra="👑 <b>ДЖЕКПОТ!</b> Все 9 этажей пройдены", img="tower")
-                        push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")
+                        push_live_win("tower", f"+{int(win)} ⭐", "🏰", uid, "Башня")
                         self._reply(200, json.dumps({"ok": True, "top": True, "mult": mult, "win": win,
                                                      "stars": stars, "seed": seed, "hash": ghash}).encode("utf-8"))
                         return
@@ -2919,7 +2919,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         kwargs={"extra": f"📍 Этаж {tfloor}/9", "img": "tower", "meta": {"floor_txt": f"Этаж {tfloor} из 9"}},
                         daemon=True
                     ).start()
-                    push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")
+                    push_live_win("tower", f"+{int(win)} ⭐", "🏰", uid, "Башня")
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
                                              "stars": stars, "seed": seed, "hash": ghash}).encode("utf-8"))
 
