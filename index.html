@@ -10621,5 +10621,309 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V1026:FIX:END -->
+<!-- @V1030:QUESTS:START -->
+<style id="v1030-q-css">
+@keyframes q30Shift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes q30In{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+#v6-quests{padding:calc(62px + var(--v999-top,env(safe-area-inset-top,0px))) 12px calc(30px + env(safe-area-inset-bottom))!important;gap:0!important;overscroll-behavior:contain}
+#v6-quests .modal-header{margin:0 0 10px!important;font-size:23px!important;letter-spacing:-.25px}
+#v6-quests .modal-sub{display:none!important}
+#v6-quests-body{width:100%;max-width:392px!important;display:flex;flex-direction:column;gap:9px!important;font-variant-numeric:tabular-nums}
+.q30-hero{width:100%;border-radius:20px;padding:12px;border:1.5px solid transparent;background:linear-gradient(155deg,rgba(18,30,62,.96),rgba(8,13,30,.98)) padding-box,linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#fde047,#38e8ff) border-box;background-size:100% 100%,260% 260%;animation:q30Shift 7s ease infinite;display:flex;flex-direction:column;gap:9px;box-shadow:0 12px 28px rgba(0,0,0,.38)}
+.q30-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.q30-cd{padding:4px 9px;border-radius:999px;background:rgba(56,232,255,.14);border:1px solid rgba(56,232,255,.35);color:#8eeeff;font-size:11px;font-weight:900;white-space:nowrap}
+.q30-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.q30-kpi{border-radius:12px;padding:7px 4px;background:rgba(6,11,26,.8);border:1px solid rgba(142,182,255,.18);text-align:center}
+.q30-kpi b{display:block;font-size:14px;color:#fde047;line-height:1.15;white-space:nowrap}
+.q30-kpi span{display:block;font-size:9.5px;color:#93a8cf;margin-top:2px;font-weight:700}
+.q30-bar-all{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.q30-bar-all>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38e8ff,#34f5b5,#fde047);transition:width .22s ease}
+.q30-nav{width:100%;display:grid;grid-template-columns:repeat(3,1fr) 34px 34px 34px;gap:5px}
+.q30-btn{height:32px;border-radius:10px;border:1px solid rgba(142,182,255,.24);background:rgba(13,21,46,.92);color:#cbd5e1;font-size:11px;font-weight:800;padding:0 4px;white-space:nowrap;touch-action:manipulation}
+.q30-btn.on{border-color:#38e8ff;background:rgba(56,232,255,.2);color:#fff}
+.q30-btn:active{transform:scale(.96)}
+.q30-card{width:100%;border-radius:18px;padding:12px;background:linear-gradient(155deg,rgba(20,31,62,.94),rgba(9,14,32,.97));border:1.5px solid rgba(142,182,255,.22);display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 22px rgba(0,0,0,.3);animation:q30In .2s ease both}
+.q30-card.done{border-color:rgba(52,245,181,.52);background:linear-gradient(155deg,rgba(12,48,46,.9),rgba(8,18,28,.96))}
+.q30-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.q30-left{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.q30-ic{flex:0 0 34px;width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(56,232,255,.12);border:1px solid rgba(56,232,255,.28)}
+.q30-card.done .q30-ic{background:rgba(52,245,181,.16);border-color:rgba(52,245,181,.44)}
+.q30-ttl{font-size:13.5px;font-weight:900;color:#f8fafc;line-height:1.22;text-align:left}
+.q30-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:900;white-space:nowrap;border:1px solid rgba(250,204,21,.46);background:rgba(250,204,21,.14);color:#fde047;line-height:1}
+.q30-pill.ok{border-color:rgba(52,245,181,.5);background:rgba(52,245,181,.16);color:#6ee7b7}
+.q30-bar{width:100%;height:9px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.q30-bar>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38e8ff,#a78bfa,#fde047,#38e8ff);background-size:220% 100%;animation:q30Shift 4.5s linear infinite;transition:width .24s ease}
+.q30-card.done .q30-bar>i{background:linear-gradient(90deg,#2ff5b2,#38e8ff,#fde047)}
+.q30-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#b8cbee;font-weight:800}
+.q30-go{border:1px solid rgba(56,232,255,.45);background:rgba(56,232,255,.16);color:#e0f2fe;border-radius:9px;padding:5px 10px;font-size:11px;font-weight:900;white-space:nowrap;touch-action:manipulation}
+.q30-go:active{transform:scale(.96)}
+.q30-fin{width:100%;border-radius:19px;padding:12px 13px;border:1.5px solid rgba(250,204,21,.56);background:linear-gradient(125deg,rgba(120,76,14,.5),rgba(48,28,96,.88));display:flex;flex-direction:column;gap:8px}
+.q30-fin.ok{border-color:#34f5b5;background:linear-gradient(125deg,rgba(12,78,62,.78),rgba(24,42,88,.94))}
+.q30-segs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.q30-segs i{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.16)}
+.q30-segs i.on{background:linear-gradient(90deg,#34f5b5,#fde047)}
+#v6-quests-body.q30-cmp .q30-card{padding:9px 10px;gap:5px}
+#v6-quests-body.q30-cmp .q30-ic{width:28px;height:28px;flex-basis:28px;font-size:15px}
+@media (prefers-reduced-motion:reduce){.q30-hero,.q30-card,.q30-bar>i{animation:none!important;transition:none!important}}
+body.v980-reduce .q30-hero,body.v980-reduce .q30-card,body.v980-reduce .q30-bar>i{animation:none!important;transition:none!important}
+</style>
+<script id="v1030-q-js">
+(() => {
+  "use strict";
+  if (window.__v1030Q) return;
+  window.__v1030Q = 100;
+  const CACHE_KEY = "mishkaQuestsV6";
+  const MODES = {
+    run:     { ic: "🏂", name: "Раннер 3D", fn: "startRunner" },
+    runbest: { ic: "🏔", name: "Раннер 3D", fn: "startRunner" },
+    crash:   { ic: "🚀", name: "Краш",      fn: "openCrash" },
+    crashx2: { ic: "📈", name: "Краш",      fn: "openCrash" },
+    tower:   { ic: "🏰", name: "Башня",     fn: "openTower" },
+    case:    { ic: "📦", name: "Кейсы",     fn: "openCases500" },
+    arena:   { ic: "🏟", name: "Арена",     fn: "openArena" },
+    dice:    { ic: "🎲", name: "Кости ×2",  fn: "openDiceV6" },
+    upgrade: { ic: "⬆️", name: "Апгрейд",   fn: "openUpgrade500" }
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch (_) {} }
+  };
+  const ui = {
+    flt: store.get("q30Flt", "all"),
+    srt: store.get("q30Srt", "def"),
+    cmp: store.get("q30Cmp", "0") === "1",
+    data: null,
+    cdTimer: 0,
+    ctrl: null,
+    lastTap: 0
+  };
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Math.max(0, Math.floor(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const mskDay = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  const hideBal = () => {
+    try {
+      const p = JSON.parse(store.get("mishkaPrefsV7", "{}")) || {};
+      return p.hideBal != null ? Boolean(p.hideBal) : (store.get("m260HideBal", "0") === "1");
+    } catch (_) { return false; }
+  };
+  const countdown = () => {
+    const rem = Math.max(0, 86400000 - ((Date.now() + 3 * 3600000) % 86400000));
+    const hh = String(Math.floor(rem / 3600000)).padStart(2, "0");
+    const mm = String(Math.floor((rem % 3600000) / 60000)).padStart(2, "0");
+    const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, "0");
+    return hh + ":" + mm + ":" + ss;
+  };
+  const tapOk = () => {
+    const now = performance.now();
+    if (now - ui.lastTap < 160) return false;
+    ui.lastTap = now;
+    return true;
+  };
+  const buzz = (k) => { try { if (typeof window.haptic === "function") window.haptic(k || "light"); } catch (_) {} };
+  const initData = () => (window.tg && window.tg.initData) || "";
+  const normQuest = (q) => {
+    const goal = Math.max(1, Math.floor(Number((q && q.goal) || 1)));
+    const raw = Math.max(0, Math.floor(Number((q && q.prog) || 0)));
+    const done = Boolean((q && q.done) || raw >= goal);
+    const clamped = done ? goal : Math.min(goal, raw);
+    const pct = done ? 100 : Math.min(99, Math.round((clamped / goal) * 100));
+    const rew = Math.max(1, Math.floor(Number((q && q.rew) || 1)));
+    return { id: String((q && q.id) || ""), txt: String((q && q.txt) || ""), kind: String((q && q.kind) || ""), goal, raw, clamped, pct, done, rew };
+  };
+  const ensureModal = () => {
+    let m = document.getElementById("v6-quests");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "v6-quests";
+      m.className = "modal v6-modal";
+      m.innerHTML =
+        '<button class="close-modal" type="button" aria-label="Закрыть" onclick="closeModal(\'v6-quests\')">✕</button>' +
+        '<div class="modal-header">📋 Задания дня</div>' +
+        '<div id="v6-quests-body"></div>';
+      document.body.appendChild(m);
+    }
+    return m;
+  };
+  const render = (payload) => {
+    if (!payload || !Array.isArray(payload.qs)) return;
+    ui.data = payload;
+    const body = document.getElementById("v6-quests-body");
+    if (!body) return;
+    body.classList.toggle("q30-cmp", ui.cmp);
+    const list = payload.qs.map(normQuest);
+    const doneCnt = list.filter((x) => x.done).length;
+    const allDone = list.length > 0 && doneCnt === list.length;
+    const bonusOn = Boolean(payload.bonus || allDone);
+    const gotStars = list.reduce((s, x) => s + (x.done ? x.rew : 0), 0) + (bonusOn ? 3 : 0);
+    const maxStars = list.reduce((s, x) => s + x.rew, 0) + 3;
+    const totalPct = Math.round(((doneCnt + (bonusOn ? 1 : 0)) / Math.max(1, list.length + 1)) * 100);
+    let view = list.filter((x) => ui.flt === "all" ? true : (ui.flt === "done" ? x.done : !x.done));
+    if (ui.srt === "pct") view = view.slice().sort((a, b) => b.pct - a.pct || b.rew - a.rew);
+    else if (ui.srt === "rew") view = view.slice().sort((a, b) => b.rew - a.rew || b.pct - a.pct);
+    const masked = hideBal();
+    const kpiGot = masked ? "•••" : ("+" + fmt(gotStars) + " ⭐");
+    const kpiMax = masked ? "•••" : (fmt(maxStars) + " ⭐");
+    const cardsHtml = view.length ? view.map((q, i) => {
+      const md = MODES[q.kind] || { ic: "🎯", name: "Играть", fn: "" };
+      const badge = q.done ? ("✓ +" + q.rew + " ⭐") : ("+" + q.rew + " ⭐");
+      const rightFoot = (!q.done && md.fn)
+        ? '<button class="q30-go" type="button" data-qgo="' + md.fn + '">' + md.name + ' →</button>'
+        : '<span style="color:#6ee7b7">✓</span>';
+      return (
+        '<div class="q30-card' + (q.done ? " done" : "") + '" style="animation-delay:' + (i * 28) + 'ms">' +
+'<div class="q30-head">' +
+  '<div class="q30-left">' +
+    '<span class="q30-ic">' + md.ic + '</span>' +
+    '<div class="q30-ttl">' + esc(q.txt) + '</div>' +
+  '</div>' +
+  '<span class="q30-pill' + (q.done ? " ok" : "") + '">' + badge + '</span>' +
+'</div>' +
+'<div class="q30-bar"><i style="width:' + q.pct + '%"></i></div>' +
+'<div class="q30-foot"><span>' + fmt(q.clamped) + ' / ' + fmt(q.goal) + ' · ' + q.pct + '%</span>' + rightFoot + '</div>' +
+        '</div>'
+      );
+    }).join("") : '<div class="q30-card" style="text-align:center;color:#93a8cf;font-size:12px">Пусто</div>';
+    const segs = list.map((x) => '<i class="' + (x.done ? "on" : "") + '"></i>').join("");
+    body.innerHTML =
+      '<div class="q30-hero">' +
+        '<div class="q30-row">' +
+'<b style="font-size:13px;color:#f8fafc">' + totalPct + '%</b>' +
+'<span class="q30-cd" id="q30-cd">' + countdown() + '</span>' +
+        '</div>' +
+        '<div class="q30-kpis">' +
+'<div class="q30-kpi"><b>' + doneCnt + ' / ' + list.length + '</b><span>Готово</span></div>' +
+'<div class="q30-kpi"><b>' + kpiGot + '</b><span>Начислено</span></div>' +
+'<div class="q30-kpi"><b>' + kpiMax + '</b><span>Всего</span></div>' +
+        '</div>' +
+        '<div class="q30-bar-all"><i style="width:' + totalPct + '%"></i></div>' +
+      '</div>' +
+      '<div class="q30-nav">' +
+        '<button class="q30-btn' + (ui.flt === "all" ? " on" : "") + '" type="button" data-qf="all">Все</button>' +
+        '<button class="q30-btn' + (ui.flt === "todo" ? " on" : "") + '" type="button" data-qf="todo">В работе</button>' +
+        '<button class="q30-btn' + (ui.flt === "done" ? " on" : "") + '" type="button" data-qf="done">Готово</button>' +
+        '<button class="q30-btn' + (ui.srt !== "def" ? " on" : "") + '" type="button" id="q30-srt" aria-label="Сортировка">⇅</button>' +
+        '<button class="q30-btn' + (ui.cmp ? " on" : "") + '" type="button" id="q30-cmp" aria-label="Компактно">≡</button>' +
+        '<button class="q30-btn" type="button" id="q30-ref" aria-label="Обновить">↻</button>' +
+      '</div>' +
+      cardsHtml +
+      '<div class="q30-fin' + (bonusOn ? " ok" : "") + '">' +
+        '<div class="q30-row">' +
+'<b style="font-size:13.5px;color:#fef9c3">🏁 Финиш дня</b>' +
+'<span class="q30-pill' + (bonusOn ? " ok" : "") + '">' + (bonusOn ? "✓ +3 ⭐" : "+3 ⭐") + '</span>' +
+        '</div>' +
+        '<div class="q30-segs">' + segs + '</div>' +
+      '</div>';
+    body.querySelectorAll("[data-qf]").forEach((b) => {
+      b.onclick = () => {
+        if (!tapOk()) return;
+        ui.flt = b.getAttribute("data-qf");
+        store.set("q30Flt", ui.flt);
+        buzz("light");
+        render(ui.data);
+      };
+    });
+    body.querySelectorAll("[data-qgo]").forEach((b) => {
+      b.onclick = () => {
+        if (!tapOk()) return;
+        const fn = window[b.getAttribute("data-qgo")];
+        buzz("light");
+        if (typeof window.closeModal === "function") window.closeModal("v6-quests");
+        if (typeof fn === "function") fn();
+      };
+    });
+    const srtBtn = document.getElementById("q30-srt");
+    if (srtBtn) srtBtn.onclick = () => {
+      if (!tapOk()) return;
+      ui.srt = ui.srt === "def" ? "pct" : (ui.srt === "pct" ? "rew" : "def");
+      store.set("q30Srt", ui.srt);
+      buzz("light");
+      render(ui.data);
+    };
+    const cmpBtn = document.getElementById("q30-cmp");
+    if (cmpBtn) cmpBtn.onclick = () => {
+      if (!tapOk()) return;
+      ui.cmp = !ui.cmp;
+      store.set("q30Cmp", ui.cmp ? "1" : "0");
+      buzz("light");
+      render(ui.data);
+    };
+    const refBtn = document.getElementById("q30-ref");
+    if (refBtn) refBtn.onclick = () => {
+      if (!tapOk()) return;
+      buzz("light");
+      syncQuests();
+    };
+  };
+  const syncQuests = async () => {
+    if (ui.ctrl) { try { ui.ctrl.abort(); } catch (_) {} }
+    ui.ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tm = ui.ctrl ? setTimeout(() => { try { ui.ctrl.abort(); } catch (_) {} }, 5000) : 0;
+    const day = mskDay();
+    try {
+      const res = await fetch((typeof API !== "undefined" ? API : "") + "/api/quests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Init-Data": initData() },
+        body: JSON.stringify({ initData: initData() }),
+        signal: ui.ctrl ? ui.ctrl.signal : undefined
+      });
+      if (tm) clearTimeout(tm);
+      const r = await res.json().catch(() => null);
+      if (r && r.ok) {
+        let loc = null;
+        try { loc = JSON.parse(store.get(CACHE_KEY, "null")); } catch (_) {}
+        let qs = Array.isArray(r.qs) ? r.qs : [];
+        if (loc && loc.day === day && Array.isArray(loc.qs)) {
+qs = qs.map((sq) => {
+  const lq = loc.qs.find((x) => x && x.id === sq.id);
+  return (lq && lq.done && !sq.done) ? lq : sq;
+});
+        }
+        const merged = { day, qs, bonus: Boolean(r.bonus || (loc && loc.day === day && loc.bonus)) };
+        store.set(CACHE_KEY, JSON.stringify(merged));
+        if (r.stars != null && typeof state !== "undefined" && state) {
+state.stars = Math.max(0, Math.floor(Number(r.stars)));
+if (typeof saveState === "function") saveState();
+if (typeof updateHUD === "function") updateHUD();
+        }
+        render(merged);
+      }
+    } catch (_) {
+      if (tm) clearTimeout(tm);
+    }
+  };
+  document.addEventListener("keydown", (e) => {
+    const m = document.getElementById("v6-quests");
+    if (e.key === "Escape" && m && m.style.display === "flex") {
+      m.style.display = "none";
+      clearInterval(ui.cdTimer);
+      ui.cdTimer = 0;
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      const m = document.getElementById("v6-quests");
+      if (m && m.style.display === "flex") syncQuests();
+    }
+  });
+  window.openQuestsV6 = function () {
+    buzz("light");
+    const m = ensureModal();
+    m.style.display = "flex";
+    const day = mskDay();
+    let cached = null;
+    try { cached = JSON.parse(store.get(CACHE_KEY, "null")); } catch (_) {}
+    if (cached && cached.day === day && Array.isArray(cached.qs)) render(cached);
+    clearInterval(ui.cdTimer);
+    ui.cdTimer = setInterval(() => {
+      const el = document.getElementById("v6-quests");
+      if (!el || el.style.display === "none") { clearInterval(ui.cdTimer); ui.cdTimer = 0; return; }
+      const cd = document.getElementById("q30-cd");
+      if (cd) cd.textContent = countdown();
+    }, 1000);
+    syncQuests();
+  };
+})();
+</script>
+<!-- @V1030:QUESTS:END -->
 </body>
 </html>
