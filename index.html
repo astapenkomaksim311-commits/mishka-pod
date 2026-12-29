@@ -4197,6 +4197,36 @@ maskAllBalancesNow();
     }
   };
 
+  let _passBuyBusy = false;
+  window.buyPass500 = async function () {
+    if (_passBuyBusy) return;
+    _passBuyBusy = true;
+    try {
+      if (typeof sfx === "function") sfx("click");
+      const r = await apiPost("/api/pass/buy", { initData: getInitData() });
+      if (r && r.ok && r.invoice) {
+        const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;
+        if (wa && typeof wa.openInvoice === "function") {
+          wa.openInvoice(r.invoice, (status) => {
+            if (status === "paid") {
+              setTimeout(async () => {
+                if (typeof syncToServer === "function") await syncToServer();
+                const fresh = await apiPost("/api/pass/state", { initData: getInitData() });
+                if (fresh && fresh.ok) { passState = fresh; renderPassV7(); }
+              }, 700);
+            }
+          });
+          if (typeof toast === "function") toast("👑 После оплаты Royal Pass активируется автоматически");
+          return;
+        }
+      }
+      if (typeof toast === "function") toast("Не удалось открыть оплату Royal Pass", true);
+      if (typeof window.haptic === "function") window.haptic("heavy");
+    } finally {
+      _passBuyBusy = false;
+    }
+  };
+
   window.claimAllPassV7 = async function () {
     const r = await apiPost("/api/pass/claim_all", { initData: getInitData() });
     if (r && r.ok) {
@@ -11312,11 +11342,37 @@ if (typeof saveState === "function") saveState();
       };
     });
   };
-  const fetchCatalog = async () => {
+  const BASE_GIFTS = [
+    { id: "5170233102089322756", name: "Мишка 🧸", tg: 15, price: 18 },
+    { id: "5170145012310081615", name: "Сердечко 💝", tg: 15, price: 18 },
+    { id: "5168103777563050263", name: "Роза 🌹", tg: 25, price: 30 },
+    { id: "5170250947678437525", name: "Подарок 🎁", tg: 25, price: 30 },
+    { id: "5170144170496491616", name: "Торт 🎂", tg: 50, price: 60 },
+    { id: "6028601630662853006", name: "Шампанское 🍾", tg: 50, price: 60 },
+    { id: "5170314324215857265", name: "Букет 💐", tg: 50, price: 60 },
+    { id: "5170564780938756245", name: "Ракета 🚀", tg: 50, price: 60 },
+    { id: "5170690322832818290", name: "Кольцо 💍", tg: 100, price: 120 },
+    { id: "5168043875654172773", name: "Кубок 🏆", tg: 100, price: 120 },
+    { id: "5170521118301225164", name: "Бриллиант 💎", tg: 100, price: 120 }
+  ].map((x) => Object.assign(x, {
+    img: ["https:/", "cdn.jsdelivr.net", "gh", "ssamy2", "TG_Photos@main", "webp", "by_id", x.id + ".webp"].join("/")
+  }));
+  const fetchCatalog = async (attempt) => {
+    const n = Number(attempt || 0);
+    if (!Array.isArray(marketGifts) || !marketGifts.length) {
+      marketGifts = BASE_GIFTS.slice();
+      render();
+    }
     if (activeCtrl) { try { activeCtrl.abort(); } catch (_) {} }
     activeCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tm = activeCtrl ? setTimeout(() => { try { activeCtrl.abort(); } catch (_) {} }, 6000) : 0;
+    const tm = activeCtrl ? setTimeout(() => { try { activeCtrl.abort(); } catch (_) {} }, 16000) : 0;
     try {
+      if (typeof syncToServer === "function" && n === 0) {
+        Promise.resolve(syncToServer()).then(() => {
+          const m = document.getElementById("gifts-shop");
+          if (m && m.style.display === "flex") render();
+        }).catch(() => {});
+      }
       const res = await fetch((typeof API !== "undefined" ? API : "") + "/api/gifts", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Init-Data": idata() },
@@ -11329,9 +11385,12 @@ if (typeof saveState === "function") saveState();
         marketGifts = r.gifts;
         st.set(CACHE_KEY, JSON.stringify(r.gifts));
         render();
+        return;
       }
+      if (n < 1) setTimeout(() => fetchCatalog(n + 1), 1200);
     } catch (_) {
       if (tm) clearTimeout(tm);
+      if (n < 1) setTimeout(() => fetchCatalog(n + 1), 1200);
     }
   };
   document.addEventListener("keydown", (e) => {
