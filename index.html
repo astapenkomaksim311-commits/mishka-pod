@@ -3180,8 +3180,11 @@ else if(isCrash){crashTick();crashAcc+=dt;
 while(crashAcc>=STEP){updateCrashFx();crashAcc-=STEP}
 drawCrash()}
 else if(isArena){arenaTick()}
-else{menuAcc+=dt;
-while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}
+else{
+const _mEl=document.getElementById('menu');
+const _menuVis=_mEl&&getComputedStyle(_mEl).display!=='none';
+const _anyModal=Array.from(document.querySelectorAll('.modal,#v824-shell,#v827-upg,#v850-cases,#v900-dice')).some(el=>getComputedStyle(el).display!=='none');
+if(_menuVis&&!_anyModal){menuAcc+=dt;while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}else{menuAcc=0}}
 }catch(e){console.error('loop:',e)}
 requestAnimationFrame(mainLoop)}
 
@@ -8416,7 +8419,9 @@ maskAllBalancesNow();
     vib("error");
     const pts = Math.floor(G.score);
     saveBest(pts);
-    if (typeof syncToServer === "function") syncToServer();
+    if (typeof apiPost === "function" && typeof tg !== "undefined" && tg && tg.initData) {
+      apiPost("/api/sync", { initData: tg.initData, best: Math.max(bestScore(), pts), avatar: (typeof state !== "undefined" && state && state.avatar) || "snow", runDone: 1 });
+    } else if (typeof syncToServer === "function") syncToServer();
     const best = Math.max(bestScore(), pts);
     document.getElementById("v824-best").textContent = String(best);
     document.getElementById("v824-over-info").textContent =
@@ -9368,6 +9373,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
       }, v828State.turbo ? 1120 : 3900);
     } catch (_) {
       if (reqTm) clearTimeout(reqTm);
+      window.__v827PendingReq = "";
       spinning = false;
       $("v827-roll").disabled = false;
       $("v827-status").style.color = "#f87171";
@@ -10778,17 +10784,19 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     return 'Mishka Club';
   }
   function hasDailyReady() {
-    if (typeof state === 'undefined' || !state) return false;
-    const last = Number(state.lastDaily || state.dailyAt || 0);
-    if (!last) return true;
-    const ms = last < 1e12 ? last * 1000 : last;
-    return (Date.now() - ms) >= 86400000;
+    try {
+      const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+      const claimed = (typeof state !== 'undefined' && state && state.dailyClaimed) || '';
+      return String(claimed) !== today;
+    } catch (_) { return false; }
   }
   function hasQuestReady() {
-    if (typeof state === 'undefined' || !state) return false;
-    const q = state.quests;
-    const list = Array.isArray(q) ? q : (q && typeof q === 'object' ? Object.values(q) : Array.of());
-    return list.some((it) => it && typeof it === 'object' && !it.claimed && (it.done || it.ready || (Number(it.target || 0) > 0 && Number(it.progress || 0) >= Number(it.target))));
+    try {
+      const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+      const cache = JSON.parse(localStorage.getItem('mishkaQuestsV6') || 'null');
+      if (!cache || cache.day !== today || !Array.isArray(cache.qs)) return false;
+      return cache.qs.some((it) => it && !it.done && Number(it.prog || 0) < Number(it.goal || 1));
+    } catch (_) { return false; }
   }
   function parseWinItem(raw) {
     if (!raw || typeof raw !== 'object') return null;

@@ -1364,6 +1364,7 @@ def cr_settle_auto(idx, ms):
                 p = PLAYERS.get(uid)
                 if p:
                     p["stars"] = int(p.get("stars", 0) or 0) + win
+                    _sync_ledger_balance(uid, p["stars"], reason=f"crash_auto_{idx}")
                     p["ts"] = time.time()
                 b["cash"] = mx
                 if mx >= 2.0:
@@ -1519,6 +1520,7 @@ def tw_load_state():
                 p = PLAYERS.get(u)
                 if p:
                     p["stars"] = int(p.get("stars", 0) or 0) + int(g.get("bet", 0) or 0)
+                    _sync_ledger_balance(u, p["stars"], reason="tower_stale_refund")
                     tw_log("stale_refund", u, bet=g.get("bet"),
                            reason="restart" if "path" in g else "old_format")
                 continue
@@ -1663,7 +1665,8 @@ def merge_user(user, data):
         stars = int(old.get("stars", 0) or 0)
         inv = _inv_norm_list(old.get("inv", []) or [])
         skins = sorted(set(old.get("skins", []) or []))
-        rec = {
+        rec = dict(old)
+        rec.update({
             "id": uid,
             "username": (user.get("username") or "").lstrip("@"),
             "name": user.get("first_name") or "Игрок",
@@ -1692,7 +1695,7 @@ def merge_user(user, data):
             "achDone": list(old.get("achDone", []) or []),
             "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,
             "ts": time.time(),
-        }
+        })
         PLAYERS[uid] = rec
         save_players()
         out = dict(rec)
@@ -2170,6 +2173,9 @@ def arena_loop():
                         if len(r["players"]) == 1 and now - float(r.get("created", now)) >= 300:
                             solo = r["players"][0]
                             grant_to(solo["uid"], "stars", int(solo["stake"]))
+                            _sp = PLAYERS.get(solo["uid"])
+                            if _sp:
+                                _sync_ledger_balance(solo["uid"], _sp["stars"], reason="arena_solo_refund")
                             ARENA["round"] = None
                         elif len(r["players"]) >= 2 and not r.get("started"):
                             r["started"] = now
@@ -2566,6 +2572,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
                     return
                 grant_to(uid, "stars", reward)
+                with LOCK:
+                    _pp = PLAYERS.get(uid)
+                    if _pp:
+                        _sync_ledger_balance(uid, _pp["stars"], reason=f"promo_{code}", req_id=data.get("reqId"))
                 try:
                     bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} ⭐ уже в игре.")
                 except Exception:
@@ -2632,8 +2642,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, json.dumps({"ok": False, "error": "stars", "message": "Недостаточно звёзд на балансе"}, ensure_ascii=False).encode("utf-8"))
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - price
-                    if gid not in (me.get("inv") or []):
-                        me.setdefault("inv", []).append(gid)
+                    _inv_add_item(me, gid)
                     me["ts"] = time.time()
                     save_players()
                     stars = me["stars"]
@@ -2754,9 +2763,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if not me or int(me.get("stars", 0) or 0) < n:
                             self._reply(200, json.dumps({"ok": False, "error": "stars"}).encode("utf-8"))
                             return
+                        if not _claim_req_once(uid, data, "wd_stars"):
+                            self._reply(200, json.dumps({"ok": False, "error": "duplicate"}).encode("utf-8"))
+                            return
                         me["stars"] = int(me.get("stars", 0) or 0) - n
+                        _sync_ledger_balance(uid, me["stars"], reason="withdraw_stars", req_id=data.get("reqId"))
                         me["ts"] = time.time()
-                        save_players()
+                        save_players(immediate=True)
                     add_request(req)
                     notify_admin_request(req)
                     self._reply(200, json.dumps({"ok": True}).encode("utf-8"))
@@ -2869,8 +2882,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                         me = PLAYERS.get(uid)
                         if me:
                             me["stars"] = int(me.get("stars", 0) or 0) + win
+                            _sync_ledger_balance(uid, me["stars"], reason="tower_top", req_id=data.get("reqId"))
                             me["ts"] = time.time()
-                            save_players()
+                            save_players(immediate=True)
                             stars = me["stars"]
                         else:
                             stars = None
@@ -4907,8 +4921,13 @@ def cmd_sendall(message):
         bot.send_message(message.chat.id, "В базе пока нет пользователей.")
         return
 
-    status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")
-    markup = _bc_markup()
+    try:
+        status_msg = bot.send_message(message.chat.id, f"🚀 Запускаю рассылку на {total} пользователей…")
+        markup = _bc_markup()
+    except Exception:
+        with _BC_LOCK:
+            _BC_RUNNING = False
+        raise
 
     def _runner():
         global _BC_RUNNING
