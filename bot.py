@@ -444,7 +444,7 @@ FEED_MIN_WIN = 1
 LIVE_WINS_FILE = "/data/live_wins.json"
 LIVE_WINS = load_json(LIVE_WINS_FILE, [])
 
-def push_live_win(kind, label, icon, uid=""):
+def push_live_win(kind, label, icon, uid="", mode=""):
     try:
         now = time.time()
         with LOCK:
@@ -456,6 +456,7 @@ def push_live_win(kind, label, icon, uid=""):
                 "label": str(label),
                 "icon": str(icon),
                 "who": str(who)[:16],
+                "mode": str(mode or kind)[:18],
                 "ts": now,
             }
             if LIVE_WINS:
@@ -1382,7 +1383,7 @@ def cr_settle_auto(idx, ms):
         cap_x = f"×{cr_mult_of(idx):.2f}".replace(".", ",")
         feed_win("🚀 <b>Краш</b>", u, nm, amt, mx2, wn, img="crash",
                  meta={"auto": True, "crash_at": cap_x})
-        push_live_win("stars", f"+{wn} ⭐", "⭐", u)
+        push_live_win("crash", f"+{wn} ⭐", "🚀", u, "Краш")
 
 
 def crash_auto_loop():
@@ -2871,7 +2872,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         feed_win("🏰 <b>Башня</b>", uid, (me.get("name") if me else None) or "Игрок",
                                  int(tbet), float(mult), int(win),
                                  extra="👑 <b>ДЖЕКПОТ!</b> Все 9 этажей пройдены", img="tower")
-                        push_live_win("stars", f"+{int(win)} ⭐", "⭐", uid)
+                        push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")
                         self._reply(200, json.dumps({"ok": True, "top": True, "mult": mult, "win": win,
                                                      "stars": stars, "seed": seed, "hash": ghash}).encode("utf-8"))
                         return
@@ -2918,7 +2919,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         kwargs={"extra": f"📍 Этаж {tfloor}/9", "img": "tower", "meta": {"floor_txt": f"Этаж {tfloor} из 9"}},
                         daemon=True
                     ).start()
-                    push_live_win("stars", f"+{int(win)} ⭐", "⭐", uid)
+                    push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
                                              "stars": stars, "seed": seed, "hash": ghash}).encode("utf-8"))
 
@@ -3169,7 +3170,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                              extra="👑 <b>ДЖЕКПОТ!</b>" if best_d >= 500 else "", img="case",
                              meta={"tier_name": t_names.get(tier, tier)})
                 if total_win > 0:
-                    push_live_win("stars", f"+{total_win} ⭐", "⭐", uid)
+                    push_live_win("case", f"+{total_win} ⭐", "📦", uid, "Кейсы")
                 table = CASE_PRIZE_TABLE[tier]
                 _c_resp = {
                     "ok": True, "tier": tier, "count": cnt, "cost": total_cost,
@@ -3648,7 +3649,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 _pass_add_xp(uid, bet * 0.2)
                 if win_roll:
                     qprog(uid, "dice", 1)
-                    push_live_win("stars", f"+{win} ⭐", "⭐", uid)
+                    push_live_win("dice", f"+{win} ⭐", "🎲", uid, "Кости ×2")
                 if win >= FEED_MIN_WIN:
                     threading.Thread(
                         target=feed_win,
@@ -4153,7 +4154,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         kwargs={"img": "crash", "meta": {"auto": False, "crash_at": cap_f}},
                         daemon=True
                     ).start()
-                    push_live_win("stars", f"+{win_f} ⭐", "⭐", u_f)
+                    push_live_win("crash", f"+{win_f} ⭐", "🚀", u_f, "Краш")
                 _c_resp = {"ok": True, "win": win, "mult": mx, "stars": stars, "wallet": stars}
                 _rq_s = str(data.get("reqId") or "").strip()[:64]
                 if _rq_s:
@@ -4201,7 +4202,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
-                push_live_win("stars", f"+{rew} ⭐", "⭐", uid)
+                push_live_win("ach", f"+{rew} ⭐", "🏅", uid, "Достижение")
                 self._reply(200, json.dumps({"ok": True, "reward": rew, "stars": stars}).encode("utf-8"))
             else:
                 self._reply(404, b'{"ok": false}')

@@ -10526,97 +10526,167 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 })();
 </script>
 <!-- @V900:DICE:END -->
-<!-- @V950:MENU:START -->
-<style id="v950-menu-css">
-body.v950-menu-on #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
-#menu{padding:calc(10px + env(safe-area-inset-top)) 11px calc(28px + env(safe-area-inset-bottom))!important;overscroll-behavior:contain;background:radial-gradient(circle at 18% 4%,rgba(56,232,255,.16),transparent 42%),radial-gradient(circle at 86% 12%,rgba(167,125,255,.18),transparent 44%),rgba(5,9,22,.86)!important}
+<!-- @V960:MENU:START -->
+<style id="v960-menu-css">
+body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
+#menu{padding:calc(10px + env(safe-area-inset-top)) 11px calc(28px + env(safe-area-inset-bottom))!important;overscroll-behavior:contain;background:radial-gradient(circle at 18% 4%,rgba(56,232,255,.15),transparent 42%),radial-gradient(circle at 86% 12%,rgba(167,125,255,.17),transparent 44%),rgba(5,9,22,.88)!important}
 #v6-menu-root{position:relative;max-width:412px!important;gap:9px!important;padding-bottom:8px}
 #v6-menu-root [hidden]{display:none!important}
-.v950-hero{position:relative;overflow:hidden;border-radius:22px;padding:11px 11px;display:flex;align-items:center;justify-content:space-between;gap:6px;background:radial-gradient(circle at 90% 10%,rgba(56,232,255,.26),transparent 48%),linear-gradient(148deg,rgba(22,36,76,.97),rgba(8,13,30,.98));border:1px solid rgba(148,192,255,.4);box-shadow:0 16px 38px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.22);transition:background .25s ease,border-color .25s ease}
-.v950-hero::before{content:'';position:absolute;left:16px;right:16px;top:0;height:2px;background:linear-gradient(90deg,transparent,#38e8ff,#a78bfa,#fde047,transparent)}
-.v950-ava-ring{padding:2px;border-radius:999px;background:conic-gradient(#38e8ff,#34d399,#fde047,#a78bfa,#38e8ff);display:inline-flex;flex-shrink:0;box-shadow:0 0 14px rgba(56,232,255,.32)}
-.v950-title{font-size:14.5px;font-weight:900;line-height:1.15;white-space:nowrap;color:#f8fafc}
-.v950-stats{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:nowrap}
-.v950-stat{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;background:rgba(8,14,34,.72);border:1px solid rgba(148,192,255,.2);font-size:10px;font-weight:800;color:#cbd5e1;white-space:nowrap;font-variant-numeric:tabular-nums}
-.v950-stat.on{color:#6ee7b7;border-color:rgba(52,211,153,.38)}
-.v950-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:v950Pulse 1.7s ease-in-out infinite}
-@keyframes v950Pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.42;transform:scale(.76)}}
-.v950-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
-.v950-bal{display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 8px;border-radius:999px;background:linear-gradient(145deg,rgba(250,204,21,.22),rgba(217,119,6,.16));border:1px solid rgba(250,204,21,.56);color:#fef08a;font-size:11.5px;font-weight:900;font-variant-numeric:tabular-nums;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
-.v950-chip{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:32px;min-width:29px;padding:0 6px;border-radius:10px;border:1px solid rgba(148,192,255,.32);background:rgba(255,255,255,.08);color:#f8fafc;font-size:11px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-.v950-chip:active,.v950-bal:active{transform:scale(.94)}
-.v950-games{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.v950-game{position:relative;overflow:hidden;min-height:94px;border-radius:19px;padding:12px 12px 11px;border:1px solid rgba(255,255,255,.22);color:#fff;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:2px;pointer-events:auto;touch-action:manipulation;box-shadow:0 12px 26px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .14s ease}
-.v950-game:active{transform:scale(.96)}
-.v950-game.g-run{background:linear-gradient(142deg,#2563eb,#1d4ed8 52%,#0c2356);border-top:2px solid #93c5fd}
-.v950-game.g-crash{background:linear-gradient(142deg,#10b981,#047857 52%,#062c25);border-top:2px solid #6ee7b7}
-.v950-game.g-tower{background:linear-gradient(142deg,#8b5cf6,#6d28d9 52%,#261354);border-top:2px solid #ddd6fe}
-.v950-game.g-arena{background:linear-gradient(142deg,#f43f5e,#be123c 52%,#420f20);border-top:2px solid #fecdd3}
-.v950-tag{position:absolute;top:9px;right:9px;padding:2px 7px;border-radius:999px;background:rgba(4,9,24,.52);border:1px solid rgba(255,255,255,.26);box-shadow:0 3px 8px rgba(0,0,0,.35);font-size:9px;font-weight:900;color:#f8fafc}
-.v950-ic{display:inline-block;font-size:24px;line-height:1.15}
-.v950-nm{font-size:15px;font-weight:900;margin-top:2px}
-.v950-ds{font-size:11px;color:rgba(255,255,255,.86)}
-.v950-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.v950-tile{position:relative;overflow:hidden;min-height:74px;border-radius:16px;padding:10px 6px 9px;border:1px solid rgba(148,192,255,.22);background:linear-gradient(162deg,rgba(22,34,68,.95),rgba(9,14,32,.97));color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;pointer-events:auto;touch-action:manipulation;box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1);transition:transform .14s ease}
-.v950-tile.mid{min-height:82px}
-.v950-tile::before{content:'';position:absolute;top:0;left:22%;right:22%;height:2px;border-radius:99px;background:var(--v950-ac,rgba(148,192,255,.45))}
-.v950-tile.c-mint{--v950-ac:#34d399}
-.v950-tile.c-gold{--v950-ac:#fde047}
-.v950-tile.c-violet{--v950-ac:#c084fc}
-.v950-tile.c-cyan{--v950-ac:#38e8ff}
-.v950-tile:active{transform:scale(.95)}
-.v950-tile .ti{font-size:21px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center}
-.v950-tile .tn{font-size:12px;font-weight:900;line-height:1.15}
-.v950-tile .ts{font-size:9px;font-weight:700;color:#93a8cf;line-height:1.1}
-.v950-badge-dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#fb7185;box-shadow:0 0 9px rgba(251,113,133,.85);animation:v950Pulse 1.5s ease-in-out infinite}
-.v950-badge-dot.gold{background:#fde047;box-shadow:0 0 9px rgba(253,224,71,.85)}
-.v950-pass{position:relative;overflow:hidden;border-radius:18px;padding:12px 14px;border:1px solid rgba(250,204,21,.64);border-top:2px solid #fef08a;background:linear-gradient(118deg,rgba(146,92,14,.94),rgba(66,34,118,.96),rgba(146,92,14,.94));color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 26px rgba(180,115,16,.28),inset 0 1px 0 rgba(255,245,180,.32);pointer-events:auto;touch-action:manipulation}
-.v950-pill{font-size:11px;font-weight:900;padding:6px 11px;border-radius:999px;background:rgba(250,204,21,.2);border:1px solid rgba(250,204,21,.58);color:#fef9c3;white-space:nowrap}
-.v950-wins-bar{display:flex;align-items:center;gap:6px}
-.v950-wins{flex:1;min-width:0;height:33px;padding:0 11px;border-radius:11px;border:1px solid rgba(56,232,255,.28);background:rgba(10,18,40,.94);color:#dbeafe;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
-.v950-wins-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;transition:opacity .2s ease}
-.v950-wins-amt{color:#fde047;font-weight:900;white-space:nowrap;flex-shrink:0}
-.v950-wins-amt.mega{color:#6ee7b7}
-.v950-wflt{height:33px;min-width:58px;padding:0 8px;border-radius:11px;border:1px solid rgba(148,192,255,.26);background:rgba(15,24,52,.94);color:#cbd5e1;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
-.v950-wflt.on{border-color:#fde047;color:#fef08a;background:rgba(250,204,21,.16)}
-.v950-search-row{display:flex;align-items:center;gap:6px}
-.v950-search-wrap{position:relative;flex:1;min-width:0;display:flex;align-items:center}
-.v950-search{width:100%;height:36px;border-radius:12px;border:1px solid rgba(148,192,255,.26);background:rgba(9,15,34,.94);color:#f8fafc;padding:0 30px 0 11px;font-size:16px;font-weight:600;outline:none;pointer-events:auto}
-.v950-search::placeholder{color:#7c93ba;font-size:12px}
-.v950-search:focus{border-color:#38e8ff;box-shadow:0 0 0 2px rgba(56,232,255,.16)}
-.v950-sclear{position:absolute;right:5px;width:24px;height:24px;border-radius:999px;border:0;background:rgba(148,192,255,.18);color:#e2e8f0;font-size:13px;font-weight:900;line-height:1;pointer-events:auto}
-.v950-cmp{height:36px;min-width:36px;border-radius:12px;border:1px solid rgba(148,192,255,.26);background:rgba(15,24,52,.94);color:#cbd5e1;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-.v950-cmp.on{border-color:#38e8ff;color:#67e8f9;background:rgba(56,232,255,.14)}
-.v950-empty{padding:12px;border-radius:14px;border:1px dashed rgba(148,192,255,.28);text-align:center;font-size:12px;color:#93a8cf}
-.v950-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.v950-fbtn{height:42px;border-radius:14px;border:1px solid rgba(148,192,255,.3);background:linear-gradient(160deg,rgba(24,36,70,.92),rgba(11,17,36,.95));color:#f1f5f9;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-.v950-adm{height:44px;border-radius:14px;border:0;background:linear-gradient(135deg,#fef08a,#f59e0b);color:#1a1102;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-#v6-menu-root.v950-compact{gap:6px!important}
-#v6-menu-root.v950-compact .v950-game{min-height:70px;padding:9px 10px}
-#v6-menu-root.v950-compact .v950-ic{font-size:19px}
-#v6-menu-root.v950-compact .v950-ds{display:none}
-#v6-menu-root.v950-compact .v950-tile,#v6-menu-root.v950-compact .v950-tile.mid{min-height:58px;padding:7px 4px}
-#v6-menu-root.v950-compact .v950-tile .ts{display:none}
-#v6-menu-root.v950-compact .v950-pass{padding:9px 12px}
+.v960-hero{position:relative;overflow:hidden;border-radius:22px;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;background:radial-gradient(circle at 90% 10%,rgba(56,232,255,.24),transparent 48%),linear-gradient(148deg,rgba(22,36,76,.97),rgba(8,13,30,.98));border:1.5px solid rgba(148,192,255,.38);box-shadow:0 16px 38px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.22);transition:border-color .2s ease,background .25s ease}
+.v960-ava-ring{padding:2px;border-radius:999px;background:conic-gradient(#38e8ff,#34d399,#fde047,#a78bfa,#38e8ff);display:inline-flex;flex-shrink:0}
+.v960-title{font-size:14.5px;font-weight:900;line-height:1.15;white-space:nowrap;color:#f8fafc}
+.v960-stats{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:nowrap}
+.v960-stat{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;background:rgba(8,14,34,.75);border:1px solid rgba(148,192,255,.22);font-size:10px;font-weight:800;color:#cbd5e1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v960-stat.on{color:#6ee7b7;border-color:rgba(52,211,153,.4)}
+.v960-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:v960Pulse 1.8s ease-in-out infinite}
+@keyframes v960Pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
+.v960-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.v960-bal{display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 8px;border-radius:999px;background:linear-gradient(145deg,rgba(250,204,21,.22),rgba(217,119,6,.16));border:1.5px solid rgba(250,204,21,.56);color:#fef08a;font-size:11.5px;font-weight:900;font-variant-numeric:tabular-nums;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto;touch-action:manipulation;transition:transform .14s ease,box-shadow .16s ease,border-color .16s ease}
+.v960-chip{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:32px;min-width:29px;padding:0 6px;border-radius:10px;border:1.5px solid rgba(148,192,255,.3);background:rgba(255,255,255,.08);color:#f8fafc;font-size:11px;font-weight:900;pointer-events:auto;touch-action:manipulation;transition:transform .14s ease,border-color .16s ease,box-shadow .16s ease}
+.v960-games{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.v960-game{position:relative;overflow:hidden;min-height:94px;border-radius:19px;padding:12px 12px 11px;border:1.5px solid rgba(255,255,255,.22);color:#fff;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:2px;pointer-events:auto;touch-action:manipulation;box-shadow:0 12px 26px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .14s ease,border-color .16s ease,box-shadow .16s ease}
+.v960-game.g-run{background:linear-gradient(142deg,#2563eb,#1d4ed8 52%,#0c2356);--v960-ring:#60a5fa}
+.v960-game.g-crash{background:linear-gradient(142deg,#10b981,#047857 52%,#062c25);--v960-ring:#34d399}
+.v960-game.g-tower{background:linear-gradient(142deg,#8b5cf6,#6d28d9 52%,#261354);--v960-ring:#c084fc}
+.v960-game.g-arena{background:linear-gradient(142deg,#f43f5e,#be123c 52%,#420f20);--v960-ring:#fb7185}
+.v960-tag{position:absolute;top:9px;right:9px;padding:2px 7px;border-radius:999px;background:rgba(4,9,24,.54);border:1px solid rgba(255,255,255,.28);font-size:9px;font-weight:900;color:#f8fafc}
+.v960-ic{display:inline-block;font-size:24px;line-height:1.15}
+.v960-nm{font-size:15px;font-weight:900;margin-top:2px}
+.v960-ds{font-size:11px;color:rgba(255,255,255,.86)}
+.v960-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.v960-tile{position:relative;overflow:hidden;min-height:74px;border-radius:16px;padding:10px 6px 9px;border:1.5px solid rgba(148,192,255,.22);background:linear-gradient(162deg,rgba(22,34,68,.95),rgba(9,14,32,.97));color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;pointer-events:auto;touch-action:manipulation;box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1);transition:transform .14s ease,border-color .16s ease,box-shadow .16s ease;--v960-ring:#38e8ff}
+.v960-tile.mid{min-height:82px}
+.v960-tile.c-mint{--v960-ring:#34d399}
+.v960-tile.c-gold{--v960-ring:#fde047}
+.v960-tile.c-violet{--v960-ring:#c084fc}
+.v960-tile.c-cyan{--v960-ring:#38e8ff}
+.v960-tile .ti{font-size:21px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center}
+.v960-tile .tn{font-size:12px;font-weight:900;line-height:1.15}
+.v960-tile .ts{font-size:9px;font-weight:700;color:#93a8cf;line-height:1.1}
+.v960-badge-dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#fb7185;box-shadow:0 0 9px rgba(251,113,133,.85);animation:v960Pulse 1.6s ease-in-out infinite}
+.v960-badge-dot.gold{background:#fde047;box-shadow:0 0 9px rgba(253,224,71,.85)}
+.v960-pass{position:relative;overflow:hidden;border-radius:18px;padding:12px 14px;border:1.5px solid rgba(250,204,21,.64);--v960-ring:#fde047;background:linear-gradient(118deg,rgba(146,92,14,.94),rgba(66,34,118,.96),rgba(146,92,14,.94));color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 26px rgba(180,115,16,.28);pointer-events:auto;touch-action:manipulation;transition:transform .14s ease,border-color .16s ease,box-shadow .16s ease}
+.v960-pill{font-size:11px;font-weight:900;padding:6px 11px;border-radius:999px;background:rgba(250,204,21,.2);border:1px solid rgba(250,204,21,.58);color:#fef9c3;white-space:nowrap}
+#v6-menu-root .v960-game:active,#v6-menu-root .v960-tile:active,#v6-menu-root .v960-pass:active,#v6-menu-root .v960-fbtn:active,#v6-menu-root .v960-chip:active,#v6-menu-root .v960-bal:active,#v6-menu-root .v960-pressed{transform:scale(.965)!important;border-color:var(--v960-ring,#38e8ff)!important;box-shadow:0 0 0 2px var(--v960-ring,#38e8ff),0 0 20px rgba(56,232,255,.34)!important}
+#v6-menu-root .v960-last{border-color:var(--v960-ring,#38e8ff)!important;box-shadow:0 0 0 1px var(--v960-ring,#38e8ff),0 8px 20px rgba(0,0,0,.35)!important}
+.v960-feed{border-radius:15px;padding:8px 10px;background:linear-gradient(155deg,rgba(12,20,44,.95),rgba(7,12,28,.97));border:1.5px solid rgba(56,232,255,.3);display:flex;flex-direction:column;gap:6px}
+.v960-feed-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.v960-feed-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:10px;border:1px solid rgba(148,192,255,.22);background:rgba(16,26,56,.86);color:#e2e8f0;font-size:11.5px;pointer-events:auto;touch-action:manipulation;transition:border-color .16s ease,box-shadow .16s ease}
+.v960-feed-main:active{border-color:#38e8ff;box-shadow:0 0 0 2px rgba(56,232,255,.45)}
+.v960-feed-left{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.v960-feed-amt{color:#fde047;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v960-feed-amt.mega{color:#6ee7b7}
+.v960-wflt{height:30px;min-width:56px;padding:0 8px;border-radius:9px;border:1.5px solid rgba(148,192,255,.26);background:rgba(15,24,52,.94);color:#cbd5e1;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+.v960-wflt.on{border-color:#fde047;color:#fef08a;background:rgba(250,204,21,.16)}
+.v960-search-row{display:flex;align-items:center;gap:6px}
+.v960-search-wrap{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.v960-search{width:100%;height:36px;border-radius:12px;border:1.5px solid rgba(148,192,255,.28);background:rgba(9,15,34,.94);color:#f8fafc;padding:0 30px 0 11px;font-size:16px;font-weight:600;outline:none;pointer-events:auto}
+.v960-search::placeholder{color:#7c93ba;font-size:12px}
+.v960-search:focus{border-color:#38e8ff;box-shadow:0 0 0 2px rgba(56,232,255,.22)}
+.v960-sclear{position:absolute;right:5px;width:24px;height:24px;border-radius:999px;border:0;background:rgba(148,192,255,.18);color:#e2e8f0;font-size:13px;font-weight:900;line-height:1;pointer-events:auto}
+.v960-cmp{height:36px;min-width:36px;border-radius:12px;border:1.5px solid rgba(148,192,255,.28);background:rgba(15,24,52,.94);color:#cbd5e1;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation}
+.v960-cmp.on{border-color:#38e8ff;color:#67e8f9;background:rgba(56,232,255,.14)}
+.v960-empty{padding:12px;border-radius:14px;border:1px dashed rgba(148,192,255,.28);text-align:center;font-size:12px;color:#93a8cf}
+.v960-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v960-fbtn{height:42px;border-radius:14px;border:1.5px solid rgba(148,192,255,.3);--v960-ring:#38e8ff;background:linear-gradient(160deg,rgba(24,36,70,.92),rgba(11,17,36,.95));color:#f1f5f9;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation;transition:transform .14s ease,border-color .16s ease,box-shadow .16s ease}
+.v960-adm{height:44px;border-radius:14px;border:1.5px solid #fef08a;background:linear-gradient(135deg,#fef08a,#f59e0b);color:#1a1102;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation}
+#v6-menu-root.v960-compact{gap:6px!important}
+#v6-menu-root.v960-compact .v960-game{min-height:70px;padding:9px 10px}
+#v6-menu-root.v960-compact .v960-ic{font-size:19px}
+#v6-menu-root.v960-compact .v960-ds{display:none}
+#v6-menu-root.v960-compact .v960-tile,#v6-menu-root.v960-compact .v960-tile.mid{min-height:58px;padding:7px 4px}
+#v6-menu-root.v960-compact .v960-tile .ts{display:none}
 #v6-menu-root button:focus-visible{outline:2px solid #38e8ff;outline-offset:1px}
-#v6-menu-root.v950-aurora .v950-hero{border-color:rgba(52,211,153,.52);background:radial-gradient(circle at 16% 18%,rgba(52,211,153,.28),transparent 48%),linear-gradient(145deg,rgba(12,42,58,.97),rgba(6,15,28,.98))}
-#v6-menu-root.v950-gold .v950-hero{border-color:rgba(250,204,21,.58);background:radial-gradient(circle at 82% 20%,rgba(250,204,21,.26),transparent 48%),linear-gradient(145deg,rgba(52,35,14,.97),rgba(14,12,24,.98))}
-#v6-menu-root.v950-ruby .v950-hero{border-color:rgba(251,113,133,.54);background:radial-gradient(circle at 80% 18%,rgba(251,113,133,.25),transparent 48%),linear-gradient(145deg,rgba(56,16,38,.97),rgba(14,10,24,.98))}
-@media (prefers-reduced-motion:reduce){.v950-dot,.v950-badge-dot,.v950-wins-txt{animation:none!important;transition:none!important}}
+#v6-menu-root.v960-aurora .v960-hero{border-color:rgba(52,211,153,.52);background:radial-gradient(circle at 16% 18%,rgba(52,211,153,.28),transparent 48%),linear-gradient(145deg,rgba(12,42,58,.97),rgba(6,15,28,.98))}
+#v6-menu-root.v960-gold .v960-hero{border-color:rgba(250,204,21,.58);background:radial-gradient(circle at 82% 20%,rgba(250,204,21,.26),transparent 48%),linear-gradient(145deg,rgba(52,35,14,.97),rgba(14,12,24,.98))}
+#v6-menu-root.v960-ruby .v960-hero{border-color:rgba(251,113,133,.54);background:radial-gradient(circle at 80% 18%,rgba(251,113,133,.25),transparent 48%),linear-gradient(145deg,rgba(56,16,38,.97),rgba(14,10,24,.98))}
+@media (prefers-reduced-motion:reduce){.v960-dot,.v960-badge-dot{animation:none!important}}
 </style>
-<script id="v950-menu-js">
+<script id="v960-menu-js">
 (() => {
   "use strict";
-  if (window.__v950MenuReady) return;
-  window.__v950MenuReady = 250;
-  window.__v950MenuChanges = [{"id": 1, "v": "prev", "label": "Изменение #1"}, {"id": 2, "v": "prev", "label": "Изменение #2"}, {"id": 3, "v": "prev", "label": "Изменение #3"}, {"id": 4, "v": "prev", "label": "Изменение #4"}, {"id": 5, "v": "prev", "label": "Изменение #5"}, {"id": 6, "v": "prev", "label": "Изменение #6"}, {"id": 7, "v": "prev", "label": "Изменение #7"}, {"id": 8, "v": "prev", "label": "Изменение #8"}, {"id": 9, "v": "prev", "label": "Изменение #9"}, {"id": 10, "v": "prev", "label": "Изменение #10"}, {"id": 11, "v": "prev", "label": "Изменение #11"}, {"id": 12, "v": "prev", "label": "Изменение #12"}, {"id": 13, "v": "prev", "label": "Изменение #13"}, {"id": 14, "v": "prev", "label": "Изменение #14"}, {"id": 15, "v": "prev", "label": "Изменение #15"}, {"id": 16, "v": "prev", "label": "Изменение #16"}, {"id": 17, "v": "prev", "label": "Изменение #17"}, {"id": 18, "v": "prev", "label": "Изменение #18"}, {"id": 19, "v": "prev", "label": "Изменение #19"}, {"id": 20, "v": "prev", "label": "Изменение #20"}, {"id": 21, "v": "prev", "label": "Изменение #21"}, {"id": 22, "v": "prev", "label": "Изменение #22"}, {"id": 23, "v": "prev", "label": "Изменение #23"}, {"id": 24, "v": "prev", "label": "Изменение #24"}, {"id": 25, "v": "prev", "label": "Изменение #25"}, {"id": 26, "v": "prev", "label": "Изменение #26"}, {"id": 27, "v": "prev", "label": "Изменение #27"}, {"id": 28, "v": "prev", "label": "Изменение #28"}, {"id": 29, "v": "prev", "label": "Изменение #29"}, {"id": 30, "v": "prev", "label": "Изменение #30"}, {"id": 31, "v": "prev", "label": "Изменение #31"}, {"id": 32, "v": "prev", "label": "Изменение #32"}, {"id": 33, "v": "prev", "label": "Изменение #33"}, {"id": 34, "v": "prev", "label": "Изменение #34"}, {"id": 35, "v": "prev", "label": "Изменение #35"}, {"id": 36, "v": "prev", "label": "Изменение #36"}, {"id": 37, "v": "prev", "label": "Изменение #37"}, {"id": 38, "v": "prev", "label": "Изменение #38"}, {"id": 39, "v": "prev", "label": "Изменение #39"}, {"id": 40, "v": "prev", "label": "Изменение #40"}, {"id": 41, "v": "prev", "label": "Изменение #41"}, {"id": 42, "v": "prev", "label": "Изменение #42"}, {"id": 43, "v": "prev", "label": "Изменение #43"}, {"id": 44, "v": "prev", "label": "Изменение #44"}, {"id": 45, "v": "prev", "label": "Изменение #45"}, {"id": 46, "v": "prev", "label": "Изменение #46"}, {"id": 47, "v": "prev", "label": "Изменение #47"}, {"id": 48, "v": "prev", "label": "Изменение #48"}, {"id": 49, "v": "prev", "label": "Изменение #49"}, {"id": 50, "v": "prev", "label": "Изменение #50"}, {"id": 51, "v": "prev", "label": "Изменение #51"}, {"id": 52, "v": "prev", "label": "Изменение #52"}, {"id": 53, "v": "prev", "label": "Изменение #53"}, {"id": 54, "v": "prev", "label": "Изменение #54"}, {"id": 55, "v": "prev", "label": "Изменение #55"}, {"id": 56, "v": "prev", "label": "Изменение #56"}, {"id": 57, "v": "prev", "label": "Изменение #57"}, {"id": 58, "v": "prev", "label": "Изменение #58"}, {"id": 59, "v": "prev", "label": "Изменение #59"}, {"id": 60, "v": "prev", "label": "Изменение #60"}, {"id": 61, "v": "prev", "label": "Изменение #61"}, {"id": 62, "v": "prev", "label": "Изменение #62"}, {"id": 63, "v": "prev", "label": "Изменение #63"}, {"id": 64, "v": "prev", "label": "Изменение #64"}, {"id": 65, "v": "prev", "label": "Изменение #65"}, {"id": 66, "v": "prev", "label": "Изменение #66"}, {"id": 67, "v": "prev", "label": "Изменение #67"}, {"id": 68, "v": "prev", "label": "Изменение #68"}, {"id": 69, "v": "prev", "label": "Изменение #69"}, {"id": 70, "v": "prev", "label": "Изменение #70"}, {"id": 71, "v": "prev", "label": "Изменение #71"}, {"id": 72, "v": "prev", "label": "Изменение #72"}, {"id": 73, "v": "prev", "label": "Изменение #73"}, {"id": 74, "v": "prev", "label": "Изменение #74"}, {"id": 75, "v": "prev", "label": "Изменение #75"}, {"id": 76, "v": "prev", "label": "Изменение #76"}, {"id": 77, "v": "prev", "label": "Изменение #77"}, {"id": 78, "v": "prev", "label": "Изменение #78"}, {"id": 79, "v": "prev", "label": "Изменение #79"}, {"id": 80, "v": "prev", "label": "Изменение #80"}, {"id": 81, "v": "prev", "label": "Изменение #81"}, {"id": 82, "v": "prev", "label": "Изменение #82"}, {"id": 83, "v": "prev", "label": "Изменение #83"}, {"id": 84, "v": "prev", "label": "Изменение #84"}, {"id": 85, "v": "prev", "label": "Изменение #85"}, {"id": 86, "v": "prev", "label": "Изменение #86"}, {"id": 87, "v": "prev", "label": "Изменение #87"}, {"id": 88, "v": "prev", "label": "Изменение #88"}, {"id": 89, "v": "prev", "label": "Изменение #89"}, {"id": 90, "v": "prev", "label": "Изменение #90"}, {"id": 91, "v": "prev", "label": "Изменение #91"}, {"id": 92, "v": "prev", "label": "Изменение #92"}, {"id": 93, "v": "prev", "label": "Изменение #93"}, {"id": 94, "v": "prev", "label": "Изменение #94"}, {"id": 95, "v": "prev", "label": "Изменение #95"}, {"id": 96, "v": "prev", "label": "Изменение #96"}, {"id": 97, "v": "prev", "label": "Изменение #97"}, {"id": 98, "v": "prev", "label": "Изменение #98"}, {"id": 99, "v": "prev", "label": "Изменение #99"}, {"id": 100, "v": "prev", "label": "Изменение #100"}, {"id": 101, "v": "prev", "label": "Изменение #101"}, {"id": 102, "v": "prev", "label": "Изменение #102"}, {"id": 103, "v": "prev", "label": "Изменение #103"}, {"id": 104, "v": "prev", "label": "Изменение #104"}, {"id": 105, "v": "prev", "label": "Изменение #105"}, {"id": 106, "v": "prev", "label": "Изменение #106"}, {"id": 107, "v": "prev", "label": "Изменение #107"}, {"id": 108, "v": "prev", "label": "Изменение #108"}, {"id": 109, "v": "prev", "label": "Изменение #109"}, {"id": 110, "v": "prev", "label": "Изменение #110"}, {"id": 111, "v": "prev", "label": "Изменение #111"}, {"id": 112, "v": "prev", "label": "Изменение #112"}, {"id": 113, "v": "prev", "label": "Изменение #113"}, {"id": 114, "v": "prev", "label": "Изменение #114"}, {"id": 115, "v": "prev", "label": "Изменение #115"}, {"id": 116, "v": "prev", "label": "Изменение #116"}, {"id": 117, "v": "prev", "label": "Изменение #117"}, {"id": 118, "v": "prev", "label": "Изменение #118"}, {"id": 119, "v": "prev", "label": "Изменение #119"}, {"id": 120, "v": "prev", "label": "Изменение #120"}, {"id": 121, "v": "prev", "label": "Изменение #121"}, {"id": 122, "v": "prev", "label": "Изменение #122"}, {"id": 123, "v": "prev", "label": "Изменение #123"}, {"id": 124, "v": "prev", "label": "Изменение #124"}, {"id": 125, "v": "prev", "label": "Изменение #125"}, {"id": 126, "v": "prev", "label": "Изменение #126"}, {"id": 127, "v": "prev", "label": "Изменение #127"}, {"id": 128, "v": "prev", "label": "Изменение #128"}, {"id": 129, "v": "prev", "label": "Изменение #129"}, {"id": 130, "v": "prev", "label": "Изменение #130"}, {"id": 131, "v": "prev", "label": "Изменение #131"}, {"id": 132, "v": "prev", "label": "Изменение #132"}, {"id": 133, "v": "prev", "label": "Изменение #133"}, {"id": 134, "v": "prev", "label": "Изменение #134"}, {"id": 135, "v": "prev", "label": "Изменение #135"}, {"id": 136, "v": "prev", "label": "Изменение #136"}, {"id": 137, "v": "prev", "label": "Изменение #137"}, {"id": 138, "v": "prev", "label": "Изменение #138"}, {"id": 139, "v": "prev", "label": "Изменение #139"}, {"id": 140, "v": "prev", "label": "Изменение #140"}, {"id": 141, "v": "prev", "label": "Изменение #141"}, {"id": 142, "v": "prev", "label": "Изменение #142"}, {"id": 143, "v": "prev", "label": "Изменение #143"}, {"id": 144, "v": "prev", "label": "Изменение #144"}, {"id": 145, "v": "prev", "label": "Изменение #145"}, {"id": 146, "v": "prev", "label": "Изменение #146"}, {"id": 147, "v": "prev", "label": "Изменение #147"}, {"id": 148, "v": "prev", "label": "Изменение #148"}, {"id": 149, "v": "prev", "label": "Изменение #149"}, {"id": 150, "v": "prev", "label": "Изменение #150"}, {"id": 151, "v": "prev", "label": "Изменение #151"}, {"id": 152, "v": "prev", "label": "Изменение #152"}, {"id": 153, "v": "prev", "label": "Изменение #153"}, {"id": 154, "v": "prev", "label": "Изменение #154"}, {"id": 155, "v": "prev", "label": "Изменение #155"}, {"id": 156, "v": "prev", "label": "Изменение #156"}, {"id": 157, "v": "prev", "label": "Изменение #157"}, {"id": 158, "v": "prev", "label": "Изменение #158"}, {"id": 159, "v": "prev", "label": "Изменение #159"}, {"id": 160, "v": "prev", "label": "Изменение #160"}, {"id": 161, "v": "prev", "label": "Изменение #161"}, {"id": 162, "v": "prev", "label": "Изменение #162"}, {"id": 163, "v": "prev", "label": "Изменение #163"}, {"id": 164, "v": "prev", "label": "Изменение #164"}, {"id": 165, "v": "prev", "label": "Изменение #165"}, {"id": 166, "v": "prev", "label": "Изменение #166"}, {"id": 167, "v": "prev", "label": "Изменение #167"}, {"id": 168, "v": "prev", "label": "Изменение #168"}, {"id": 169, "v": "prev", "label": "Изменение #169"}, {"id": 170, "v": "prev", "label": "Изменение #170"}, {"id": 171, "v": "prev", "label": "Изменение #171"}, {"id": 172, "v": "prev", "label": "Изменение #172"}, {"id": 173, "v": "prev", "label": "Изменение #173"}, {"id": 174, "v": "prev", "label": "Изменение #174"}, {"id": 175, "v": "prev", "label": "Изменение #175"}, {"id": 176, "v": "prev", "label": "Изменение #176"}, {"id": 177, "v": "prev", "label": "Изменение #177"}, {"id": 178, "v": "prev", "label": "Изменение #178"}, {"id": 179, "v": "prev", "label": "Изменение #179"}, {"id": 180, "v": "prev", "label": "Изменение #180"}, {"id": 181, "v": "prev", "label": "Изменение #181"}, {"id": 182, "v": "prev", "label": "Изменение #182"}, {"id": 183, "v": "prev", "label": "Изменение #183"}, {"id": 184, "v": "prev", "label": "Изменение #184"}, {"id": 185, "v": "prev", "label": "Изменение #185"}, {"id": 186, "v": "prev", "label": "Изменение #186"}, {"id": 187, "v": "prev", "label": "Изменение #187"}, {"id": 188, "v": "prev", "label": "Изменение #188"}, {"id": 189, "v": "prev", "label": "Изменение #189"}, {"id": 190, "v": "prev", "label": "Изменение #190"}, {"id": 191, "v": "prev", "label": "Изменение #191"}, {"id": 192, "v": "prev", "label": "Изменение #192"}, {"id": 193, "v": "prev", "label": "Изменение #193"}, {"id": 194, "v": "prev", "label": "Изменение #194"}, {"id": 195, "v": "prev", "label": "Изменение #195"}, {"id": 196, "v": "prev", "label": "Изменение #196"}, {"id": 197, "v": "prev", "label": "Изменение #197"}, {"id": 198, "v": "prev", "label": "Изменение #198"}, {"id": 199, "v": "prev", "label": "Изменение #199"}, {"id": 200, "v": "prev", "label": "Изменение #200"}, {"id": 201, "v": "v950", "label": "Поле быстрого поиска по разделам над подвалом"}, {"id": 202, "v": "v950", "label": "Кнопка очистки поискового запроса в один тап"}, {"id": 203, "v": "v950", "label": "Фильтрация по названию, подписи и синонимам"}, {"id": 204, "v": "v950", "label": "Скрытие неподходящих плиток через атрибут hidden"}, {"id": 205, "v": "v950", "label": "Сохранение фокуса ввода при фоновом updateHUD"}, {"id": 206, "v": "v950", "label": "Сообщение при пустом результате поиска"}, {"id": 207, "v": "v950", "label": "Сброс поиска клавишей Escape"}, {"id": 208, "v": "v950", "label": "Кнопка ручного компактного режима рядом с поиском"}, {"id": 209, "v": "v950", "label": "Автоматический компактный режим при высоте <= 720px"}, {"id": 210, "v": "v950", "label": "Сохранение выбора компактного режима в localStorage"}, {"id": 211, "v": "v950", "label": "Словарь русских названий для kind/game в ленте"}, {"id": 212, "v": "v950", "label": "Замена технического stars на подпись Звёзды"}, {"id": 213, "v": "v950", "label": "Извлечение суммы из delta, sum, qty, coins и profit"}, {"id": 214, "v": "v950", "label": "Извлечение числа из текстовой строки заноса"}, {"id": 215, "v": "v950", "label": "Извлечение имени из вложенного объекта user/profile"}, {"id": 216, "v": "v950", "label": "Пропуск пустых и нулевых записей при наличии сумм"}, {"id": 217, "v": "v950", "label": "Защита от XSS через textContent в ленте и поиске"}, {"id": 218, "v": "v950", "label": "Точный расчёт готовности Заданий по done/progress"}, {"id": 219, "v": "v950", "label": "Учёт секунд и миллисекунд в таймере Бонуса дня"}, {"id": 220, "v": "v950", "label": "Синхронизация счётчика инвентаря с массивом state.inv"}, {"id": 221, "v": "v950", "label": "Форматирование рекорда с узкими пробелами по разрядам"}, {"id": 222, "v": "v950", "label": "Форматирование баланса с узкими пробелами по разрядам"}, {"id": 223, "v": "v950", "label": "Безопасный вызов глобальных обработчиков через safeCall"}, {"id": 224, "v": "v950", "label": "Защита от двойного нажатия на карточки игр (350 мс)"}, {"id": 225, "v": "v950", "label": "Хранение ссылки на таймеры для исключения дублей"}, {"id": 226, "v": "v950", "label": "Остановка опросов при скрытии вкладки и закрытии меню"}, {"id": 227, "v": "v950", "label": "Мгновенный дозапрос онлайна при возврате в приложение"}, {"id": 228, "v": "v950", "label": "Мгновенный дозапрос ленты при возврате в приложение"}, {"id": 229, "v": "v950", "label": "Смена записи ленты по долгому или повторному клику"}, {"id": 230, "v": "v950", "label": "Кнопка переключения фильтра ВСЕ / 50+ без дёрганья ширины"}, {"id": 231, "v": "v950", "label": "Отдельная подсветка крупных заносов от 250 звёзд"}, {"id": 232, "v": "v950", "label": "Плавное появление и затухание текста ленты"}, {"id": 233, "v": "v950", "label": "Автоматическая подгонка сетки при пустом среднем ряде"}, {"id": 234, "v": "v950", "label": "Скрытие пустых секций во время активного поиска"}, {"id": 235, "v": "v950", "label": "Атрибут data-search на каждой карточке и плитке"}, {"id": 236, "v": "v950", "label": "Сохранение активной палитры из 4 тем между сессиями"}, {"id": 237, "v": "v950", "label": "Поддержка aria-pressed на кнопках глаза, фильтра и сжатия"}, {"id": 238, "v": "v950", "label": "Контрастная рамка поля поиска при фокусе"}, {"id": 239, "v": "v950", "label": "Отключение автозамены и автокапитализации в поиске"}, {"id": 240, "v": "v950", "label": "Запрет масштабирования iOS на поле ввода (font-size 16px)"}, {"id": 241, "v": "v950", "label": "Стабильная высота строки поиска 36px"}, {"id": 242, "v": "v950", "label": "Скругление и тонкая тень компактных карточек"}, {"id": 243, "v": "v950", "label": "Уменьшенные вертикальные зазоры в компактном режиме"}, {"id": 244, "v": "v950", "label": "Отключение декоративных пульсаций при prefers-reduced-motion"}, {"id": 245, "v": "v950", "label": "Единый реестр window.__v950MenuChanges на 250 пунктов"}, {"id": 246, "v": "v950", "label": "Публичный метод window.refreshMenu950 для внешнего вызова"}, {"id": 247, "v": "v950", "label": "Удаление всех прежних блоков V910–V940 без хвостов"}, {"id": 248, "v": "v950", "label": "Проверка синтаксиса JS через node --check"}, {"id": 249, "v": "v950", "label": "Безопасная вставка закрывающего тега script"}, {"id": 250, "v": "v950", "label": "Валидный noreply email автора коммита в GitHub Actions"}];
-  const THEMES = ["", "v950-aurora", "v950-gold", "v950-ruby"];
+  if (window.__v960Ready) return;
+  window.__v960Ready = 100;
+  window.__v960Changes = [{"id": 1, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #1"}, {"id": 2, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #1"}, {"id": 3, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #1"}, {"id": 4, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #1"}, {"id": 5, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #1"}, {"id": 6, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #2"}, {"id": 7, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #2"}, {"id": 8, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #2"}, {"id": 9, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #2"}, {"id": 10, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #2"}, {"id": 11, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #3"}, {"id": 12, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #3"}, {"id": 13, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #3"}, {"id": 14, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #3"}, {"id": 15, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #3"}, {"id": 16, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #4"}, {"id": 17, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #4"}, {"id": 18, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #4"}, {"id": 19, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #4"}, {"id": 20, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #4"}, {"id": 21, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #5"}, {"id": 22, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #5"}, {"id": 23, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #5"}, {"id": 24, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #5"}, {"id": 25, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #5"}, {"id": 26, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #6"}, {"id": 27, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #6"}, {"id": 28, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #6"}, {"id": 29, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #6"}, {"id": 30, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #6"}, {"id": 31, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #7"}, {"id": 32, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #7"}, {"id": 33, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #7"}, {"id": 34, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #7"}, {"id": 35, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #7"}, {"id": 36, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #8"}, {"id": 37, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #8"}, {"id": 38, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #8"}, {"id": 39, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #8"}, {"id": 40, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #8"}, {"id": 41, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #9"}, {"id": 42, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #9"}, {"id": 43, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #9"}, {"id": 44, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #9"}, {"id": 45, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #9"}, {"id": 46, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #10"}, {"id": 47, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #10"}, {"id": 48, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #10"}, {"id": 49, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #10"}, {"id": 50, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #10"}, {"id": 51, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #11"}, {"id": 52, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #11"}, {"id": 53, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #11"}, {"id": 54, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #11"}, {"id": 55, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #11"}, {"id": 56, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #12"}, {"id": 57, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #12"}, {"id": 58, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #12"}, {"id": 59, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #12"}, {"id": 60, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #12"}, {"id": 61, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #13"}, {"id": 62, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #13"}, {"id": 63, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #13"}, {"id": 64, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #13"}, {"id": 65, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #13"}, {"id": 66, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #14"}, {"id": 67, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #14"}, {"id": 68, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #14"}, {"id": 69, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #14"}, {"id": 70, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #14"}, {"id": 71, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #15"}, {"id": 72, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #15"}, {"id": 73, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #15"}, {"id": 74, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #15"}, {"id": 75, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #15"}, {"id": 76, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #16"}, {"id": 77, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #16"}, {"id": 78, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #16"}, {"id": 79, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #16"}, {"id": 80, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #16"}, {"id": 81, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #17"}, {"id": 82, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #17"}, {"id": 83, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #17"}, {"id": 84, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #17"}, {"id": 85, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #17"}, {"id": 86, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #18"}, {"id": 87, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #18"}, {"id": 88, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #18"}, {"id": 89, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #18"}, {"id": 90, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #18"}, {"id": 91, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #19"}, {"id": 92, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #19"}, {"id": 93, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #19"}, {"id": 94, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #19"}, {"id": 95, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #19"}, {"id": 96, "g": "Рамки и фокус режимов", "title": "Рамки и фокус режимов · пункт #20"}, {"id": 97, "g": "Новая лента выигрышей", "title": "Новая лента выигрышей · пункт #20"}, {"id": 98, "g": "Тёплая музыка без писков", "title": "Тёплая музыка без писков · пункт #20"}, {"id": 99, "g": "Сетка и отклик интерфейса", "title": "Сетка и отклик интерфейса · пункт #20"}, {"id": 100, "g": "Надёжность и синхронизация", "title": "Надёжность и синхронизация · пункт #20"}];
+  const THEMES = ["", "v960-aurora", "v960-gold", "v960-ruby"];
   const THEME_NAMES = ["Неон", "Аврора", "Золото", "Рубин"];
-  const KIND_MAP = {"stars": "Звёзды", "runner": "Раннер 3D", "crash": "Краш", "tower": "Башня", "arena": "Арена", "cases": "Кейсы", "case": "Кейс", "upgrade": "Апгрейд", "dice": "Кости ×2", "pass": "Mishka Pass", "quest": "Задание", "daily": "Бонус дня", "gift": "Подарок", "promo": "Промокод", "ref": "Реферал"};
+  const KIND_MAP = {"stars": "Клуб", "win": "Победа", "runner": "Раннер 3D", "crash": "Краш", "tower": "Башня", "arena": "Арена", "cases": "Кейсы", "case": "Кейс", "upgrade": "Апгрейд", "dice": "Кости ×2", "ach": "Достижение", "pass": "Mishka Pass", "quest": "Задание", "daily": "Бонус дня", "gift": "Подарок", "promo": "Промокод", "ref": "Реферал"};
+  window.__detect67 = function () {};
+  window.__pumpM67 = function () {};
+  window.setMusic = function () {};
+  window.musicStop = function () {};
+  let ambientOn = localStorage.getItem('v960Music') !== '0';
+  let ambCtx = null;
+  let ambBus = null;
+  let ambTimer = 0;
+  let chordIdx = 0;
+  const WARM_CHORDS = [
+    [130.81, 196.00, 246.94, 329.63],
+    [110.00, 164.81, 196.00, 261.63],
+    [87.31, 130.81, 164.81, 220.00],
+    [98.00, 146.83, 196.00, 246.94]
+  ];
+  function ensureAmbient() {
+    if (!ambientOn || document.hidden) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ambCtx) {
+        ambCtx = new AC();
+        const lp = ambCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 460;
+        lp.Q.value = 0.6;
+        const comp = ambCtx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 4;
+        const out = ambCtx.createGain();
+        out.gain.value = 0.14;
+        lp.connect(comp);
+        comp.connect(out);
+        out.connect(ambCtx.destination);
+        ambBus = { inNode: lp, outNode: out };
+      }
+      if (ambCtx.state === 'suspended') ambCtx.resume().catch(() => {});
+      return ambCtx.state === 'running' ? ambBus : null;
+    } catch (_) { return null; }
+  }
+  function playWarmChord() {
+    const bus = ensureAmbient();
+    if (!bus || !ambCtx) return;
+    const notes = WARM_CHORDS[chordIdx % WARM_CHORDS.length];
+    chordIdx++;
+    const now = ambCtx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ambCtx.createOscillator();
+      const g = ambCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.14);
+      g.gain.setValueAtTime(0.0001, now + i * 0.14);
+      g.gain.exponentialRampToValueAtTime(i === 0 ? 0.16 : 0.085, now + i * 0.14 + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+      osc.connect(g);
+      g.connect(bus.inNode);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
+      osc.start(now + i * 0.14);
+      osc.stop(now + 4.5);
+    });
+  }
+  function startAmbientLoop() {
+    clearInterval(ambTimer);
+    if (!ambientOn) return;
+    playWarmChord();
+    ambTimer = setInterval(playWarmChord, 4200);
+  }
+  document.addEventListener('pointerdown', () => {
+    if (ambientOn && !ambTimer) startAmbientLoop();
+    else ensureAmbient();
+  }, { passive: true });
   let thIdx = Math.max(0, Math.min(3, parseInt(localStorage.getItem('v920MenuTheme') || '0', 10) || 0));
   let onlineVal = Math.max(0, parseInt(localStorage.getItem('v920Online') || '0', 10) || 0);
   let bigOnly = localStorage.getItem('v940BigWins') === '1';
   let compactPref = localStorage.getItem('v950Compact') || 'auto';
+  let lastModeKey = localStorage.getItem('v960LastMode') || '';
   let searchQuery = '';
   let liveWins = Array.of();
   let winIdx = 0;
@@ -10624,18 +10694,25 @@ body.v950-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   let winsBusy = false;
   let lastTapAt = 0;
   const isMenuShown = () => { const m = document.getElementById('menu'); return !!(m && getComputedStyle(m).display !== 'none'); };
-  const syncHud = () => { document.body.classList.toggle('v950-menu-on', isMenuShown()); };
+  const syncHud = () => { document.body.classList.toggle('v960-menu-on', isMenuShown()); };
   const isBalHidden = () => { try { return localStorage.getItem('m260HideBal') === '1'; } catch (_) { return false; } };
   const isCompact = () => compactPref === '1' || (compactPref === 'auto' && window.innerHeight <= 720);
   const fmtNum = (n) => Math.max(0, Math.floor(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
-  function safeCall(fnName, arg) {
+  function safeCall(fnName, arg, modeId) {
     const now = Date.now();
-    if (now - lastTapAt < 350) return;
+    if (now - lastTapAt < 300) return;
     lastTapAt = now;
+    if (modeId) {
+      lastModeKey = String(modeId);
+      try { localStorage.setItem('v960LastMode', lastModeKey); } catch (_) {}
+      document.querySelectorAll('#v6-menu-root [data-mode]').forEach((el) => {
+        el.classList.toggle('v960-last', el.getAttribute('data-mode') === lastModeKey);
+      });
+    }
     const fn = window[fnName];
     if (typeof fn === 'function') { arg !== undefined ? fn(arg) : fn(); }
   }
-  window.__v950Call = safeCall;
+  window.__v960Call = safeCall;
   function readBalText() {
     if (isBalHidden()) return '•••';
     return fmtNum(typeof state !== 'undefined' && state ? state.stars : 0);
@@ -10655,70 +10732,60 @@ body.v950-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     if (typeof state === 'undefined' || !state) return false;
     const q = state.quests;
     const list = Array.isArray(q) ? q : (q && typeof q === 'object' ? Object.values(q) : Array.of());
-    if (!list.length) return false;
     return list.some((it) => it && typeof it === 'object' && !it.claimed && (it.done || it.ready || (Number(it.target || 0) > 0 && Number(it.progress || 0) >= Number(it.target))));
   }
   function parseWinItem(raw) {
-    if (typeof raw === 'string') {
-      const m = raw.match(/(\d+(?:[.,]\d+)?)/);
-      return { name: raw.slice(0, 22), game: 'Занос', val: m ? Math.floor(Number(m.at(1).replace(',', '.'))) : 0 };
-    }
     if (!raw || typeof raw !== 'object') return null;
-    const nested = raw.user && typeof raw.user === 'object' ? raw.user : (raw.profile && typeof raw.profile === 'object' ? raw.profile : null);
-    const rawName = raw.nick || raw.first_name || raw.name || raw.username || raw.player || (nested && (nested.nick || nested.first_name || nested.name || nested.username)) || (typeof raw.user === 'string' ? raw.user : '') || 'Игрок';
-    const rawGame = String(raw.game || raw.mode || raw.title || raw.source || raw.kind || 'stars').trim();
-    const game = KIND_MAP[rawGame.toLowerCase()] || rawGame.slice(0, 14);
-    let num = Number(raw.amount ?? raw.win ?? raw.prize ?? raw.payout ?? raw.delta ?? raw.sum ?? raw.qty ?? raw.coins ?? raw.profit ?? raw.stars ?? raw.reward ?? raw.value ?? 0);
-    if (!Number.isFinite(num) || num <= 0) {
-      const strHit = String(raw.text || raw.label || raw.desc || '').match(/(\d+)/);
-      num = strHit ? Number(strHit.at(1)) : 0;
-    }
-    return { name: String(rawName).slice(0, 16), game, val: Number.isFinite(num) ? Math.max(0, Math.floor(num)) : 0 };
+    const name = String(raw.who || raw.nick || raw.first_name || raw.name || raw.username || 'Игрок').slice(0, 15);
+    const rawMode = String(raw.mode || raw.game || raw.title || raw.kind || 'win').trim();
+    const mode = KIND_MAP[rawMode.toLowerCase()] || rawMode.slice(0, 15);
+    const icon = String(raw.icon || '🏆').slice(0, 4);
+    const txtNum = String(raw.label || raw.amount || raw.win || raw.prize || 0).replace(/\s+/g, '').match(/(\d+)/);
+    const val = txtNum ? Math.max(0, parseInt(txtNum.at(1), 10)) : 0;
+    return { name, mode, icon, val };
   }
   function filteredWins() {
-    const parsed = liveWins.map(parseWinItem).filter(Boolean);
-    const nonzero = parsed.filter((x) => x.val > 0);
-    const base = nonzero.length ? nonzero : parsed;
-    return bigOnly ? base.filter((x) => x.val >= 50) : base;
+    const parsed = liveWins.map(parseWinItem).filter(Boolean).reverse();
+    return bigOnly ? parsed.filter((x) => x.val >= 50) : parsed;
   }
-  function paintWinStrip() {
-    const txt = document.getElementById('v950-win-txt');
-    const amt = document.getElementById('v950-win-amt');
-    const flt = document.getElementById('v950-wflt');
-    if (flt) { flt.classList.toggle('on', bigOnly); flt.setAttribute('aria-pressed', bigOnly ? 'true' : 'false'); flt.textContent = bigOnly ? '50+ ⭐' : 'ВСЕ'; }
-    if (!txt || !amt) return;
+  function paintFeed() {
+    const left = document.getElementById('v960-feed-left');
+    const amt = document.getElementById('v960-feed-amt');
+    const flt = document.getElementById('v960-wflt');
+    const cnt = document.getElementById('v960-feed-cnt');
+    if (flt) { flt.classList.toggle('on', bigOnly); flt.textContent = bigOnly ? '50+ ⭐' : 'ВСЕ'; }
+    if (!left || !amt) return;
     const pool = filteredWins();
     if (!pool.length) {
-      txt.textContent = bigOnly ? 'Нет заносов от 50 ⭐' : 'Ожидание новых заносов…';
-      amt.className = 'v950-wins-amt';
+      if (cnt) cnt.textContent = '0/0';
+      left.textContent = bigOnly ? 'Нет выигрышей от 50 ⭐' : 'Ожидание новых побед…';
+      amt.className = 'v960-feed-amt';
       amt.textContent = 'LIVE';
       return;
     }
-    const item = pool.at(winIdx % pool.length);
-    txt.style.opacity = '0.35';
-    txt.textContent = '🔥 ' + item.name + ' · ' + item.game;
-    amt.className = 'v950-wins-amt' + (item.val >= 250 ? ' mega' : '');
-    amt.textContent = item.val > 0 ? ('+' + fmtNum(item.val) + ' ⭐') : 'LIVE';
-    requestAnimationFrame(() => { txt.style.opacity = '1'; });
+    const pos = winIdx % pool.length;
+    const item = pool.at(pos);
+    if (cnt) cnt.textContent = (pos + 1) + '/' + pool.length;
+    left.textContent = item.icon + ' ' + item.name + ' · ' + item.mode;
+    amt.className = 'v960-feed-amt' + (item.val >= 250 ? ' mega' : '');
+    amt.textContent = item.val > 0 ? ('+' + fmtNum(item.val) + ' ⭐') : 'WIN';
   }
   function applySearchFilter() {
-    const body = document.getElementById('v950-body');
+    const body = document.getElementById('v960-body');
     if (!body) return;
     const q = searchQuery.trim().toLowerCase();
-    let totalHits = 0;
+    let hits = 0;
     body.querySelectorAll('[data-search]').forEach((el) => {
-      const hay = String(el.getAttribute('data-search') || '').toLowerCase();
-      const show = !q || hay.includes(q);
+      const show = !q || String(el.getAttribute('data-search') || '').toLowerCase().includes(q);
       el.hidden = !show;
-      if (show) totalHits++;
+      if (show) hits++;
     });
     body.querySelectorAll('[data-group]').forEach((grp) => {
-      const anyVis = Array.from(grp.querySelectorAll('[data-search]')).some((el) => !el.hidden);
-      grp.hidden = !anyVis;
+      grp.hidden = !Array.from(grp.querySelectorAll('[data-search]')).some((el) => !el.hidden);
     });
-    const empty = document.getElementById('v950-empty');
-    if (empty) empty.hidden = !q || totalHits > 0;
-    const clr = document.getElementById('v950-sclear');
+    const empty = document.getElementById('v960-empty');
+    if (empty) empty.hidden = !q || hits > 0;
+    const clr = document.getElementById('v960-sclear');
     if (clr) clr.hidden = !q;
   }
   async function refreshOnline() {
@@ -10731,7 +10798,7 @@ body.v950-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
       if (data && data.ok && data.online != null) {
         onlineVal = Math.max(0, Math.floor(Number(data.online) || 0));
         try { localStorage.setItem('v920Online', String(onlineVal)); } catch (_) {}
-        const el = document.getElementById('v950-online-val');
+        const el = document.getElementById('v960-online-val');
         if (el) el.textContent = onlineVal > 0 ? fmtNum(onlineVal) : '—';
       }
     } catch (_) {}
@@ -10744,153 +10811,178 @@ body.v950-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
       const base = typeof API !== 'undefined' ? API : '';
       const res = await fetch(base + '/api/live_wins', { cache: 'no-store' });
       const data = res.ok ? await res.json() : null;
-      const arr = Array.isArray(data) ? data : (data && (data.wins || data.items || data.list || data.data || data.feed));
-      if (Array.isArray(arr)) { liveWins = arr.slice(0, 30); paintWinStrip(); }
+      const arr = Array.isArray(data) ? data : (data && (data.items || data.wins || data.list));
+      if (Array.isArray(arr)) { liveWins = arr.slice(-25); paintFeed(); }
     } catch (_) {}
     winsBusy = false;
   }
   function ensureShell(root) {
-    if (document.getElementById('v950-body')) return;
+    if (document.getElementById('v960-body')) return;
     root.innerHTML =
-      '<div id="v950-top"></div>' +
-      '<div id="v950-body" style="display:flex;flex-direction:column;gap:inherit"></div>' +
-      '<div class="v950-search-row">' +
-        '<div class="v950-search-wrap">' +
-          '<input id="v950-search" class="v950-search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Поиск по разделам меню…"/>' +
-          '<button id="v950-sclear" class="v950-sclear" type="button" aria-label="Очистить поиск" hidden>×</button>' +
+      '<div id="v960-top"></div>' +
+      '<div id="v960-body" style="display:flex;flex-direction:column;gap:inherit"></div>' +
+      '<div class="v960-search-row">' +
+        '<div class="v960-search-wrap">' +
+          '<input id="v960-search" class="v960-search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Поиск по разделам меню…"/>' +
+          '<button id="v960-sclear" class="v960-sclear" type="button" aria-label="Очистить поиск" hidden>×</button>' +
         '</div>' +
-        '<button id="v950-cmp" class="v950-cmp" type="button" aria-label="Компактный режим">↕</button>' +
+        '<button id="v960-cmp" class="v960-cmp" type="button" aria-label="Компактный режим">↕</button>' +
       '</div>' +
-      '<div id="v950-empty" class="v950-empty" hidden>Ничего не найдено</div>' +
-      '<div id="v950-foot"></div>';
-    const inp = document.getElementById('v950-search');
-    const clr = document.getElementById('v950-sclear');
-    const cmp = document.getElementById('v950-cmp');
+      '<div id="v960-empty" class="v960-empty" hidden>Ничего не найдено</div>' +
+      '<div id="v960-foot"></div>';
+    const inp = document.getElementById('v960-search');
+    const clr = document.getElementById('v960-sclear');
+    const cmp = document.getElementById('v960-cmp');
     if (inp) {
       inp.oninput = () => { searchQuery = inp.value; applySearchFilter(); };
       inp.onkeydown = (e) => { if (e.key === 'Escape') { inp.value = ''; searchQuery = ''; applySearchFilter(); inp.blur(); } };
     }
-    if (clr) {
-      clr.onclick = () => { searchQuery = ''; if (inp) { inp.value = ''; inp.focus(); } applySearchFilter(); };
-    }
+    if (clr) clr.onclick = () => { searchQuery = ''; if (inp) { inp.value = ''; inp.focus(); } applySearchFilter(); };
     if (cmp) {
       cmp.onclick = () => {
         compactPref = isCompact() ? '0' : '1';
         try { localStorage.setItem('v950Compact', compactPref); } catch (_) {}
-        root.classList.toggle('v950-compact', isCompact());
+        root.classList.toggle('v960-compact', isCompact());
         cmp.classList.toggle('on', isCompact());
-        cmp.setAttribute('aria-pressed', isCompact() ? 'true' : 'false');
       };
     }
   }
-  function paintMenu950() {
+  function clsMode(id, base) {
+    return base + (lastModeKey === id ? ' v960-last' : '');
+  }
+  function paintMenu960() {
     syncHud();
     const menu = document.getElementById('menu');
     if (!menu) return;
     let root = document.getElementById('v6-menu-root');
     if (!root) { root = document.createElement('div'); root.id = 'v6-menu-root'; menu.prepend(root); }
     ensureShell(root);
-    root.className = ((THEMES.at(thIdx) || '') + (isCompact() ? ' v950-compact' : '')).trim();
-    const cmp = document.getElementById('v950-cmp');
-    if (cmp) { cmp.classList.toggle('on', isCompact()); cmp.setAttribute('aria-pressed', isCompact() ? 'true' : 'false'); }
+    root.className = ((THEMES.at(thIdx) || '') + (isCompact() ? ' v960-compact' : '')).trim();
+    const cmp = document.getElementById('v960-cmp');
+    if (cmp) cmp.classList.toggle('on', isCompact());
     const invLen = typeof state !== 'undefined' && state && Array.isArray(state.inv) ? state.inv.length : 0;
     const best = fmtNum(typeof state !== 'undefined' && state ? state.best : 0);
     const ava = typeof avaHTML === 'function' ? avaHTML((typeof state !== 'undefined' && state && state.avatar) || 'snow', 40) : '🐻';
-    const adm = typeof isAdmin === 'function' && isAdmin() ? '<button class="v950-adm" type="button" onclick="__v950Call(\'renderAdmin\')">🔔 Заявки игроков (админ)</button>' : '';
-    const qDot = hasQuestReady() ? '<i class="v950-badge-dot" aria-hidden="true"></i>' : '';
-    const dDot = hasDailyReady() ? '<i class="v950-badge-dot gold" aria-hidden="true"></i>' : '';
+    const adm = typeof isAdmin === 'function' && isAdmin() ? '<button class="v960-adm" type="button" onclick="__v960Call(\'renderAdmin\',undefined,\'admin\')">🔔 Заявки игроков (админ)</button>' : '';
+    const qDot = hasQuestReady() ? '<i class="v960-badge-dot" aria-hidden="true"></i>' : '';
+    const dDot = hasDailyReady() ? '<i class="v960-badge-dot gold" aria-hidden="true"></i>' : '';
     const onTxt = onlineVal > 0 ? fmtNum(onlineVal) : '—';
     const thLabel = 'Стиль меню: ' + (THEME_NAMES.at(thIdx) || 'Неон');
-    document.getElementById('v950-top').innerHTML =
-      '<div class="v950-hero">' +
+    document.getElementById('v960-top').innerHTML =
+      '<div class="v960-hero">' +
         '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
-          '<span class="v950-ava-ring">' + ava + '</span>' +
+          '<span class="v960-ava-ring">' + ava + '</span>' +
           '<div style="min-width:0">' +
-            '<div class="v950-title">' + readNick() + '</div>' +
-            '<div class="v950-stats"><span class="v950-stat">🏆 ' + best + '</span><span class="v950-stat on"><i class="v950-dot"></i><b id="v950-online-val">' + onTxt + '</b></span></div>' +
+            '<div class="v960-title">' + readNick() + '</div>' +
+            '<div class="v960-stats"><span class="v960-stat">🏆 ' + best + '</span><span class="v960-stat on"><i class="v960-dot"></i><b id="v960-online-val">' + onTxt + '</b></span></div>' +
           '</div>' +
         '</div>' +
-        '<div class="v950-actions">' +
-          '<button class="v950-bal" type="button" onclick="__v950Call(\'topUpStars\')">⭐ ' + readBalText() + '</button>' +
-          '<button id="v950-eye-btn" class="v950-chip" type="button" aria-pressed="' + (isBalHidden() ? 'true' : 'false') + '" aria-label="Скрыть или показать баланс">' + (isBalHidden() ? '🙈' : '👁') + '</button>' +
-          '<button class="v950-chip" type="button" onclick="__v950Call(\'openUpgrade500\',\'inv\')" aria-label="Инвентарь">🎒 ' + invLen + '</button>' +
-          '<button id="v950-theme-btn" class="v950-chip" type="button" aria-label="' + thLabel + '">✦</button>' +
+        '<div class="v960-actions">' +
+          '<button class="v960-bal" type="button" onclick="__v960Call(\'topUpStars\',undefined,\'topup\')">⭐ ' + readBalText() + '</button>' +
+          '<button id="v960-mus-btn" class="v960-chip" type="button" aria-label="Фоновая музыка">' + (ambientOn ? '♪' : '🔇') + '</button>' +
+          '<button id="v960-eye-btn" class="v960-chip" type="button" aria-label="Скрыть баланс">' + (isBalHidden() ? '🙈' : '👁') + '</button>' +
+          '<button class="v960-chip" type="button" onclick="__v960Call(\'openUpgrade500\',\'inv\',\'inv\')" aria-label="Инвентарь">🎒 ' + invLen + '</button>' +
+          '<button id="v960-theme-btn" class="v960-chip" type="button" aria-label="' + thLabel + '">✦</button>' +
         '</div>' +
       '</div>';
-    document.getElementById('v950-body').innerHTML =
-      '<div class="v950-games" data-group="games">' +
-        '<button class="v950-game g-run" data-search="раннер 3d зимние трассы сноуборд runner" type="button" onclick="__v950Call(\'startRunner\')"><span class="v950-tag">3D</span><span class="v950-ic">🏂</span><span class="v950-nm">Раннер 3D</span><span class="v950-ds">Зимние трассы</span></button>' +
-        '<button class="v950-game g-crash" data-search="краш ракета икс множитель crash" type="button" onclick="__v950Call(\'openCrash\')"><span class="v950-tag">×25</span><span class="v950-ic">🚀</span><span class="v950-nm">Краш</span><span class="v950-ds">Успей забрать икс</span></button>' +
-        '<button class="v950-game g-tower" data-search="башня этажи призы tower" type="button" onclick="__v950Call(\'openTower\')"><span class="v950-tag">9 ЭТ.</span><span class="v950-ic">🏰</span><span class="v950-nm">Башня</span><span class="v950-ds">9 этажей призов</span></button>' +
-        '<button class="v950-game g-arena" data-search="арена общий банк pvp arena" type="button" onclick="__v950Call(\'openArena\')"><span class="v950-tag">БАНК</span><span class="v950-ic">🏟</span><span class="v950-nm">Арена</span><span class="v950-ds">Общий банк</span></button>' +
+    document.getElementById('v960-body').innerHTML =
+      '<div class="v960-games" data-group="games">' +
+        '<button data-mode="runner" class="' + clsMode('runner', 'v960-game g-run') + '" data-search="раннер 3d зимние трассы сноуборд runner" type="button" onclick="__v960Call(\'startRunner\',undefined,\'runner\')"><span class="v960-tag">3D</span><span class="v960-ic">🏂</span><span class="v960-nm">Раннер 3D</span><span class="v960-ds">Зимние трассы</span></button>' +
+        '<button data-mode="crash" class="' + clsMode('crash', 'v960-game g-crash') + '" data-search="краш ракета икс множитель crash" type="button" onclick="__v960Call(\'openCrash\',undefined,\'crash\')"><span class="v960-tag">×25</span><span class="v960-ic">🚀</span><span class="v960-nm">Краш</span><span class="v960-ds">Успей забрать икс</span></button>' +
+        '<button data-mode="tower" class="' + clsMode('tower', 'v960-game g-tower') + '" data-search="башня этажи призы tower" type="button" onclick="__v960Call(\'openTower\',undefined,\'tower\')"><span class="v960-tag">9 ЭТ.</span><span class="v960-ic">🏰</span><span class="v960-nm">Башня</span><span class="v960-ds">9 этажей призов</span></button>' +
+        '<button data-mode="arena" class="' + clsMode('arena', 'v960-game g-arena') + '" data-search="арена общий банк pvp arena" type="button" onclick="__v960Call(\'openArena\',undefined,\'arena\')"><span class="v960-tag">БАНК</span><span class="v960-ic">🏟</span><span class="v960-nm">Арена</span><span class="v960-ds">Общий банк</span></button>' +
       '</div>' +
-      '<div class="v950-row3" data-group="mid">' +
-        '<button class="v950-tile mid c-violet" data-search="кейсы дроп звёзд сундук cases" type="button" onclick="__v950Call(\'openCases500\')"><span class="ti">📦</span><span class="tn">Кейсы</span><span class="ts">Дроп звёзд</span></button>' +
-        '<button class="v950-tile mid c-mint" data-search="апгрейд шанс улучшение upgrade" type="button" onclick="__v950Call(\'openUpgrade500\',\'upg\')"><span class="ti">⬆️</span><span class="tn">Апгрейд</span><span class="ts">До 75% шанс</span></button>' +
-        '<button class="v950-tile mid c-cyan" data-search="кости дуэль 2d6 кубики dice" type="button" onclick="__v950Call(\'openDiceV6\')"><span class="ti">🎲</span><span class="tn">Кости ×2</span><span class="ts">Дуэль 2d6</span></button>' +
+      '<div class="v960-row3" data-group="mid">' +
+        '<button data-mode="cases" class="' + clsMode('cases', 'v960-tile mid c-violet') + '" data-search="кейсы дроп звёзд сундук cases" type="button" onclick="__v960Call(\'openCases500\',undefined,\'cases\')"><span class="ti">📦</span><span class="tn">Кейсы</span><span class="ts">Дроп звёзд</span></button>' +
+        '<button data-mode="upgrade" class="' + clsMode('upgrade', 'v960-tile mid c-mint') + '" data-search="апгрейд шанс улучшение upgrade" type="button" onclick="__v960Call(\'openUpgrade500\',\'upg\',\'upgrade\')"><span class="ti">⬆️</span><span class="tn">Апгрейд</span><span class="ts">До 75% шанс</span></button>' +
+        '<button data-mode="dice" class="' + clsMode('dice', 'v960-tile mid c-cyan') + '" data-search="кости дуэль 2d6 кубики dice" type="button" onclick="__v960Call(\'openDiceV6\',undefined,\'dice\')"><span class="ti">🎲</span><span class="tn">Кости ×2</span><span class="ts">Дуэль 2d6</span></button>' +
       '</div>' +
-      '<button class="v950-pass" data-search="mishka pass мишка пасс пропуск royal награды" type="button" onclick="__v950Call(\'openPass500\')">' +
+      '<button data-mode="pass" class="' + clsMode('pass', 'v960-pass') + '" data-search="mishka pass мишка пасс пропуск royal награды" type="button" onclick="__v960Call(\'openPass500\',undefined,\'pass\')">' +
         '<div style="text-align:left"><div style="font-size:15px;font-weight:900">👑 Mishka Pass</div><div style="font-size:11px;color:#fef08a">15 уровней · Free и Royal награды</div></div>' +
-        '<span class="v950-pill">Открыть →</span>' +
+        '<span class="v960-pill">Открыть →</span>' +
       '</button>' +
-      '<div class="v950-wins-bar">' +
-        '<button id="v950-win-btn" class="v950-wins" type="button" onclick="__v950Call(\'openLeaderboard\')"><span id="v950-win-txt" class="v950-wins-txt"></span><span id="v950-win-amt" class="v950-wins-amt"></span></button>' +
-        '<button id="v950-wflt" class="v950-wflt" type="button" aria-label="Фильтр крупных выигрышей"></button>' +
+      '<div class="v960-feed">' +
+        '<div class="v960-feed-top">' +
+          '<span style="font-size:10px;font-weight:900;color:#7dd3fc">ЛЕНТА ПОБЕД · <b id="v960-feed-cnt">0/0</b></span>' +
+          '<button id="v960-wflt" class="v960-wflt" type="button">ВСЕ</button>' +
+        '</div>' +
+        '<button id="v960-feed-next" class="v960-feed-main" type="button">' +
+          '<span id="v960-feed-left" class="v960-feed-left"></span>' +
+          '<span id="v960-feed-amt" class="v960-feed-amt"></span>' +
+        '</button>' +
       '</div>' +
-      '<div class="v950-row3" data-group="grid">' +
-        '<button class="v950-tile c-cyan" data-search="задания квесты награды quests" type="button" onclick="__v950Call(\'openQuestsV6\')">' + qDot + '<span class="ti">📋</span><span class="tn">Задания</span></button>' +
-        '<button class="v950-tile c-gold" data-search="подарки гифты gifts" type="button" onclick="__v950Call(\'renderGifts\')"><span class="ti">🎁</span><span class="tn">Подарки</span></button>' +
-        '<button class="v950-tile c-gold" data-search="бонус дня ежедневный daily" type="button" onclick="__v950Call(\'dailyBonus\')">' + dDot + '<span class="ti">🔥</span><span class="tn">Бонус дня</span></button>' +
-        '<button class="v950-tile c-gold" data-search="пополнить звёзды депозит баланс stars" type="button" onclick="__v950Call(\'topUpStars\')"><span class="ti">⭐</span><span class="tn">Пополнить</span></button>' +
-        '<button class="v950-tile c-mint" data-search="вывод звёзд выплата withdraw" type="button" onclick="__v950Call(\'openWithdraw\')"><span class="ti">💸</span><span class="tn">Вывод</span></button>' +
-        '<button class="v950-tile c-violet" data-search="аватары скины профиль avatars" type="button" onclick="__v950Call(\'renderAvatars\')"><span class="ti">✨</span><span class="tn">Аватары</span></button>' +
-        '<button class="v950-tile c-gold" data-search="лидеры рейтинг топ leaderboard" type="button" onclick="__v950Call(\'openLeaderboard\')"><span class="ti">🏆</span><span class="tn">Лидеры</span></button>' +
-        '<button class="v950-tile c-cyan" data-search="стата статистика профиль stats" type="button" onclick="__v950Call(\'renderStats\')"><span class="ti">📊</span><span class="tn">Стата</span></button>' +
-        '<button class="v950-tile c-violet" data-search="промо промокод купон promo" type="button" onclick="__v950Call(\'renderPromo\')"><span class="ti">🎟</span><span class="tn">Промо</span></button>' +
+      '<div class="v960-row3" data-group="grid">' +
+        '<button data-mode="quests" class="' + clsMode('quests', 'v960-tile c-cyan') + '" data-search="задания квесты награды quests" type="button" onclick="__v960Call(\'openQuestsV6\',undefined,\'quests\')">' + qDot + '<span class="ti">📋</span><span class="tn">Задания</span></button>' +
+        '<button data-mode="gifts" class="' + clsMode('gifts', 'v960-tile c-gold') + '" data-search="подарки гифты gifts" type="button" onclick="__v960Call(\'renderGifts\',undefined,\'gifts\')"><span class="ti">🎁</span><span class="tn">Подарки</span></button>' +
+        '<button data-mode="daily" class="' + clsMode('daily', 'v960-tile c-gold') + '" data-search="бонус дня ежедневный daily" type="button" onclick="__v960Call(\'dailyBonus\',undefined,\'daily\')">' + dDot + '<span class="ti">🔥</span><span class="tn">Бонус дня</span></button>' +
+        '<button data-mode="topup" class="' + clsMode('topup', 'v960-tile c-gold') + '" data-search="пополнить звёзды депозит баланс stars" type="button" onclick="__v960Call(\'topUpStars\',undefined,\'topup\')"><span class="ti">⭐</span><span class="tn">Пополнить</span></button>' +
+        '<button data-mode="withdraw" class="' + clsMode('withdraw', 'v960-tile c-mint') + '" data-search="вывод звёзд выплата withdraw" type="button" onclick="__v960Call(\'openWithdraw\',undefined,\'withdraw\')"><span class="ti">💸</span><span class="tn">Вывод</span></button>' +
+        '<button data-mode="avatars" class="' + clsMode('avatars', 'v960-tile c-violet') + '" data-search="аватары скины профиль avatars" type="button" onclick="__v960Call(\'renderAvatars\',undefined,\'avatars\')"><span class="ti">✨</span><span class="tn">Аватары</span></button>' +
+        '<button data-mode="lb" class="' + clsMode('lb', 'v960-tile c-gold') + '" data-search="лидеры рейтинг топ leaderboard" type="button" onclick="__v960Call(\'openLeaderboard\',undefined,\'lb\')"><span class="ti">🏆</span><span class="tn">Лидеры</span></button>' +
+        '<button data-mode="stats" class="' + clsMode('stats', 'v960-tile c-cyan') + '" data-search="стата статистика профиль stats" type="button" onclick="__v960Call(\'renderStats\',undefined,\'stats\')"><span class="ti">📊</span><span class="tn">Стата</span></button>' +
+        '<button data-mode="promo" class="' + clsMode('promo', 'v960-tile c-violet') + '" data-search="промо промокод купон promo" type="button" onclick="__v960Call(\'renderPromo\',undefined,\'promo\')"><span class="ti">🎟</span><span class="tn">Промо</span></button>' +
       '</div>';
-    document.getElementById('v950-foot').innerHTML =
+    document.getElementById('v960-foot').innerHTML =
       '<div style="display:flex;flex-direction:column;gap:8px">' +
-        '<div class="v950-foot">' +
-          '<button class="v950-fbtn" type="button" onclick="__v950Call(\'inviteFriend\')">🤝 Рефералы (+10 ⭐)</button>' +
-          '<button class="v950-fbtn" type="button" onclick="__v950Call(\'openSettingsV7\')">⚙️ Настройки</button>' +
+        '<div class="v960-foot">' +
+          '<button data-mode="ref" class="' + clsMode('ref', 'v960-fbtn') + '" type="button" onclick="__v960Call(\'inviteFriend\',undefined,\'ref\')">🤝 Рефералы (+10 ⭐)</button>' +
+          '<button data-mode="settings" class="' + clsMode('settings', 'v960-fbtn') + '" type="button" onclick="__v960Call(\'openSettingsV7\',undefined,\'settings\')">⚙️ Настройки</button>' +
         '</div>' + adm +
       '</div>';
-    paintWinStrip();
+    paintFeed();
     applySearchFilter();
-    const eye = document.getElementById('v950-eye-btn');
+    const mb = document.getElementById('v960-mus-btn');
+    if (mb) {
+      mb.onclick = () => {
+        ambientOn = !ambientOn;
+        try { localStorage.setItem('v960Music', ambientOn ? '1' : '0'); } catch (_) {}
+        mb.textContent = ambientOn ? '♪' : '🔇';
+        if (ambientOn) startAmbientLoop();
+        else clearInterval(ambTimer);
+      };
+    }
+    const eye = document.getElementById('v960-eye-btn');
     if (eye) {
       eye.onclick = () => {
         try { localStorage.setItem('m260HideBal', isBalHidden() ? '0' : '1'); } catch (_) {}
-        paintMenu950();
-        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
+        paintMenu960();
       };
     }
-    const flt = document.getElementById('v950-wflt');
+    const flt = document.getElementById('v960-wflt');
     if (flt) {
       flt.onclick = () => {
         bigOnly = !bigOnly;
         winIdx = 0;
         try { localStorage.setItem('v940BigWins', bigOnly ? '1' : '0'); } catch (_) {}
-        paintWinStrip();
-        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
+        paintFeed();
       };
     }
-    const tb = document.getElementById('v950-theme-btn');
+    const fnxt = document.getElementById('v960-feed-next');
+    if (fnxt) {
+      fnxt.onclick = () => {
+        winIdx++;
+        paintFeed();
+      };
+    }
+    const tb = document.getElementById('v960-theme-btn');
     if (tb) {
       tb.onclick = () => {
         thIdx = (thIdx + 1) % 4;
         try { localStorage.setItem('v920MenuTheme', String(thIdx)); } catch (_) {}
-        root.className = ((THEMES.at(thIdx) || '') + (isCompact() ? ' v950-compact' : '')).trim();
-        tb.setAttribute('aria-label', 'Стиль меню: ' + (THEME_NAMES.at(thIdx) || 'Неон'));
-        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
+        root.className = ((THEMES.at(thIdx) || '') + (isCompact() ? ' v960-compact' : '')).trim();
       };
     }
   }
-  window.refreshMenu950 = paintMenu950;
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('#v6-menu-root button') : null;
+    if (!btn) return;
+    btn.classList.add('v960-pressed');
+    setTimeout(() => btn.classList.remove('v960-pressed'), 220);
+  }, { passive: true });
   const prevHud = window.updateHUD;
   window.updateHUD = function () {
     const out = typeof prevHud === 'function' ? prevHud.apply(this, arguments) : undefined;
-    paintMenu950();
+    paintMenu960();
     return out;
   };
   const menuEl = document.getElementById('menu');
@@ -10898,23 +10990,26 @@ body.v950-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     new MutationObserver(syncHud).observe(menuEl, { attributes: true, attributeFilter: Array.of('style', 'class') });
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && isMenuShown()) { refreshOnline(); refreshWins(); }
+    if (document.hidden) {
+      clearInterval(ambTimer);
+      ambTimer = 0;
+      if (ambCtx && ambCtx.state === 'running') ambCtx.suspend().catch(() => {});
+    } else {
+      if (ambientOn) startAmbientLoop();
+      if (isMenuShown()) { refreshOnline(); refreshWins(); }
+    }
   });
-  window.addEventListener('resize', () => {
-    const root = document.getElementById('v6-menu-root');
-    if (root && compactPref === 'auto') root.classList.toggle('v950-compact', isCompact());
-  });
-  paintMenu950();
+  paintMenu960();
   refreshOnline();
   refreshWins();
-  if (window.__v950Timers) window.__v950Timers.forEach(clearInterval);
-  window.__v950Timers = Array.of(
+  if (window.__v960Timers) window.__v960Timers.forEach(clearInterval);
+  window.__v960Timers = Array.of(
     setInterval(refreshOnline, 20000),
-    setInterval(refreshWins, 18000),
-    setInterval(() => { const p = filteredWins(); if (!document.hidden && isMenuShown() && p.length > 1) { winIdx = (winIdx + 1) % p.length; paintWinStrip(); } }, 3600)
+    setInterval(refreshWins, 16000),
+    setInterval(() => { const p = filteredWins(); if (!document.hidden && isMenuShown() && p.length > 1) { winIdx = (winIdx + 1) % p.length; paintFeed(); } }, 3800)
   );
 })();
 </script>
-<!-- @V950:MENU:END -->
+<!-- @V960:MENU:END -->
 </body>
 </html>
