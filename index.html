@@ -8538,7 +8538,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     const chance = Math.min(MAX_CHANCE, Math.max(MIN_CHANCE, (stake / g.price) * UPG_EDGE));
     const mult = (g.price / Math.max(1, stake)).toFixed(2);
 
-    $("v827-bal").textContent = getStars() + " ⭐";
+    $("v827-bal").textContent = ((() => { try { const p = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; return p.hideBal != null ? Boolean(p.hideBal) : (localStorage.getItem('m260HideBal') === '1'); } catch (_) { return false; } })() ? "•••" : getStars()) + " ⭐";
     $("v827-t-inv").textContent = "Инвентарь (" + getInv().length + ")";
     $("v827-emoji").textContent = g.emoji;
     $("v827-chance").textContent = (chance * 100).toFixed(1) + "%";
@@ -9512,7 +9512,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   function paint() {
     const m = META[st.tier];
     const bal = typeof state !== "undefined" ? Math.floor(Number(state.stars || 0)) : 0;
-    $("v850-bal").textContent = bal + " ⭐";
+    $("v850-bal").textContent = ((() => { try { const p = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; return p.hideBal != null ? Boolean(p.hideBal) : (localStorage.getItem('m260HideBal') === '1'); } catch (_) { return false; } })() ? "•••" : bal) + " ⭐";
     $("v850-chest").textContent = m.icon;
     const needCost = m.price * st.cnt;
     const openBtn = $("v850-open");
@@ -9883,7 +9883,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   }
   function paint() {
     const bal = typeof state !== 'undefined' ? Math.floor(Number(state.stars || 0)) : 0;
-    $('v900-bal').textContent = bal + ' ⭐';
+    $('v900-bal').textContent = ((() => { try { const p = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; return p.hideBal != null ? Boolean(p.hideBal) : (localStorage.getItem('m260HideBal') === '1'); } catch (_) { return false; } })() ? '•••' : bal) + ' ⭐';
     $('v900-bet').value = String(st.bet);
     $('v900-go').textContent = 'Бросить за ' + st.bet + ' ⭐ → ' + (st.bet * 2) + ' ⭐';
     $('v900-snd').classList.toggle('on', st.sound);
@@ -11401,7 +11401,7 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 <!-- @V992:FIX:END -->
 <!-- @V999:SAFE:START -->
 <style id="v999-safe-css">
-:root{--v999-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
+:root{--v999-top:calc(max(env(safe-area-inset-top,0px), var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))}
 #menu{padding-top:calc(12px + var(--v999-top))!important}
 #v827-top,#v850-top,#v900-top{padding-top:calc(10px + var(--v999-top))!important}
 #crash-screen{padding-top:calc(8px + var(--v999-top))!important}
