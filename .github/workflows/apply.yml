@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1024 (add all 11 remaining Crash items)
+      - name: Apply v1025 (copy actual SHA-256 commit hash in #v1024-copy-last)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,238 +39,37 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # #6: Second aurora gradient layer on high quality
           h = replace_once(
               h,
-              "      c.fillStyle = g1;\n"
-              "      c.fillRect(0, 0, w, h);\n"
-              '      c.strokeStyle = "rgba(130, 174, 255, 0.08)";',
-              "      c.fillStyle = g1;\n"
-              "      c.fillRect(0, 0, w, h);\n"
-              "      if (_q === 'high') {\n"
-              "        const g2 = c.createRadialGradient(w * 0.78, h * 0.18, 8, w * 0.78, h * 0.18, w * 0.65);\n"
-              '        g2.addColorStop(0, "hsla(" + ((glowHue + 72) % 360).toFixed(0) + ", 86%, 58%, 0.18)");\n'
-              '        g2.addColorStop(1, "rgba(6, 11, 24, 0)");\n'
-              "        c.fillStyle = g2;\n"
-              "        c.fillRect(0, 0, w, h);\n"
-              "      }\n"
-              '      c.strokeStyle = "rgba(130, 174, 255, 0.08)";',
-              "#6 high-quality second aurora layer",
+              "  function renderStrip() {\n"
+              '    const strip = document.getElementById("c8-strip");\n'
+              "    if (!strip) return;",
+              "  function renderStrip() {\n"
+              "    window.__c8LastHistItem = histItems.length ? histItems[0] : null;\n"
+              '    const strip = document.getElementById("c8-strip");\n'
+              "    if (!strip) return;",
+              "expose latest histItem on window.__c8LastHistItem",
           )
 
-          # #7: Iridescent border gradient on .c8-stage and auto-target progress bar
-          h = replace_once(
-              h,
-              "#c8-shell:not(.q-low) .c8-stage{box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}",
-              "#c8-shell:not(.q-low) .c8-stage{border:1.5px solid transparent;background:linear-gradient(#050914,#050914) padding-box,linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#fde047,#38e8ff) border-box;background-size:100% 100%,260% 260%;animation:v1023Shift 6s ease infinite;box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}",
-              "#7 iridescent .c8-stage border",
-          )
-
-          # #9: Smooth release tail in stopHum(fadeSec) for cashout/crash
-          h = replace_once(
-              h,
-              "  function stopHum() {\n"
-              "    if (!humOsc) return;\n"
-              "    try {\n"
-              '      const ac = window.__AC67 || (typeof getAudio === "function" ? getAudio() : null);\n'
-              "      if (ac && humGain) humGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05);\n"
-              "      const o = humOsc;\n"
-              "      const sb = humSub;\n"
-              "      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, 130);",
-              "  function stopHum(fadeSec) {\n"
-              "    if (!humOsc) return;\n"
-              "    const tau = Math.max(0.04, Math.min(0.35, Number(fadeSec) || 0.09));\n"
-              "    try {\n"
-              '      const ac = window.__AC67 || (typeof getAudio === "function" ? getAudio() : null);\n'
-              "      if (ac && humGain) humGain.gain.setTargetAtTime(0.0001, ac.currentTime, tau);\n"
-              "      const o = humOsc;\n"
-              "      const sb = humSub;\n"
-              "      const killMs = Math.round(tau * 1000 * 3.2);\n"
-              "      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, killMs);",
-              "#9 smooth tail in stopHum(fadeSec)",
-          )
-          h = replace_once(
-              h,
-              "      saveMyBet({ idx: roundIdx, status: \"win\", mult: cashedMult, win: cashedWin });\n"
-              "      playChord(true);",
-              "      stopHum(0.18);\n"
-              "      saveMyBet({ idx: roundIdx, status: \"win\", mult: cashedMult, win: cashedWin });\n"
-              "      playChord(true);",
-              "#9 smooth hum fade on cashout",
-          )
-
-          # #16: Show potential star payout on CTA button during BETTING when auto-cashout is enabled
-          h = replace_once(
-              h,
-              '      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "×") : "";',
-              '      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "× → +" + Math.floor((isPlaced ? activeBet : stake) * autoTarget) + " ⭐") : "";',
-              "#16 BETTING CTA potential payout",
-          )
-
-          # #18: Include +cashedWin ⭐ on chart cashout marker
-          h = replace_once(
-              h,
-              '        c.fillText("✓ " + cashedMult.toFixed(2) + "×", Math.min(w - 64, cxp + 8), Math.max(18, cyp - 6));',
-              '        c.fillText("✓ " + cashedMult.toFixed(2) + "× · +" + cashedWin + " ⭐", Math.min(w - 118, cxp + 8), Math.max(18, cyp - 6));',
-              "#18 chart cashout marker payout",
-          )
-
-          # #19: Color-coded RTT indicator (green <= 180ms, amber <= 450ms, coral > 450ms)
-          h = replace_once(
-              h,
-              '      if (nl) nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";',
-              "      if (nl) {\n"
-              '        nl.style.color = c842Rtt <= 180 ? "#34f5b5" : (c842Rtt <= 450 ? "#fbbf24" : "#fb7185");\n'
-              '        nl.textContent = "RTT: " + c842Rtt + " мс · offset: " + srvOffset + " мс · мгнов. краш ≤1.05×: 12.0%";\n'
-              "      }",
-              "#19 color-coded RTT status",
-          )
-
-          # #23: Double-tap throttle on streamer button (#c8-btn-str)
-          h = replace_once(
-              h,
-              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
-              "      streamerMode = !streamerMode;",
-              "    let _strTapAt = 0;\n"
-              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
-              "      const _nowS = performance.now();\n"
-              "      if (_nowS - _strTapAt < 280) return;\n"
-              "      _strTapAt = _nowS;\n"
-              "      streamerMode = !streamerMode;",
-              "#23 throttle #c8-btn-str double tap",
-          )
-
-          # #15, #17, #20, #21, #23 (quality button throttle): add via @V1024:CRASH block
-          h = re.sub(r"<!-- @V1024:CRASH:START -->.*?<!-- @V1024:CRASH:END -->\n?", "", h, flags=re.S)
-          v1024_block = (
-              "<!-- @V1024:CRASH:START -->\n"
-              '<style id="v1024-crash-css">\n'
-              ".v1024-pcts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}\n"
-              ".v1024-pwrap{height:5px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}\n"
-              ".v1024-pbar{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:220% 100%;transition:width .1s linear}\n"
-              "#c8-shell:not(.q-low) .v1024-pbar{animation:v1023Shift 3.5s linear infinite}\n"
-              ".v1024-lowbadge{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(251,113,133,.16);border:1px solid rgba(251,113,133,.36);color:#fecdd3;font-size:10px;font-weight:900}\n"
-              "</" + "style>\n"
-              '<script id="v1024-crash-js">\n'
-              "(() => {\n"
-              '  "use strict";\n'
-              "  if (window.__v1024Ready) return;\n"
-              "  window.__v1024Ready = 1;\n"
-              "  let lastQTap = 0;\n"
-              "  let metaTimer = 0;\n"
-              "  function mountV1024() {\n"
-              '    const sh = document.getElementById("c8-shell");\n'
-              '    const panel = sh && sh.querySelector(".c8-panel");\n'
-              '    const stakeEl = document.getElementById("c8-stake");\n'
-              '    const cta = document.getElementById("c8-cta");\n'
-              "    if (!sh || !panel || !stakeEl || !cta) return;\n"
-              '    if (!document.getElementById("v1024-pcts")) {\n'
-              '      const row = document.createElement("div");\n'
-              '      row.id = "v1024-pcts";\n'
-              '      row.className = "v1024-pcts";\n'
-              "      [['10%', 0.1], ['25%', 0.25], ['50%', 0.5], ['MAX', 1]].forEach(([lbl, frac]) => {\n"
-              '        const b = document.createElement("button");\n'
-              '        b.type = "button";\n'
-              '        b.className = "c8-mini";\n'
-              "        b.textContent = lbl;\n"
-              "        b.onclick = () => {\n"
-              "          const bal = Math.max(1, Math.min(500, Math.floor(Number((typeof state !== 'undefined' && state && state.stars) || 0))));\n"
-              "          const v = Math.max(1, Math.min(500, Math.floor(bal * frac)));\n"
-              "          stakeEl.value = String(v);\n"
-              '          stakeEl.dispatchEvent(new Event("input", { bubbles: true }));\n'
-              "        };\n"
-              "        row.appendChild(b);\n"
-              "      });\n"
-              '      const presets = panel.querySelector(".c8-presets");\n'
-              '      if (presets) presets.insertAdjacentElement("afterend", row);\n'
-              "      else panel.insertBefore(row, cta);\n"
-              "    }\n"
-              '    if (!document.getElementById("v1024-pwrap")) {\n'
-              '      const pw = document.createElement("div");\n'
-              '      pw.id = "v1024-pwrap";\n'
-              '      pw.className = "v1024-pwrap";\n'
-              '      pw.innerHTML = \'<i id="v1024-pbar" class="v1024-pbar"></i>\';\n'
-              "      panel.insertBefore(pw, cta);\n"
-              "    }\n"
-              '    const more = document.getElementById("c840-more");\n'
-              '    if (more && !document.getElementById("v1024-copy-last")) {\n'
-              '      const cb = document.createElement("button");\n'
-              '      cb.id = "v1024-copy-last";\n'
-              '      cb.type = "button";\n'
-              '      cb.className = "c8-mini";\n'
-              '      cb.style.cssText = "width:100%;margin-top:5px";\n'
-              '      cb.textContent = "Копировать последний икс и хэш";\n'
-              "      cb.onclick = () => {\n"
+          old_copy = (
+              '      cb.onclick = () => {\n'
               '        const topPill = document.querySelector("#c8-strip .c8-pill");\n'
               '        const statTxt = (document.getElementById("c840-strip-stat") || {}).textContent || "";\n'
               '        const out = (topPill ? topPill.textContent : "—") + (statTxt ? " · " + statTxt : "");\n'
               "        try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}\n"
-              "      };\n"
-              "      more.appendChild(cb);\n"
-              "    }\n"
-              '    document.querySelectorAll(".v1023-qbtn").forEach((qb) => {\n'
-              "      if (qb.dataset.v1024Guard) return;\n"
-              '      qb.dataset.v1024Guard = "1";\n'
-              "      const origClick = qb.onclick;\n"
-              "      qb.onclick = function () {\n"
-              "        const now = performance.now();\n"
-              "        if (now - lastQTap < 280) return;\n"
-              "        lastQTap = now;\n"
-              "        if (origClick) return origClick.apply(this, arguments);\n"
-              "      };\n"
-              "    });\n"
-              "    clearInterval(metaTimer);\n"
-              "    metaTimer = setInterval(() => {\n"
-              '      const scr = document.getElementById("crash-screen");\n'
-              '      if (!scr || scr.style.display === "none") return;\n'
-              '      const pills = Array.from(document.querySelectorAll("#c8-strip .c8-pill"));\n'
-              "      let lowRun = 0;\n"
-              "      for (let i = 0; i < pills.length; i++) {\n"
-              '        const mv = parseFloat(String(pills[i].textContent || "").replace(",", "."));\n'
-              "        if (Number.isFinite(mv) && mv < 2.0) lowRun++; else break;\n"
-              "      }\n"
-              '      const bank = document.getElementById("c841-bank");\n'
-              "      if (bank) {\n"
-              '        let lb = document.getElementById("v1024-lowbadge");\n'
-              "        if (!lb) {\n"
-              '          lb = document.createElement("span");\n'
-              '          lb.id = "v1024-lowbadge";\n'
-              '          lb.className = "v1024-lowbadge";\n'
-              "          bank.appendChild(lb);\n"
-              "        }\n"
-              '        const want = "<2× подряд: " + lowRun;\n'
-              "        if (lb.textContent !== want) lb.textContent = want;\n"
-              "      }\n"
-              '      const bar = document.getElementById("v1024-pbar");\n'
-              "      if (bar) {\n"
-              '        const ctaTxt = String(cta.textContent || "");\n'
-              '        const mLive = ctaTxt.match(/\\(([0-9]+\\.[0-9]+)×\\)/);\n'
-              '        const av = parseFloat(String((document.getElementById("c8-auto-val") || {}).value || "2").replace(",", ".")) || 2;\n'
-              "        if (mLive && av > 1) {\n"
-              "          const cur = parseFloat(mLive[1]) || 1;\n"
-              "          const pct = Math.max(0, Math.min(100, (Math.log(Math.max(1, cur)) / Math.log(av)) * 100));\n"
-              '          bar.style.width = pct.toFixed(1) + "%";\n'
-              "        } else {\n"
-              '          bar.style.width = "0%";\n'
-              "        }\n"
-              "      }\n"
-              "    }, 180);\n"
-              "  }\n"
-              "  const prevOpen = window.openCrash;\n"
-              '  if (typeof prevOpen === "function") {\n'
-              "    window.openCrash = function () {\n"
-              "      const out = prevOpen.apply(this, arguments);\n"
-              "      setTimeout(mountV1024, 15);\n"
-              "      return out;\n"
-              "    };\n"
-              "  }\n"
-              "})();\n"
-              "</" + "script>\n"
-              "<!-- @V1024:CRASH:END -->\n"
+              "      };"
           )
-          close_body = "</" + "body>"
-          assert close_body in h, "closing body tag not found"
-          h = h.replace(close_body, v1024_block + close_body, 1)
+          new_copy = (
+              '      cb.onclick = () => {\n'
+              '        const last = window.__c8LastHistItem || null;\n'
+              '        const topPill = document.querySelector("#c8-strip .c8-pill");\n'
+              '        const multTxt = last && last.mult != null ? (Number(last.mult).toFixed(2) + "×") : (topPill ? topPill.textContent : "—");\n'
+              '        const hashTxt = (last && last.commit) ? String(last.commit) : "";\n'
+              '        const out = (last && last.idx != null ? ("#" + last.idx + " ") : "") + multTxt + (hashTxt ? (" · SHA-256: " + hashTxt) : "");\n'
+              "        try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}\n"
+              "      };"
+          )
+          h = replace_once(h, old_copy, new_copy, "copy full SHA-256 commit in #v1024-copy-last")
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -286,13 +85,13 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
           py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1024 applied ({len(scripts)} inline scripts verified)")
+          print(f"OK | v1025 applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1024
+      - name: Commit v1025
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "feat(crash): v1024 add all 11 remaining Crash UI, audio, aurora, and progress features"
+          git diff --cached --quiet || git commit -m "fix(crash): v1025 copy full SHA-256 commit hash of latest round"
           git push
