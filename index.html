@@ -4943,6 +4943,7 @@ maskAllBalancesNow();
   }
 
   function renderStrip() {
+    window.__c8LastHistItem = histItems.length ? histItems[0] : null;
     const strip = document.getElementById("c8-strip");
     if (!strip) return;
     const key = histItems.map((x) => String(x.idx) + ":" + Number(x.mult).toFixed(2)).join("|");
@@ -10575,9 +10576,11 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
       cb.style.cssText = "width:100%;margin-top:5px";
       cb.textContent = "Копировать последний икс и хэш";
       cb.onclick = () => {
+        const last = window.__c8LastHistItem || null;
         const topPill = document.querySelector("#c8-strip .c8-pill");
-        const statTxt = (document.getElementById("c840-strip-stat") || {}).textContent || "";
-        const out = (topPill ? topPill.textContent : "—") + (statTxt ? " · " + statTxt : "");
+        const multTxt = last && last.mult != null ? (Number(last.mult).toFixed(2) + "×") : (topPill ? topPill.textContent : "—");
+        const hashTxt = (last && last.commit) ? String(last.commit) : "";
+        const out = (last && last.idx != null ? ("#" + last.idx + " ") : "") + multTxt + (hashTxt ? (" · SHA-256: " + hashTxt) : "");
         try { navigator.clipboard.writeText(out); cb.textContent = 'Скопировано ✓'; setTimeout(() => { cb.textContent = 'Копировать последний икс и хэш'; }, 1200); } catch (_) {}
       };
       more.appendChild(cb);
