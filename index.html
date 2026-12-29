@@ -6231,7 +6231,7 @@ maskAllBalancesNow();
         tgHaptic("light");
         updateCta();
       } else {
-        queuedBet = { amt: stake, auto: autoVal };
+        queuedBet = { amt: stake, auto: autoVal, idx: roundIdx + 1 };
         tgHaptic("light");
         updateCta();
       }
@@ -6364,7 +6364,9 @@ maskAllBalancesNow();
       if (queuedBet) {
         const qb = queuedBet;
         queuedBet = null;
-        placeBetNow(qb.amt, qb.auto);
+        if (Number(qb.idx) === Number(cur.idx)) {
+          placeBetNow(qb.amt, qb.auto);
+        }
       }
     }
 
@@ -6971,7 +6973,8 @@ maskAllBalancesNow();
       const svSfx = localStorage.getItem("c8Sfx");
       if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; hapticsEnabled = soundEnabled; }
       const svQ = JSON.parse(localStorage.getItem("c8Queue") || "null");
-      if (svQ && Number(svQ.amt) >= MIN_BET) queuedBet = svQ;
+      if (svQ && Number(svQ.amt) >= MIN_BET && Number.isInteger(Number(svQ.idx))) queuedBet = svQ;
+      else localStorage.removeItem("c8Queue");
       c843Mart = localStorage.getItem("c8Mart") === "1";
     } catch (_) {}
     const _origExit843 = window.exitCrash;
@@ -6989,7 +6992,7 @@ maskAllBalancesNow();
       await _origCash843.apply(this, arguments);
       if (active && isPlaced && !isCashed && !cashoutBusy && fsm === "FLYING" && !window.__c843Retried) {
         window.__c843Retried = 1;
-        setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 120);
+        setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 220);
       }
     };
     const _prevOpen843 = window.openCrash;
@@ -8923,7 +8926,12 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
           if (window.crypto && crypto.subtle) {
             const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));
             const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Несовпадение · ') + 'nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';
+            let hmacTag = '';
+            if (hex === it.hash && it.canonical && typeof v829VerifyHmac === 'function') {
+              const okH = await v829VerifyHmac(it.seed, it.canonical, it.roll);
+              if (okH !== null) hmacTag = okH ? ' · HMAC ✓' : ' · HMAC ≠';
+            }
+            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал' : '❌ Несовпадение') + hmacTag + ' · nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';
           } else {
             fe.textContent = 'SHA-256: ' + String(it.hash).slice(0, 16) + '… · seed: ' + String(it.seed).slice(0, 16) + '…';
           }
