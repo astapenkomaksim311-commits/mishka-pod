@@ -4215,7 +4215,7 @@ maskAllBalancesNow();
     sfx("click");
     const body = openV7Modal("v7-lb", "🏆 Лидеры сезона", "Учитываются режим стримера и скрытие баланса каждого игрока.");
     body.innerHTML = '<div class="v6-box" style="text-align:center">Загружаю рейтинг…</div>';
-    const r = await apiGet("/api/leaderboard");
+    const r = await apiGet("/api/leaderboard?t=" + Date.now());
     if (!r || !r.ok || !Array.isArray(r.top)) {
       body.innerHTML = '<div class="v6-box" style="text-align:center;color:#ff8a9e">Сервер недоступен</div>';
       return;
@@ -4518,7 +4518,7 @@ maskAllBalancesNow();
     const n = Math.min(rows.length, liveRows.length);
     for (let i = 0; i < n; i++) {
       if (liveRows[i].cash) continue;
-      const span = rows[i].querySelector("span:last-child");
+      const span = rows[i].querySelector(".v1023-bval");
       if (span && span.textContent !== txt) span.textContent = txt;
     }
   }
@@ -5300,7 +5300,10 @@ maskAllBalancesNow();
         flyElapsed0 = Math.min(roundFlyMs, Math.max(0, off - BET_WINDOW_MS));
       }
       const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));
-      liveMult = multFromMs(flyElapsed);
+      const rawStep = multFromMs(flyElapsed);
+      if (rawStep > liveMult) {
+        liveMult = Math.min(rawStep, Math.round((liveMult + 0.01) * 100) / 100);
+      }
       smoothMultDisplay = liveMult;
       if (flyElapsed >= roundFlyMs) {
         if (boomLocalIdx !== roundIdx) {
@@ -6308,10 +6311,10 @@ maskAllBalancesNow();
       lockedGiftObj = null;
       return;
     }
-    const rKey = Number(idxSeed) || 0;
-    if (lockedGiftObj === null || lockedRoundSeed !== rKey) {
+    if (lockedGiftObj === null) {
+      const rKey = Math.abs(Math.floor(Number(idxSeed) || 0));
       lockedRoundSeed = rKey;
-      lockedGiftObj = NFT_GIFTS[Math.abs(rKey) % NFT_GIFTS.length];
+      lockedGiftObj = NFT_GIFTS[rKey % NFT_GIFTS.length];
     }
     const gift = lockedGiftObj;
     const sz = gift.size || 126;
@@ -9343,7 +9346,7 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
           '</div>' +
         '</div>' +
         '<div class="v960-actions">' +
-          '<button class="v960-bal" type="button" onclick="__v960Call(\'topUpStars\',undefined,\'topup\')">⭐ ' + readBalText() + '</button>' +
+          '<button class="v960-bal" type="button" aria-label="Пополнить звёзды" onclick="__v960Call(\'topUpStars\',undefined,\'topup\')">⭐ ' + readBalText() + ' <b style="margin-left:3px;padding:0 5px;border-radius:999px;background:rgba(250,204,21,.32);color:#fff;font-size:12px;line-height:1.35">+</b></button>' +
           '<button id="v960-mus-btn" class="v960-chip ' + (window.__v980IsMusOn && window.__v980IsMusOn() ? 'v980-mus-on' : 'v980-mus-off') + '" type="button" aria-pressed="' + (window.__v980IsMusOn && window.__v980IsMusOn() ? 'true' : 'false') + '" aria-label="Фоновая музыка">' + (window.__v980IsMusOn && window.__v980IsMusOn() ? '♪' : '🔇') + '</button>' +
           '<button id="v960-eye-btn" class="v960-chip" type="button" aria-label="Скрыть баланс">' + (isBalHidden() ? '🙈' : '👁') + '</button>' +
           '<button class="v960-chip" type="button" onclick="__v960Call(\'openUpgrade500\',\'inv\',\'inv\')" aria-label="Инвентарь">🎒 ' + invLen + '</button>' +
@@ -9893,10 +9896,7 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
           '<button id="v980-sw-sfx" class="v980-sw" type="button"></button>' +
         '</div>' +
         '<input id="v980-rng-sfx" class="v980-slider" type="range" min="0" max="100" step="1"/>' +
-        '<div class="v980-seg c2">' +
-          '<button id="v980-test-sfx" class="v980-act" type="button">🔔 Тест звука</button>' +
-          '<button id="v980-test-hap" class="v980-act" type="button">📳 Тест вибрации</button>' +
-        '</div>' +
+        '<button id="v980-test-sfx" class="v980-act" style="width:100%" type="button">🔔 Тест звука</button>' +
       '</div>' +
       '<div class="v980-card">' +
         '<div class="v980-row">' +
@@ -9915,39 +9915,7 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
           '<button id="v980-sw-bal" class="v980-sw" type="button"></button>' +
         '</div>' +
       '</div>' +
-      '<div class="v980-sec">Меню и лента побед</div>' +
-      '<div class="v980-card">' +
-        '<div class="v980-txt"><b>🎨 Палитра шапки</b></div>' +
-        '<div class="v980-seg">' +
-          '<button class="v980-seg-btn" data-v980-th="0" type="button">Неон</button>' +
-          '<button class="v980-seg-btn" data-v980-th="1" type="button">Аврора</button>' +
-          '<button class="v980-seg-btn" data-v980-th="2" type="button">Золото</button>' +
-          '<button class="v980-seg-btn" data-v980-th="3" type="button">Рубин</button>' +
-        '</div>' +
-        '<div class="v980-txt" style="margin-top:4px"><b>↕ Плотность карточек</b></div>' +
-        '<div class="v980-seg c3">' +
-          '<button class="v980-seg-btn" data-v980-cmp="auto" type="button">Авто</button>' +
-          '<button class="v980-seg-btn" data-v980-cmp="0" type="button">Обычная</button>' +
-          '<button class="v980-seg-btn" data-v980-cmp="1" type="button">Компакт</button>' +
-        '</div>' +
-        '<div class="v980-row">' +
-          '<div class="v980-txt"><b>🔥 Только крупные победы (50+ ⭐)</b><small>Сразу фильтрует ленту на главном экране</small></div>' +
-          '<button id="v980-sw-big" class="v980-sw" type="button"></button>' +
-        '</div>' +
-        '<div class="v980-row">' +
-          '<div class="v980-txt"><b>🧊 Минимум анимаций</b><small>Отключает пульсации и плавные переходы</small></div>' +
-          '<button id="v980-sw-red" class="v980-sw" type="button"></button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="v980-sec">Сервер и обслуживание</div>' +
-      '<div class="v980-card">' +
-        '<div id="v980-sync-ts" style="font-size:11px;color:#93a8cf">Синхронизация: ' + lastSyncLabel + '</div>' +
-        '<div class="v980-seg c2">' +
-          '<button id="v980-btn-sync" class="v980-act" type="button">🔄 Синхронизировать</button>' +
-          '<button id="v980-btn-feed" class="v980-act" type="button">🧹 Обновить ленту</button>' +
-        '</div>' +
-        '<button id="v980-btn-reset" class="v980-act warn" type="button">Сбросить настройки по умолчанию</button>' +
-      '</div>';
+      '';
 
     syncControls();
     modal.style.display = 'flex';
@@ -9989,33 +9957,50 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
       saveCfg();
       applyAllPrefs();
       syncControls();
+      if (cfg.haptics && window.__v1026PulseHaptic) window.__v1026PulseHaptic();
     };
     document.getElementById('v980-test-sfx').onclick = playTestBeep;
-    document.getElementById('v980-test-hap').onclick = () => {
-      if (!cfg.haptics) { if (typeof toast === 'function') toast('Вибрация выключена', true); return; }
-      try { if (typeof haptic === 'function') haptic('success'); } catch (_) {}
+    const _th = document.getElementById('v980-test-hap');
+    if (_th) _th.onclick = () => { if (window.__v1026PulseHaptic) window.__v1026PulseHaptic(); };
+    const _pushAndRefreshLb = async () => {
+      try {
+        const idata = (window.tg && window.tg.initData) || '';
+        if (idata && typeof apiPost === 'function') {
+          await apiPost('/api/sync', {
+            initData: idata,
+            best: (typeof state !== 'undefined' && state && state.best) || 0,
+            avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',
+            hideNick: Boolean(cfg.hideNick),
+            hideBal: Boolean(cfg.hideBal)
+          });
+        }
+      } catch (_) {}
+      const lbM = document.getElementById('v7-lb');
+      if (lbM && lbM.style.display === 'flex' && typeof window.openLeaderboard === 'function') {
+        window.openLeaderboard();
+      }
     };
     document.getElementById('v980-sw-nick').onclick = () => {
       cfg.hideNick = !cfg.hideNick;
       saveCfg();
-      syncPrivacyServer();
       refreshAllMenu();
       syncControls();
+      _pushAndRefreshLb();
     };
     document.getElementById('v980-sw-bal').onclick = () => {
       cfg.hideBal = !cfg.hideBal;
       saveCfg();
-      syncPrivacyServer();
       refreshAllMenu();
       syncControls();
+      _pushAndRefreshLb();
     };
-    document.getElementById('v980-sw-big').onclick = () => {
+    if (document.getElementById('v980-sw-big')) document.getElementById('v980-sw-big').onclick = () => {
       const next = localStorage.getItem('v940BigWins') !== '1';
       try { localStorage.setItem('v940BigWins', next ? '1' : '0'); } catch (_) {}
       refreshAllMenu();
       syncControls();
     };
-    document.getElementById('v980-sw-red').onclick = () => {
+    if (document.getElementById('v980-sw-red')) document.getElementById('v980-sw-red').onclick = () => {
       cfg.reduceMotion = !cfg.reduceMotion;
       saveCfg();
       applyAllPrefs();
@@ -10045,12 +10030,12 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
         syncControls();
       };
     });
-    document.getElementById('v980-btn-sync').onclick = () => {
+    if (document.getElementById('v980-btn-sync')) document.getElementById('v980-btn-sync').onclick = () => {
       syncPrivacyServer();
       if (typeof syncToServer === 'function') syncToServer();
       if (typeof toast === 'function') toast('🔄 Синхронизация запущена');
     };
-    document.getElementById('v980-btn-feed').onclick = () => {
+    if (document.getElementById('v980-btn-feed')) document.getElementById('v980-btn-feed').onclick = () => {
       if (window.__v980MenuCtl) {
         window.__v980MenuCtl.clearSearch();
         window.__v980MenuCtl.clearFeed();
@@ -10058,7 +10043,7 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
       if (typeof toast === 'function') toast('🧹 Лента и онлайн обновлены');
     };
     const rstBtn = document.getElementById('v980-btn-reset');
-    rstBtn.onclick = () => {
+    if (rstBtn) rstBtn.onclick = () => {
       if (Date.now() > resetArmedUntil) {
         resetArmedUntil = Date.now() + 4000;
         rstBtn.textContent = 'Нажми ещё раз для сброса';
@@ -10539,27 +10524,6 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
     const stakeEl = document.getElementById("c8-stake");
     const cta = document.getElementById("c8-cta");
     if (!sh || !panel || !stakeEl || !cta) return;
-    if (!document.getElementById("v1024-pcts")) {
-      const row = document.createElement("div");
-      row.id = "v1024-pcts";
-      row.className = "v1024-pcts";
-      [['10%', 0.1], ['25%', 0.25], ['50%', 0.5], ['MAX', 1]].forEach(([lbl, frac]) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "c8-mini";
-        b.textContent = lbl;
-        b.onclick = () => {
-          const bal = Math.max(1, Math.min(500, Math.floor(Number((typeof state !== 'undefined' && state && state.stars) || 0))));
-          const v = Math.max(1, Math.min(500, Math.floor(bal * frac)));
-          stakeEl.value = String(v);
-          stakeEl.dispatchEvent(new Event("input", { bubbles: true }));
-        };
-        row.appendChild(b);
-      });
-      const presets = panel.querySelector(".c8-presets");
-      if (presets) presets.insertAdjacentElement("afterend", row);
-      else panel.insertBefore(row, cta);
-    }
     if (!document.getElementById("v1024-pwrap")) {
       const pw = document.createElement("div");
       pw.id = "v1024-pwrap";
@@ -10606,18 +10570,6 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
         const mv = parseFloat(String(pills[i].textContent || "").replace(",", "."));
         if (Number.isFinite(mv) && mv < 2.0) lowRun++; else break;
       }
-      const bank = document.getElementById("c841-bank");
-      if (bank) {
-        let lb = document.getElementById("v1024-lowbadge");
-        if (!lb) {
-          lb = document.createElement("span");
-          lb.id = "v1024-lowbadge";
-          lb.className = "v1024-lowbadge";
-          bank.appendChild(lb);
-        }
-        const want = "<2× подряд: " + lowRun;
-        if (lb.textContent !== want) lb.textContent = want;
-      }
       const bar = document.getElementById("v1024-pbar");
       if (bar) {
         const ctaTxt = String(cta.textContent || "");
@@ -10644,5 +10596,31 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V1024:CRASH:END -->
+<!-- @V1026:FIX:START -->
+<style id="v1026-fix-css">
+#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge,#v980-test-hap{display:none!important}
+#c8-shell .c8-tabs{grid-template-columns:1fr!important}
+#crash-screen{padding-top:calc(52px + var(--v999-top, env(safe-area-inset-top, 0px)))!important}
+.v1023-bleft .ava,.v1023-bleft .ava::before,.v1023-bleft .ava::after{overflow:hidden!important}
+</style>
+<script id="v1026-fix-js">
+(() => {
+  window.__v1026PulseHaptic = function () {
+    try {
+      const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+      if (hf) {
+        if (typeof hf.impactOccurred === 'function') hf.impactOccurred('heavy');
+        setTimeout(() => {
+          try { if (typeof hf.notificationOccurred === 'function') hf.notificationOccurred('success'); } catch (_) {}
+        }, 80);
+      }
+    } catch (_) {}
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([40, 30, 50]);
+    } catch (_) {}
+  };
+})();
+</script>
+<!-- @V1026:FIX:END -->
 </body>
 </html>
