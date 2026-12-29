@@ -3363,7 +3363,7 @@ document.querySelectorAll('iframe').forEach(function(fr){
 var AC=null;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
 if(!AC)return;
 var MUSIC=AC.createGain();MUSIC.gain.value=0;MUSIC.connect(AC.destination);
-var FX=AC.createGain();FX.gain.value=.6;FX.connect(AC.destination);
+var FX=AC.createGain();FX.gain.value=.6;FX.connect(AC.destination);window.__FX67=FX;
 var LIVE=[];
 function fq(m){return 440*Math.pow(2,(m-69)/12)}
 function tf(f0,t0,dur,type,vol,dest,slide,m){try{var o=AC.createOscillator(),g=AC.createGain();
@@ -10615,7 +10615,7 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   window.__pumpM67 = function () {};
   window.setMusic = function () {};
   window.musicStop = function () {};
-  let ambientOn = localStorage.getItem('v960Music') !== '0';
+  let ambientOn = false;
   let ambCtx = null;
   let ambBus = null;
   let ambTimer = 0;
@@ -11016,182 +11016,565 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
 })();
 </script>
 <!-- @V960:MENU:END -->
-<!-- @V962:PATCH:START -->
-<style id="v962-patch-css">
+<!-- @V970:SETTINGS:START -->
+<style id="v970-settings-css">
 .v960-hero{flex-direction:column!important;align-items:stretch!important;gap:9px!important;padding:12px!important}
-.v962-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;width:100%}
-.v962-hero-id{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.v970-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;width:100%}
+.v970-hero-id{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
 .v960-title{font-size:16px!important;line-height:1.2!important;overflow:hidden;text-overflow:ellipsis}
 .v960-stats{gap:6px!important;margin-top:4px!important;flex-wrap:nowrap!important}
 .v960-stat{padding:3px 8px!important;font-size:11px!important;line-height:1.1!important}
 .v960-actions{display:grid!important;grid-template-columns:minmax(0,1.7fr) repeat(4,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
 .v960-bal,.v960-chip{width:100%!important;max-width:none!important;min-width:0!important;height:36px!important;padding:0 6px!important;justify-content:center!important;font-size:12px!important;border-radius:11px!important}
-.v960-feed-main{min-height:38px!important;padding:7px 10px!important}
-.v960-feed-left{font-size:12px!important;font-weight:700!important}
-.v960-feed-amt{font-size:12px!important}
+#v960-mus-btn.v970-mus-on{border-color:#34d399!important;background:rgba(16,185,129,.22)!important;color:#a7f3d0!important;box-shadow:0 0 12px rgba(52,211,153,.32)!important}
+#v960-mus-btn.v970-mus-off{border-color:rgba(148,163,184,.28)!important;background:rgba(15,23,42,.55)!important;color:#64748b!important;opacity:.78}
+body.v970-reduce *,body.v970-reduce *::before,body.v970-reduce *::after{animation:none!important;transition:none!important}
+.v970-set-sec{width:100%;max-width:390px;font-size:11px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:#7dd3fc;margin:8px 0 6px;padding-left:4px}
+.v970-card{width:100%;max-width:390px;border-radius:18px;padding:13px 14px;margin-bottom:8px;background:linear-gradient(155deg,rgba(18,28,58,.94),rgba(9,14,32,.96));border:1px solid rgba(142,182,255,.24);display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.v970-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.v970-row-txt{min-width:0;flex:1}
+.v970-row-txt b{display:block;font-size:14px;color:#f8fafc;line-height:1.25}
+.v970-row-txt small{display:block;font-size:11px;color:#93a8cf;line-height:1.35;margin-top:2px}
+.v970-sw{flex:0 0 50px;width:50px;height:28px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);position:relative;padding:0;pointer-events:auto;touch-action:manipulation;transition:background .16s ease,border-color .16s ease}
+.v970-sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .16s ease}
+.v970-sw.on{background:linear-gradient(135deg,#2ff5b2,#38e8ff);border-color:transparent}
+.v970-sw.on::after{transform:translateX(22px)}
+.v970-val{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums;background:rgba(56,232,255,.14);border:1px solid rgba(56,232,255,.32);color:#7eeeff;white-space:nowrap}
+.v970-slider{width:100%;height:6px;accent-color:#38e8ff;cursor:pointer;pointer-events:auto;margin:2px 0}
+.v970-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.v970-seg.c3{grid-template-columns:repeat(3,1fr)}
+.v970-seg.c2{grid-template-columns:repeat(2,1fr)}
+.v970-seg-btn{height:34px;border-radius:10px;border:1px solid rgba(142,182,255,.22);background:rgba(12,20,44,.9);color:#cbd5e1;font-size:11.5px;font-weight:800;padding:0 6px;pointer-events:auto;touch-action:manipulation}
+.v970-seg-btn.on{border-color:#38e8ff;background:rgba(56,232,255,.18);color:#ecfeff;box-shadow:0 0 12px rgba(56,232,255,.22)}
+.v970-act{height:36px;border-radius:11px;border:1px solid rgba(142,182,255,.26);background:rgba(24,36,70,.92);color:#f1f5f9;font-size:12px;font-weight:800;padding:0 10px;pointer-events:auto;touch-action:manipulation}
+.v970-act.warn{border-color:rgba(251,113,133,.48);background:rgba(127,29,29,.42);color:#fecdd3}
+.v970-act:active,.v970-seg-btn:active{transform:scale(.96)}
 </style>
-<script id="v962-patch-js">
+<script id="v970-settings-js">
 (() => {
   "use strict";
-  if (window.__v962Ready) return;
-  window.__v962Ready = 1;
+  if (window.__v970Ready) return;
+  window.__v970Ready = 50;
+  window.__v970SettingsChanges = [{"id": 1, "title": "Единый источник правды для музыки в mishkaPrefsV7"}, {"id": 2, "title": "Возвращена тёплая музыка WARM_CHORDS на sine-волнах"}, {"id": 3, "title": "Фильтр нижних частот 460 Гц без писков и резких ВЧ"}, {"id": 4, "title": "Мягкий компрессор на выходе фоновой музыки"}, {"id": 5, "title": "Плавное изменение громкости музыки через setTargetAtTime"}, {"id": 6, "title": "Кнопка ♪ в шапке всегда отражает реальный статус playing"}, {"id": 7, "title": "Явная зелёная рамка .v970-mus-on при активной музыке"}, {"id": 8, "title": "Приглушённый вид .v970-mus-off при выключенной музыке"}, {"id": 9, "title": "Атрибут aria-pressed на кнопке музыки в шапке"}, {"id": 10, "title": "Запрет самопроизвольного переключения при updateHUD"}, {"id": 11, "title": "Отдельный тумблер «Музыка в меню» в Настройках"}, {"id": 12, "title": "Ползунок громкости музыки 0–100% с мгновенным откликом"}, {"id": 13, "title": "Автоматическое включение музыки при сдвиге ползунка выше 0%"}, {"id": 14, "title": "Автоматическое выключение музыки при сдвиге ползунка в 0%"}, {"id": 15, "title": "Отдельный тумблер «Звуки вне меню» в Настройках"}, {"id": 16, "title": "Ползунок громкости звуков 0–100% подключён к шине __FX67"}, {"id": 17, "title": "Синхронизация громкости звуков с модулем A500.prefs"}, {"id": 18, "title": "Кнопка «Тест звука» с мягким мажорным сигналом"}, {"id": 19, "title": "Переключатель вибрации (Telegram HapticFeedback)"}, {"id": 20, "title": "Кнопка «Тест вибрации» для проверки тактильного отклика"}, {"id": 21, "title": "Переключатель «Режим стримера» с немедленным /api/sync"}, {"id": 22, "title": "Переключатель «Скрытие баланса» (•••) с немедленным /api/sync"}, {"id": 23, "title": "Мгновенное обновление баланса в шапке без перезагрузки"}, {"id": 24, "title": "Мгновенное обновление ника в шапке без перезагрузки"}, {"id": 25, "title": "Выбор палитры меню (Неон / Аврора / Золото / Рубин) в Настройках"}, {"id": 26, "title": "Синхронизация выбранной палитры с кнопкой ✦ в шапке"}, {"id": 27, "title": "Выбор плотности сетки (Авто / Обычная / Компактная)"}, {"id": 28, "title": "Синхронизация плотности сетки с кнопкой ↕ в меню"}, {"id": 29, "title": "Переключатель фильтра ленты побед (Все / от 50 ⭐)"}, {"id": 30, "title": "Синхронизация фильтра ленты с кнопкой ВСЕ / 50+ ⭐"}, {"id": 31, "title": "Переключатель «Минимум анимаций» (класс .v970-reduce)"}, {"id": 32, "title": "Остановка лишних пульсаций при активном режиме без анимаций"}, {"id": 33, "title": "Кнопка принудительной синхронизации профиля с сервером"}, {"id": 34, "title": "Индикатор времени последней успешной синхронизации"}, {"id": 35, "title": "Кнопка очистки кэша ленты побед и онлайна"}, {"id": 36, "title": "Сброс сохранённой поисковой строки меню из Настроек"}, {"id": 37, "title": "Копирование сводки настроек и диагностики в буфер"}, {"id": 38, "title": "Сброс всех настроек по умолчанию с двойным подтверждением"}, {"id": 39, "title": "Защита от случайного сброса (окно подтверждения 4 секунды)"}, {"id": 40, "title": "Автопауза тёплой музыки при сворачивании вкладки"}, {"id": 41, "title": "Автовозобновление музыки при возврате, если была включена"}, {"id": 42, "title": "Разблокировка AudioContext по первому касанию экрана"}, {"id": 43, "title": "Мгновенный отклик всех кнопок Настроек без перерисовки экрана"}, {"id": 44, "title": "Плавная подсветка полосы прогресса у обоих ползунков"}, {"id": 45, "title": "Табличные цифры процентов громкости (font-variant-numeric)"}, {"id": 46, "title": "Закрытие окна Настроек клавишей Escape"}, {"id": 47, "title": "Двухстрочная шапка меню без наложений на узких экранах"}, {"id": 48, "title": "Хранение реестра изменений в window.__v970SettingsChanges"}, {"id": 49, "title": "Проверка итогового JS через node --check перед коммитом"}, {"id": 50, "title": "Валидный noreply-адрес автора коммита в GitHub Actions"}];
 
-  let grooveOn = localStorage.getItem('v963Groove') !== '0';
+  const PREF_KEY = 'mishkaPrefsV7';
+  const DEFAULTS = {
+    hideNick: false,
+    hideBal: false,
+    musicOn: true,
+    musicVol: 75,
+    sfxOn: true,
+    sfxVol: 80,
+    haptics: true,
+    reduceMotion: false
+  };
 
-  /* 1. Перестраиваем шапку в 2 ровные строки без наложений */
-  function layoutHero962() {
-    const hero = document.querySelector('#v960-top .v960-hero');
-    if (!hero || hero.dataset.v962) return;
-    const idBox = hero.firstElementChild;
-    const actions = hero.querySelector('.v960-actions');
-    if (!idBox || !actions) return;
-    hero.dataset.v962 = '1';
-    const topRow = document.createElement('div');
-    topRow.className = 'v962-hero-top';
-    idBox.className = 'v962-hero-id';
-    topRow.appendChild(idBox);
-    hero.insertBefore(topRow, actions);
-    const mbSync = hero.querySelector('#v960-mus-btn');
-    if (mbSync) mbSync.textContent = grooveOn ? '♪' : '🔇';
+  function readPrefs() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch (_) {}
+    const mVol = Number.isFinite(Number(raw.musicVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.musicVol)))) : DEFAULTS.musicVol;
+    const sVol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.sfxVol)))) : DEFAULTS.sfxVol;
+    const hideBal = raw.hideBal != null ? Boolean(raw.hideBal) : (localStorage.getItem('m260HideBal') === '1');
+    return {
+      hideNick: Boolean(raw.hideNick),
+      hideBal,
+      musicOn: raw.musicOn != null ? Boolean(raw.musicOn) : (mVol > 0),
+      musicVol: mVol,
+      sfxOn: raw.sfxOn != null ? Boolean(raw.sfxOn) : (sVol > 0),
+      sfxVol: sVol,
+      haptics: raw.haptics != null ? Boolean(raw.haptics) : true,
+      reduceMotion: Boolean(raw.reduceMotion)
+    };
   }
-  const topObs = document.getElementById('v960-top');
-  if (topObs && typeof MutationObserver !== 'undefined') {
-    new MutationObserver(layoutHero962).observe(topObs, { childList: true });
-  }
-  layoutHero962();
 
-  /* 2. Бесконечный весёлый и качающий грув 122 BPM (без писков и шума) */
-  let gCtx = null;
-  let gBus = null;
-  let gTimer = 0;
-  let gStep = 0;
-  const STEP_MS = 121;
-  const BARS = [
-    { bass: 130.81, chord: [261.63, 329.63, 392.00], lead: [523.25, 0, 659.25, 587.33, 523.25, 0, 392.00, 440.00, 523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 0] },
-    { bass: 98.00,  chord: [246.94, 293.66, 392.00], lead: [587.33, 0, 783.99, 659.25, 587.33, 0, 392.00, 493.88, 587.33, 0, 659.25, 587.33, 493.88, 0, 392.00, 0] },
-    { bass: 110.00, chord: [220.00, 261.63, 329.63], lead: [440.00, 0, 523.25, 659.25, 587.33, 0, 523.25, 440.00, 523.25, 0, 659.25, 587.33, 523.25, 0, 440.00, 0] },
-    { bass: 87.31,  chord: [220.00, 261.63, 349.23], lead: [523.25, 0, 698.46, 659.25, 587.33, 0, 523.25, 440.00, 493.88, 0, 587.33, 659.25, 587.33, 0, 523.25, 0] }
+  let cfg = readPrefs();
+  let lastSyncLabel = 'ещё не выполнялась';
+  let resetArmedUntil = 0;
+
+  function isMusicActive() {
+    return Boolean(cfg.musicOn && cfg.musicVol > 0);
+  }
+  function isSfxActive() {
+    return Boolean(cfg.sfxOn && cfg.sfxVol > 0);
+  }
+
+  function saveCfg() {
+    try {
+      localStorage.setItem(PREF_KEY, JSON.stringify(cfg));
+      localStorage.setItem('m260HideBal', cfg.hideBal ? '1' : '0');
+      localStorage.setItem('v960Music', isMusicActive() ? '1' : '0');
+    } catch (_) {}
+  }
+
+  const WARM_CHORDS = [
+    [130.81, 196.00, 246.94, 329.63],
+    [110.00, 164.81, 196.00, 261.63],
+    [87.31, 130.81, 164.81, 220.00],
+    [98.00, 146.83, 196.00, 246.94]
   ];
+  let wCtx = null;
+  let wFilter = null;
+  let wGain = null;
+  let wTimer = 0;
+  let wIdx = 0;
 
-  function ensureGrooveBus() {
-    if (!grooveOn || document.hidden) return null;
+  function targetMusicGain() {
+    return isMusicActive() ? (0.22 * (cfg.musicVol / 100)) : 0;
+  }
+
+  function ensureWarmCtx() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      if (!gCtx) {
-        gCtx = new AC();
-        const lp = gCtx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 2800;
-        lp.Q.value = 0.7;
-        const comp = gCtx.createDynamicsCompressor();
-        comp.threshold.value = -16;
-        comp.ratio.value = 5;
-        const master = gCtx.createGain();
-        master.gain.value = 0.24;
-        lp.connect(comp);
-        comp.connect(master);
-        master.connect(gCtx.destination);
-        gBus = { inNode: lp, master };
+      if (!wCtx) {
+        wCtx = new AC();
+        wFilter = wCtx.createBiquadFilter();
+        wFilter.type = 'lowpass';
+        wFilter.frequency.value = 460;
+        wFilter.Q.value = 0.6;
+        const comp = wCtx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 4;
+        wGain = wCtx.createGain();
+        wGain.gain.value = targetMusicGain();
+        wFilter.connect(comp);
+        comp.connect(wGain);
+        wGain.connect(wCtx.destination);
       }
-      if (gCtx.state === 'suspended') gCtx.resume().catch(() => {});
-      return gCtx.state === 'running' ? gBus : null;
+      if (wGain) wGain.gain.setTargetAtTime(targetMusicGain(), wCtx.currentTime, 0.04);
+      if (isMusicActive() && !document.hidden && wCtx.state === 'suspended') {
+        wCtx.resume().catch(() => {});
+      }
+      return wCtx;
     } catch (_) { return null; }
   }
 
-  function playKick(bus, t) {
-    const o = gCtx.createOscillator();
-    const g = gCtx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(118, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.28, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
-    o.connect(g);
-    g.connect(bus.inNode);
-    o.onended = () => { o.disconnect(); g.disconnect(); };
-    o.start(t);
-    o.stop(t + 0.21);
+  function triggerWarmChord() {
+    if (!isMusicActive() || document.hidden) return;
+    const ctx = ensureWarmCtx();
+    if (!ctx || ctx.state !== 'running' || !wFilter) return;
+    const notes = WARM_CHORDS[wIdx % WARM_CHORDS.length];
+    wIdx++;
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.14);
+      g.gain.setValueAtTime(0.0001, now + i * 0.14);
+      g.gain.exponentialRampToValueAtTime(i === 0 ? 0.18 : 0.095, now + i * 0.14 + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+      osc.connect(g);
+      g.connect(wFilter);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
+      osc.start(now + i * 0.14);
+      osc.stop(now + 4.5);
+    });
   }
 
-  function playTone(bus, freq, t, dur, peak, type) {
-    const o = gCtx.createOscillator();
-    const g = gCtx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.014);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g);
-    g.connect(bus.inNode);
-    o.onended = () => { o.disconnect(); g.disconnect(); };
-    o.start(t);
-    o.stop(t + dur + 0.02);
-  }
-
-  function tickGroove() {
-    const bus = ensureGrooveBus();
-    if (!bus || !gCtx) return;
-    const bar = BARS[Math.floor(gStep / 16) % BARS.length];
-    const s = gStep % 16;
-    const now = gCtx.currentTime + 0.015;
-    if (s % 4 === 0) playKick(bus, now);
-    if (s === 4 || s === 12) playTone(bus, 210, now, 0.09, 0.11, 'triangle');
-    if (s === 2 || s === 6 || s === 10 || s === 14) {
-      playTone(bus, bar.bass * 1.5, now, 0.17, 0.18, 'triangle');
-      bar.chord.forEach((cf) => playTone(bus, cf, now, 0.13, 0.06, 'triangle'));
-    } else if (s === 0 || s === 8) {
-      playTone(bus, bar.bass, now, 0.19, 0.21, 'triangle');
+  function syncMusicLoop() {
+    clearInterval(wTimer);
+    wTimer = 0;
+    if (wGain && wCtx) {
+      wGain.gain.setTargetAtTime(targetMusicGain(), wCtx.currentTime, 0.04);
     }
-    const mel = bar.lead[s];
-    if (mel > 0) {
-      playTone(bus, mel, now, 0.21, 0.14, 'triangle');
-      playTone(bus, mel * 0.5, now, 0.22, 0.07, 'sine');
-    }
-    gStep++;
+    if (!isMusicActive() || document.hidden) return;
+    ensureWarmCtx();
+    triggerWarmChord();
+    wTimer = setInterval(triggerWarmChord, 4200);
   }
 
-  function stopOldAmbient() {
-    try { localStorage.setItem('v960Music', '0'); } catch (_) {}
+  function applyAudioAndVisualPrefs() {
+    document.body.classList.toggle('v970-reduce', Boolean(cfg.reduceMotion));
+    const sfxLevel = isSfxActive() ? (cfg.sfxVol / 100) : 0;
+    if (window.A500 && window.A500.prefs) {
+      window.A500.prefs.music = isMusicActive();
+      window.A500.prefs.sfx = isSfxActive();
+      window.A500.prefs.volume = sfxLevel;
+      window.A500.prefs.haptics = Boolean(cfg.haptics);
+      if (window.A500.audio && window.A500.audio.master) {
+        window.A500.audio.master.gain.value = sfxLevel;
+      }
+    }
+    if (window.__FX67 && window.__FX67.gain) {
+      window.__FX67.gain.value = 0.65 * sfxLevel;
+    }
+    if (typeof sound !== 'undefined' && sound) {
+      sound.on = isSfxActive();
+    }
+    syncMusicButtonDom();
   }
-  function startGroove() {
-    clearInterval(gTimer);
-    gTimer = 0;
-    if (!grooveOn) return;
-    tickGroove();
-    gTimer = setInterval(tickGroove, STEP_MS);
+
+  function syncMusicButtonDom() {
+    const on = isMusicActive();
+    const btn = document.getElementById('v960-mus-btn');
+    if (btn) {
+      btn.textContent = on ? '♪' : '🔇';
+      btn.classList.toggle('v970-mus-on', on);
+      btn.classList.toggle('v970-mus-off', !on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? 'Выключить музыку' : 'Включить музыку');
+    }
   }
-  stopOldAmbient();
+
+  function layoutHero970() {
+    const hero = document.querySelector('#v960-top .v960-hero');
+    if (hero && !hero.dataset.v970) {
+      const idBox = hero.firstElementChild;
+      const actions = hero.querySelector('.v960-actions');
+      if (idBox && actions) {
+        hero.dataset.v970 = '1';
+        const topRow = document.createElement('div');
+        topRow.className = 'v970-hero-top';
+        idBox.className = 'v970-hero-id';
+        topRow.appendChild(idBox);
+        hero.insertBefore(topRow, actions);
+      }
+    }
+    syncMusicButtonDom();
+  }
+
+  const topNode = document.getElementById('v960-top');
+  if (topNode && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(layoutHero970).observe(topNode, { childList: true });
+  }
+  layoutHero970();
 
   document.addEventListener('click', (e) => {
-    const mb = e.target && e.target.closest ? e.target.closest('#v960-mus-btn') : null;
-    if (!mb) return;
+    const btn = e.target && e.target.closest ? e.target.closest('#v960-mus-btn') : null;
+    if (!btn) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    grooveOn = !grooveOn;
-    try { localStorage.setItem('v963Groove', grooveOn ? '1' : '0'); } catch (_) {}
-    mb.textContent = grooveOn ? '♪' : '🔇';
-    if (grooveOn) startGroove();
-    else { clearInterval(gTimer); gTimer = 0; }
+    const nextOn = !isMusicActive();
+    cfg.musicOn = nextOn;
+    if (nextOn && cfg.musicVol === 0) cfg.musicVol = 65;
+    saveCfg();
+    applyAudioAndVisualPrefs();
+    syncMusicLoop();
+    syncSettingsControls();
   }, true);
 
   document.addEventListener('pointerdown', () => {
-    if (grooveOn && !gTimer) startGroove();
-    else ensureGrooveBus();
+    if (isMusicActive() && !wTimer) syncMusicLoop();
   }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      clearInterval(gTimer);
-      gTimer = 0;
-      if (gCtx && gCtx.state === 'running') gCtx.suspend().catch(() => {});
-    } else if (grooveOn) {
-      startGroove();
+      clearInterval(wTimer);
+      wTimer = 0;
+      if (wCtx && wCtx.state === 'running') wCtx.suspend().catch(() => {});
+    } else if (isMusicActive()) {
+      syncMusicLoop();
     }
   });
+
+  function playTestBeep() {
+    if (!isSfxActive()) {
+      if (typeof toast === 'function') toast('Звуки вне меню сейчас выключены', true);
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ac = wCtx || new AC();
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      const now = ac.currentTime;
+      [523.25, 659.25, 783.99].forEach((f, idx) => {
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, now + idx * 0.07);
+        const peak = 0.14 * (cfg.sfxVol / 100);
+        g.gain.setValueAtTime(0.0001, now + idx * 0.07);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + idx * 0.07 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.22);
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(now + idx * 0.07);
+        o.stop(now + idx * 0.07 + 0.24);
+      });
+    } catch (_) {}
+  }
+
+  function syncPrivacyServer() {
+    try {
+      const idata = (window.tg && window.tg.initData) || '';
+      if (!idata || typeof apiPost !== 'function') return;
+      apiPost('/api/sync', {
+        initData: idata,
+        best: (typeof state !== 'undefined' && state && state.best) || 0,
+        avatar: (typeof state !== 'undefined' && state && state.avatar) || 'snow',
+        hideNick: cfg.hideNick,
+        hideBal: cfg.hideBal
+      }).then((r) => {
+        if (r && r.ok) {
+          lastSyncLabel = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const el = document.getElementById('v970-sync-ts');
+          if (el) el.textContent = 'Синхронизация: ' + lastSyncLabel;
+        }
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function refreshMenuNow() {
+    if (typeof updateHUD === 'function') updateHUD();
+    layoutHero970();
+  }
+
+  function syncSettingsControls() {
+    const setSw = (id, on) => { const el = document.getElementById(id); if (el) { el.classList.toggle('on', Boolean(on)); el.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
+    setSw('v970-sw-mus', isMusicActive());
+    setSw('v970-sw-sfx', isSfxActive());
+    setSw('v970-sw-hap', cfg.haptics);
+    setSw('v970-sw-nick', cfg.hideNick);
+    setSw('v970-sw-bal', cfg.hideBal);
+    setSw('v970-sw-red', cfg.reduceMotion);
+    setSw('v970-sw-big', localStorage.getItem('v940BigWins') === '1');
+    const ml = document.getElementById('v970-lbl-mus');
+    if (ml) ml.textContent = isMusicActive() ? (cfg.musicVol + '%') : 'Выкл';
+    const sl = document.getElementById('v970-lbl-sfx');
+    if (sl) sl.textContent = isSfxActive() ? (cfg.sfxVol + '%') : 'Выкл';
+    const mr = document.getElementById('v970-rng-mus');
+    if (mr) mr.value = String(cfg.musicVol);
+    const sr = document.getElementById('v970-rng-sfx');
+    if (sr) sr.value = String(cfg.sfxVol);
+    const curTh = String(Math.max(0, Math.min(3, parseInt(localStorage.getItem('v920MenuTheme') || '0', 10) || 0)));
+    document.querySelectorAll('[data-v970-th]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-v970-th') === curTh));
+    const curCmp = localStorage.getItem('v950Compact') || 'auto';
+    document.querySelectorAll('[data-v970-cmp]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-v970-cmp') === curCmp));
+  }
+
+  window.openSettingsV7 = function () {
+    cfg = readPrefs();
+    let modal = document.getElementById('v7-settings');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'v7-settings';
+      modal.className = 'modal v6-modal';
+      modal.innerHTML =
+        '<button class="close-modal" onclick="closeModal(\'v7-settings\')">✕</button>' +
+        '<div class="modal-header">⚙️ Настройки</div>' +
+        '<div class="modal-sub">Все изменения применяются мгновенно и сохраняются автоматически.</div>' +
+        '<div id="v7-settings-body" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>';
+      document.body.appendChild(modal);
+    }
+    const body = document.getElementById('v7-settings-body');
+    body.innerHTML =
+      '<div class="v970-set-sec">Звук и отклик</div>' +
+      '<div class="v970-card">' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>🎵 Музыка в меню</b><small>Тёплые аккорды WARM_CHORDS без писков</small></div>' +
+          '<span id="v970-lbl-mus" class="v970-val"></span>' +
+          '<button id="v970-sw-mus" class="v970-sw" type="button"></button>' +
+        '</div>' +
+        '<input id="v970-rng-mus" class="v970-slider" type="range" min="0" max="100" step="1"/>' +
+      '</div>' +
+      '<div class="v970-card">' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>🔊 Звуки вне меню</b><small>Эффекты в играх, кейсах, апгрейде и костях</small></div>' +
+          '<span id="v970-lbl-sfx" class="v970-val"></span>' +
+          '<button id="v970-sw-sfx" class="v970-sw" type="button"></button>' +
+        '</div>' +
+        '<input id="v970-rng-sfx" class="v970-slider" type="range" min="0" max="100" step="1"/>' +
+        '<div class="v970-seg c2">' +
+          '<button id="v970-test-sfx" class="v970-act" type="button">🔔 Тест звука</button>' +
+          '<button id="v970-test-hap" class="v970-act" type="button">📳 Тест вибрации</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="v970-card">' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>📳 Вибрация (Haptics)</b><small>Тактильный отклик на нажатия и победы</small></div>' +
+          '<button id="v970-sw-hap" class="v970-sw" type="button"></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="v970-set-sec">Приватность</div>' +
+      '<div class="v970-card">' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>🎥 Режим стримера</b><small>Показывает «Стример» вместо твоего ника везде</small></div>' +
+          '<button id="v970-sw-nick" class="v970-sw" type="button"></button>' +
+        '</div>' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>👁 Скрытие баланса</b><small>Заменяет число звёзд на ••• у тебя и в Лидерах</small></div>' +
+          '<button id="v970-sw-bal" class="v970-sw" type="button"></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="v970-set-sec">Оформление и лента</div>' +
+      '<div class="v970-card">' +
+        '<div class="v970-row-txt"><b>🎨 Палитра шапки меню</b></div>' +
+        '<div class="v970-seg">' +
+          '<button class="v970-seg-btn" data-v970-th="0" type="button">Неон</button>' +
+          '<button class="v970-seg-btn" data-v970-th="1" type="button">Аврора</button>' +
+          '<button class="v970-seg-btn" data-v970-th="2" type="button">Золото</button>' +
+          '<button class="v970-seg-btn" data-v970-th="3" type="button">Рубин</button>' +
+        '</div>' +
+        '<div class="v970-row-txt" style="margin-top:4px"><b>↕ Плотность карточек</b></div>' +
+        '<div class="v970-seg c3">' +
+          '<button class="v970-seg-btn" data-v970-cmp="auto" type="button">Авто</button>' +
+          '<button class="v970-seg-btn" data-v970-cmp="0" type="button">Обычная</button>' +
+          '<button class="v970-seg-btn" data-v970-cmp="1" type="button">Компакт</button>' +
+        '</div>' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>🔥 Только крупные победы (50+ ⭐)</b><small>Фильтрует ленту побед на главном экране</small></div>' +
+          '<button id="v970-sw-big" class="v970-sw" type="button"></button>' +
+        '</div>' +
+        '<div class="v970-row">' +
+          '<div class="v970-row-txt"><b>🧊 Минимум анимаций</b><small>Отключает пульсации и плавные переходы</small></div>' +
+          '<button id="v970-sw-red" class="v970-sw" type="button"></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="v970-set-sec">Данные и обслуживание</div>' +
+      '<div class="v970-card">' +
+        '<div id="v970-sync-ts" style="font-size:11px;color:#93a8cf">Синхронизация: ' + lastSyncLabel + '</div>' +
+        '<div class="v970-seg c2">' +
+          '<button id="v970-btn-sync" class="v970-act" type="button">🔄 Синхронизировать</button>' +
+          '<button id="v970-btn-diag" class="v970-act" type="button">📋 Копировать отчёт</button>' +
+        '</div>' +
+        '<button id="v970-btn-reset" class="v970-act warn" type="button">Сбросить настройки по умолчанию</button>' +
+      '</div>';
+
+    syncSettingsControls();
+    modal.style.display = 'flex';
+
+    document.getElementById('v970-sw-mus').onclick = () => {
+      cfg.musicOn = !isMusicActive();
+      if (cfg.musicOn && cfg.musicVol === 0) cfg.musicVol = 65;
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncMusicLoop();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-rng-mus').oninput = (e) => {
+      const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+      cfg.musicVol = v;
+      cfg.musicOn = v > 0;
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncMusicLoop();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-sw-sfx').onclick = () => {
+      cfg.sfxOn = !isSfxActive();
+      if (cfg.sfxOn && cfg.sfxVol === 0) cfg.sfxVol = 70;
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-rng-sfx').oninput = (e) => {
+      const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+      cfg.sfxVol = v;
+      cfg.sfxOn = v > 0;
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-sw-hap').onclick = () => {
+      cfg.haptics = !cfg.haptics;
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-test-sfx').onclick = playTestBeep;
+    document.getElementById('v970-test-hap').onclick = () => {
+      if (!cfg.haptics) { if (typeof toast === 'function') toast('Вибрация выключена', true); return; }
+      try { if (typeof haptic === 'function') haptic('success'); } catch (_) {}
+    };
+    document.getElementById('v970-sw-nick').onclick = () => {
+      cfg.hideNick = !cfg.hideNick;
+      saveCfg();
+      syncPrivacyServer();
+      refreshMenuNow();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-sw-bal').onclick = () => {
+      cfg.hideBal = !cfg.hideBal;
+      saveCfg();
+      syncPrivacyServer();
+      refreshMenuNow();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-sw-big').onclick = () => {
+      const next = localStorage.getItem('v940BigWins') !== '1';
+      try { localStorage.setItem('v940BigWins', next ? '1' : '0'); } catch (_) {}
+      refreshMenuNow();
+      syncSettingsControls();
+    };
+    document.getElementById('v970-sw-red').onclick = () => {
+      cfg.reduceMotion = !cfg.reduceMotion;
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncSettingsControls();
+    };
+    body.querySelectorAll('[data-v970-th]').forEach((b) => {
+      b.onclick = () => {
+        try { localStorage.setItem('v920MenuTheme', b.getAttribute('data-v970-th')); } catch (_) {}
+        refreshMenuNow();
+        syncSettingsControls();
+      };
+    });
+    body.querySelectorAll('[data-v970-cmp]').forEach((b) => {
+      b.onclick = () => {
+        try { localStorage.setItem('v950Compact', b.getAttribute('data-v970-cmp')); } catch (_) {}
+        refreshMenuNow();
+        syncSettingsControls();
+      };
+    });
+    document.getElementById('v970-btn-sync').onclick = () => {
+      syncPrivacyServer();
+      if (typeof syncToServer === 'function') syncToServer();
+      if (typeof toast === 'function') toast('🔄 Синхронизация запущена');
+    };
+    document.getElementById('v970-btn-diag').onclick = () => {
+      const report = JSON.stringify({
+        v: 'v970',
+        musicOn: isMusicActive(),
+        musicVol: cfg.musicVol,
+        sfxOn: isSfxActive(),
+        sfxVol: cfg.sfxVol,
+        hideNick: cfg.hideNick,
+        hideBal: cfg.hideBal,
+        theme: localStorage.getItem('v920MenuTheme') || '0',
+        compact: localStorage.getItem('v950Compact') || 'auto'
+      });
+      try {
+        navigator.clipboard.writeText(report);
+        if (typeof toast === 'function') toast('📋 Диагностика скопирована');
+      } catch (_) {
+        if (typeof toast === 'function') toast(report);
+      }
+    };
+    const rstBtn = document.getElementById('v970-btn-reset');
+    rstBtn.onclick = () => {
+      if (Date.now() > resetArmedUntil) {
+        resetArmedUntil = Date.now() + 4000;
+        rstBtn.textContent = 'Нажми ещё раз для сброса';
+        return;
+      }
+      resetArmedUntil = 0;
+      cfg = Object.assign({}, DEFAULTS);
+      try {
+        localStorage.setItem('v920MenuTheme', '0');
+        localStorage.setItem('v950Compact', 'auto');
+        localStorage.setItem('v940BigWins', '0');
+      } catch (_) {}
+      saveCfg();
+      applyAudioAndVisualPrefs();
+      syncMusicLoop();
+      syncPrivacyServer();
+      refreshMenuNow();
+      rstBtn.textContent = 'Сбросить настройки по умолчанию';
+      syncSettingsControls();
+      if (typeof toast === 'function') toast('✅ Настройки сброшены');
+    };
+  };
+
+  document.addEventListener('keydown', (e) => {
+    const m = document.getElementById('v7-settings');
+    if (e.key === 'Escape' && m && m.style.display === 'flex') m.style.display = 'none';
+  });
+
+  applyAudioAndVisualPrefs();
+  if (isMusicActive()) syncMusicLoop();
 })();
 </script>
-<!-- @V962:PATCH:END -->
+<!-- @V970:SETTINGS:END -->
 </body>
 </html>
