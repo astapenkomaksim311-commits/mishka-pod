@@ -5029,14 +5029,6 @@ maskAllBalancesNow();
   /* 4. КОСТИ-ДУЭЛЬ: 4 ОТДЕЛЬНЫХ КУБИКА И ЧЕСТНОЕ ×2.0 */
   let diceStake = 10;
   let diceBusy = false;
-  window.__v981DiceAudio = function (sfxOn) {
-    st.sound = Boolean(sfxOn);
-    paint();
-  };
-  window.__v982DiceAudio = function (sfxOn) {
-    st.sound = Boolean(sfxOn);
-    paint();
-  };
   window.openDiceV6 = function () {
     sfx("click");
     const body = openV6Modal("v6-dice", "🎲 Кости-дуэль", "Брось 2 кубика против бота. Сумма выше — выплата ×2.00.");
@@ -7178,16 +7170,6 @@ maskAllBalancesNow();
     rafId = requestAnimationFrame(frame);
   }
 
-  window.__v981CrashAudio = function (sfxOn, hapOn) {
-    soundEnabled = Boolean(sfxOn);
-    hapticsEnabled = Boolean(hapOn);
-    if (!soundEnabled) stopHum();
-    const btn = document.getElementById('c8-btn-sfx');
-    if (btn) {
-      btn.classList.toggle('on', soundEnabled);
-      btn.textContent = soundEnabled ? '🔊' : '🔇';
-    }
-  };
   window.__v982CrashAudio = function (sfxOn, hapOn) {
     soundEnabled = Boolean(sfxOn);
     hapticsEnabled = Boolean(hapOn);
@@ -10549,6 +10531,10 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   $('v900-close').onclick = () => { if (!st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { st.autoLeft = 0; clearTimeout(st.autoTimer); } });
   document.addEventListener('keydown', (e) => { const m = $('v900-dice'); if (!m || m.style.display !== 'flex') return; if (e.key === 'Escape' && !st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; } else if (e.code === 'Space' && !st.busy && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); roll(); } });
+  window.__v982DiceAudio = function (sfxOn) {
+    st.sound = Boolean(sfxOn);
+    paint();
+  };
   window.openDiceV6 = function () { $('v900-dice').style.display = 'flex'; renderSpecs(); paint(); fetchCommit(); };
   window.openDice = window.openDiceV6;
 })();
