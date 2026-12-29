@@ -21,162 +21,112 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1001 (remove duplicate POST routes and dead timers/UI)
+      - name: Apply v1002 (strip dead 2D crash, dead 3D runner, and unused bot.py helpers)
         run: |
           python3 - <<'PY'
+          import ast
           import py_compile
           import re
           import subprocess
           import tempfile
           from pathlib import Path
 
-          def replace_once(src, old, new, label):
-              if old in src:
-                  return src.replace(old, new, 1)
-              print(f"SKIP | {label}")
-              return src
-
-          # 1. bot.py: remove duplicate /api/nft_lottie and /api/giftimg branches from do_POST
+          # 1. bot.py: remove unused functions and constants by AST line spans
           bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
+          b_lines = bot_path.read_text(encoding="utf-8").splitlines(keepends=True)
+          tree = ast.parse("".join(b_lines))
 
-          dup_post_routes = (
-              '\n            elif self.path.startswith("/api/nft_lottie"):\n'
-              "                try:\n"
-              '                    gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "").strip().lower()\n'
-              "                except Exception:\n"
-              '                    gid = ""\n'
-              "                allowed = {\n"
-              '                    "stellarrocket-10726",\n'
-              '                    "stellarrocket-117000",\n'
-              '                    "stellarrocket-68951",\n'
-              "                }\n"
-              "                if gid not in allowed:\n"
-              '                    self._reply(404, b\'{"ok": false}\')\n'
-              "                    return\n"
-              "                os.makedirs(GIFT_IMG_DIR, exist_ok=True)\n"
-              '                cache_path = os.path.join(GIFT_IMG_DIR, gid + ".lottie.json")\n'
-              '                raw_json = b""\n'
-              "                if os.path.exists(cache_path) and os.path.getsize(cache_path) > 500:\n"
-              '                    with open(cache_path, "rb") as f:\n'
-              "                        raw_json = f.read()\n"
-              "                else:\n"
-              "                    try:\n"
-              "                        req = urllib.request.Request(\n"
-              '                            "https://fragment.com" + gid + ".lottie.json",\n'
-              '                            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},\n'
-              "                        )\n"
-              "                        with urllib.request.urlopen(req, timeout=20) as resp:\n"
-              "                            raw_json = resp.read()\n"
-              '                        if raw_json and b\'"layers"\' in raw_json:\n'
-              '                            with open(cache_path, "wb") as f:\n'
-              "                                f.write(raw_json)\n"
-              "                    except Exception as le:\n"
-              '                        print("nft_lottie fetch error:", gid, le)\n'
-              '                if raw_json and b\'"layers"\' in raw_json:\n'
-              '                    self._reply(200, raw_json, "application/json; charset=utf-8")\n'
-              "                else:\n"
-              '                    self._reply(502, b\'{"ok": false}\')\n'
-              '\n            elif self.path.startswith("/api/giftimg"):\n'
-              "                try:\n"
-              '                    u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")\n'
-              "                except Exception:\n"
-              '                    u = ""\n'
-              '                if not u or len(u) > 80 or not u.endswith(".webp") or not u[:-5].isalnum():\n'
-              '                    self._reply(404, b\'{"ok": false}\')\n'
-              "                    return\n"
-              "                p = os.path.join(GIFT_IMG_DIR, u)\n"
-              "                if not os.path.exists(p):\n"
-              '                    self._reply(404, b\'{"ok": false}\')\n'
-              "                    return\n"
-              "                try:\n"
-              '                    with open(p, "rb") as f:\n'
-              "                        data = f.read()\n"
-              "                    self.send_response(200)\n"
-              '                    self.send_header("Content-Type", "image/webp")\n'
-              '                    self.send_header("Content-Length", str(len(data)))\n'
-              '                    self.send_header("Cache-Control", "public, max-age=86400")\n'
-              "                    self.end_headers()\n"
-              "                    self.wfile.write(data)\n"
-              "                except Exception:\n"
-              "                    pass\n"
-          )
-          b = replace_once(b, dup_post_routes, "\n", "bot.py duplicate POST media routes")
-          bot_path.write_text(b, encoding="utf-8")
+          drop_funcs = {"cr_hash", "_case_roll", "_gift_img_url"}
+          drop_consts = {
+              "CRASH_K",
+              "CRASH_EDGE",
+              "CRASH_A",
+              "CRASH_B",
+              "CRASH_MAXX",
+              "PASS_STEP_XP",
+              "DICE_V900_COUNT",
+              "LEVEL_GIFTS",
+          }
+
+          spans = []
+          for node in tree.body:
+              if isinstance(node, ast.FunctionDef) and node.name in drop_funcs:
+                  spans.append((node.lineno - 1, node.end_lineno))
+              elif isinstance(node, ast.Assign):
+                  names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+                  if len(names) == 1 and names[0] in drop_consts:
+                      spans.append((node.lineno - 1, node.end_lineno))
+
+          for start, end in sorted(spans, reverse=True):
+              del b_lines[start:end]
+
+          bot_path.write_text("".join(b_lines), encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
+          print(f"OK | bot.py removed {len(spans)} unused definitions")
 
-          # 2. index.html: strip dead legacy intervals and superseded PACK500 modals
+          # 2. index.html: strip dead legacy 2D crash and dead legacy 3D runner
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          h = replace_once(
-              h,
-              "addBtn();setInterval(addBtn,1500);",
-              "/* v1001: legacy #m-q-btn interval removed */",
-              "Wave2 addBtn interval",
-          )
-          h = replace_once(
-              h,
-              "setInterval(function(){try{\n"
-              "  var hb=document.querySelector('#hud .hud-box');\n"
-              "  if(hb&&hb.closest('#menu')){var hud=document.getElementById('hud');if(hud)hud.appendChild(hb)}\n"
-              "}catch(e){}},500);",
-              "/* v1001: P67 hud-box interval removed */",
-              "P67 hud-box interval",
-          )
-          h = replace_once(
-              h,
-              "watchMenu();setInterval(watchMenu,1000);setInterval(scanMenu,700);",
-              "/* v1001: P67 menu scan intervals removed */",
-              "P67 watchMenu/scanMenu intervals",
-          )
-          h = replace_once(
-              h,
-              "var lastVis=false;\n"
-              "setInterval(function(){var m=q('#menu');if(!m)return;var vis=m.style.display!=='none';\n"
-              "if(vis&&!lastVis){try{m.scrollTop=0}catch(e){}}lastVis=vis},150);",
-              "/* v1001: P69 scrollTop interval removed */",
-              "P69 scrollTop interval",
-          )
-          h = replace_once(
-              h,
-              "  ensureRocketLayer();\n  setInterval(ensureRocketLayer, 800);",
-              "  /* v1001: legacy m314-gift-layer interval removed */",
-              "PACK500 ensureRocketLayer interval",
-          )
-          h = replace_once(
-              h,
-              "  mountMenuButtons();\n  setInterval(mountMenuButtons, 1000);",
-              "  /* v1001: legacy p5-menu-row interval removed */",
-              "PACK500 mountMenuButtons interval",
-          )
-
-          # Remove dead PACK500 modal builders superseded by V600/V700/V827/V850
-          h = re.sub(
-              r"  window\.openCases500 = function \(\) \{.*?  function mountMenuButtons\(\)",
-              "  /* v1001: superseded PACK500 modal builders removed */\n  function mountMenuButtons()",
-              h,
-              count=1,
+          crash_re = re.compile(
+              r"function crashTick\(\)\{.*?\n// ===== РАННЕР 3D v35:",
               flags=re.S,
           )
+          if crash_re.search(h):
+              h = crash_re.sub(
+                  "function crashTick(){}\nfunction updateCrashFx(){}\nfunction drawCrash(){}\n// ===== РАННЕР 3D v35:",
+                  h,
+                  count=1,
+              )
+          else:
+              print("SKIP | legacy 2D crash block")
 
-          for code in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I):
+          runner_re = re.compile(
+              r"function resize3d\(\)\{.*?function startRunner\(\)\{",
+              flags=re.S,
+          )
+          if runner_re.search(h):
+              h = runner_re.sub(
+                  "function resize3d(){}\nfunction startRunner(){",
+                  h,
+                  count=1,
+              )
+          else:
+              print("SKIP | legacy 3D runner init block")
+
+          runner_tick_re = re.compile(
+              r"function runnerTick\(\)\{.*?\n// ===== ФОН МЕНЮ =====",
+              flags=re.S,
+          )
+          if runner_tick_re.search(h):
+              h = runner_tick_re.sub(
+                  "function runnerTick(){}\nfunction drawRunner(){}\n// ===== ФОН МЕНЮ =====",
+                  h,
+                  count=1,
+              )
+          else:
+              print("SKIP | legacy 3D runner loop block")
+
+          scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
+          for idx, code in enumerate(scripts):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
                   tf.write(code)
                   tmp = tf.name
               try:
-                  subprocess.run(["node", "--check", tmp], check=True)
+                  res = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+                  if res.returncode != 0:
+                      raise RuntimeError(f"Inline script #{idx} failed node --check:\n{res.stderr}")
               finally:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v1001 applied to bot.py and index.html")
+          print(f"OK | index.html verified ({len(scripts)} inline scripts)")
           PY
 
-      - name: Commit v1001
+      - name: Commit v1002
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "chore(cleanup): v1001 drop duplicate POST media routes and dead intervals"
+          git diff --cached --quiet || git commit -m "chore(cleanup): v1002 strip legacy 2D crash, 3D runner, and unused bot.py helpers"
           git push
