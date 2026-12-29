@@ -1422,6 +1422,7 @@ def cr_state_response(user, ms):
                      "avatar": p.get("avatar") or "snow", "lvl": player_level(p),
                      "amt": b["amt"],
                      "auto": bool(b.get("auto")),
+                     "autoTarget": float(b["auto"]) if b.get("auto") else None,
                      "cash": bool(b.get("cash")),
                      "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
     bets.sort(key=lambda item: int(item.get("amt", 0) or 0), reverse=True)

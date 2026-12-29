@@ -1313,8 +1313,8 @@
 /* @V801:CRASH:CSS:END */
 /* @V802:CRASH:CSS:START */
 #c8-nft-rocket {
-  width: 122px !important;
-  height: 122px !important;
+  width: 128px;
+  height: 128px;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -4749,19 +4749,43 @@ maskAllBalancesNow();
       tgHaptic("light");
     });
 
-    document.getElementById("c8-auto-val").addEventListener("change", (e) => {
-      const norm = String(e.target.value || "").replace(",", ".");
-      const n = Math.max(1.1, Math.min(24.99, Number(norm) || 2.0));
-      autoTarget = Math.round(n * 100) / 100;
-      e.target.value = autoTarget.toFixed(2);
-      try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}
-    });
+    const _autoInpEl = document.getElementById("c8-auto-val");
+    const _syncAutoInput = (commitFmt) => {
+      const norm = String(_autoInpEl.value || "").replace(",", ".").replace(/[^0-9.]/g, "");
+      const parsed = parseFloat(norm);
+      if (Number.isFinite(parsed)) {
+        const clamped = Math.max(1.1, Math.min(24.99, parsed));
+        autoTarget = Math.floor(clamped * 100 + 0.5 + 1e-9) / 100;
+        try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}
+      }
+      if (commitFmt) _autoInpEl.value = autoTarget.toFixed(2);
+      updateCta();
+    };
+    _autoInpEl.addEventListener("input", () => _syncAutoInput(false));
+    _autoInpEl.addEventListener("change", () => _syncAutoInput(true));
 
     document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {
       soundEnabled = !soundEnabled;
       e.currentTarget.classList.toggle("on", soundEnabled);
       e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";
+      try {
+        const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}") || {};
+        p7.sfxOn = soundEnabled;
+        if (soundEnabled && !(Number(p7.sfxVol) > 0)) p7.sfxVol = 80;
+        localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));
+        localStorage.setItem("c8Sfx", soundEnabled ? "1" : "0");
+        localStorage.setItem("v900Snd", soundEnabled ? "1" : "0");
+        const lvl = soundEnabled ? (Number(p7.sfxVol || 80) / 100) : 0;
+        if (window.__FX67 && window.__FX67.gain) window.__FX67.gain.value = 0.65 * lvl;
+        if (window.A500 && window.A500.prefs) {
+          window.A500.prefs.sfx = soundEnabled;
+          window.A500.prefs.volume = lvl;
+          if (window.A500.audio && window.A500.audio.master) window.A500.audio.master.gain.value = lvl;
+        }
+        if (typeof sound !== "undefined" && sound) sound.on = soundEnabled;
+      } catch (_) {}
       if (!soundEnabled) stopHum();
+      else ensureHum();
     });
 
     document.getElementById("c8-btn-str").addEventListener("click", (e) => {
@@ -4963,12 +4987,13 @@ maskAllBalancesNow();
     if (!btn || !stakeEl) return;
     const stake = Math.max(MIN_BET, Math.min(MAX_BET, parseInt(stakeEl.value, 10) || MIN_BET));
     if (fsm === "BETTING") {
+      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "×") : "";
       if (isPlaced) {
         btn.className = "wait";
-        btn.textContent = "Ставка " + activeBet + " ⭐ принята";
+        btn.textContent = "Ставка " + activeBet + " ⭐ принята" + autoSuffix;
       } else {
         btn.className = "";
-        btn.textContent = "Поставить " + stake + " ⭐";
+        btn.textContent = "Поставить " + stake + " ⭐" + autoSuffix;
       }
     } else if (fsm === "FLYING") {
       if (isPlaced && !isCashed) {
@@ -5389,16 +5414,20 @@ maskAllBalancesNow();
       c.stroke();
 
       if (autoOn && autoTarget >= 1.1 && autoTarget <= 24.99) {
-        const aProg = Math.min(1, Math.log(autoTarget) / Math.log(25));
-        const ay = (h - padB) - spanY * Math.pow(aProg, 0.88);
+        const aProg = Math.max(0, Math.min(1, Math.log(autoTarget) / Math.log(25)));
+        const ay = Math.max(18, Math.min(baseY - 4, baseY - spanY * Math.pow(aProg, 0.88)));
+        const _stElA = document.getElementById("c8-stake");
+        const _stA = isPlaced && activeBet > 0 ? activeBet : Math.max(MIN_BET, Math.min(MAX_BET, parseInt(_stElA ? _stElA.value : 10, 10) || 10));
+        const _payA = Math.floor(_stA * autoTarget);
+        const _hitA = liveMult >= autoTarget;
         c.save();
         c.setLineDash([5, 5]);
-        c.strokeStyle = liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.72)" : "rgba(142,238,255,.32)";
-        c.lineWidth = 1.2;
+        c.strokeStyle = _hitA ? "rgba(47,245,178,.9)" : (liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.68)" : "rgba(142,238,255,.38)");
+        c.lineWidth = _hitA ? 1.8 : 1.2;
         c.beginPath(); c.moveTo(padL, ay); c.lineTo(w - 14, ay); c.stroke();
         c.setLineDash([]);
-        c.fillStyle = "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";
-        c.fillText("AUTO " + autoTarget.toFixed(2) + "×", w - 16, ay - 6);
+        c.fillStyle = _hitA ? "#2ff5b2" : "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";
+        c.fillText("AUTO " + autoTarget.toFixed(2) + "× · +" + _payA + " ⭐", w - 16, Math.max(12, ay - 5));
         c.restore();
       }
       if (isCashed && cashedMult >= 1.01) {
@@ -5413,6 +5442,8 @@ maskAllBalancesNow();
         c.restore();
       }
       if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);
+    } else if (window.__placeNftRocket) {
+      window.__placeNftRocket(false, 0, 0, 0, roundIdx);
     }
 
     shards.forEach((s) => {
@@ -6089,6 +6120,7 @@ maskAllBalancesNow();
 
   const jsonCache = new Map();
   let activeGiftId = "";
+  let loadingGiftId = "";
   let activeAnim = null;
   let lottieLoading = false;
 
@@ -6138,7 +6170,7 @@ maskAllBalancesNow();
       if (sw >= compW * 0.85 && sh >= compH * 0.85) return true;
     }
     /* v810: hide ty4 bg */
-    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("rect"))) return true;
+    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("backdrop"))) return true;
     return false;
   }
 
@@ -6191,10 +6223,13 @@ maskAllBalancesNow();
   }
 
   function mountRealNft(el, gift) {
+    if (loadingGiftId === gift.id) return;
     if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;
+    loadingGiftId = gift.id;
     activeGiftId = gift.id;
     ensureLottieLib(() => {
       loadNftJson(gift.id).then((animData) => {
+        loadingGiftId = "";
         if (activeGiftId !== gift.id || !animData || !window.lottie) return;
         if (activeAnim) {
           try { activeAnim.destroy(); } catch (_) {}
@@ -6240,7 +6275,7 @@ maskAllBalancesNow();
       el.style.width = sz + "px";
       el.style.height = sz + "px";
     }
-    if (activeGiftId !== gift.id || !activeAnim) mountRealNft(el, gift);
+    if (loadingGiftId !== gift.id && (activeGiftId !== gift.id || !activeAnim)) mountRealNft(el, gift);
     el.style.opacity = "1";
     const rot = tangentAng - gift.baseTilt;
     el.style.transform =
