@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v981 (live sfx & haptics sync for Crash and Dice)
+      - name: Apply v982 (live Crash/Dice audio + BPM selector)
         run: |
           python - <<'PY'
           import re
@@ -36,7 +36,7 @@ jobs:
               (
                   "  window.openCrash = function () {\n"
                   "    mountShell();",
-                  "  window.__v981CrashAudio = function (sfxOn, hapOn) {\n"
+                  "  window.__v982CrashAudio = function (sfxOn, hapOn) {\n"
                   "    soundEnabled = Boolean(sfxOn);\n"
                   "    hapticsEnabled = Boolean(hapOn);\n"
                   "    if (!soundEnabled) stopHum();\n"
@@ -51,11 +51,19 @@ jobs:
               ),
               (
                   "  window.openDiceV6 = function () {",
-                  "  window.__v981DiceAudio = function (sfxOn) {\n"
+                  "  window.__v982DiceAudio = function (sfxOn) {\n"
                   "    st.sound = Boolean(sfxOn);\n"
                   "    paint();\n"
                   "  };\n"
                   "  window.openDiceV6 = function () {",
+              ),
+              (
+                  "  const STEP_MS = 123;",
+                  "  let stepMs = Math.max(95, Math.min(160, parseInt(localStorage.getItem('v982StepMs') || '123', 10) || 123));",
+              ),
+              (
+                  "    gTimer = setInterval(tickGroove, STEP_MS);",
+                  "    gTimer = setInterval(tickGroove, stepMs);",
               ),
               (
                   "    if (typeof sound !== 'undefined' && sound) {\n"
@@ -65,16 +73,46 @@ jobs:
                   "    if (typeof sound !== 'undefined' && sound) {\n"
                   "      sound.on = isSfxActive();\n"
                   "    }\n"
-                  "    if (window.__v981CrashAudio) window.__v981CrashAudio(isSfxActive(), Boolean(cfg.haptics));\n"
-                  "    if (window.__v981DiceAudio) window.__v981DiceAudio(isSfxActive());\n"
+                  "    if (window.__v982CrashAudio) window.__v982CrashAudio(isSfxActive(), Boolean(cfg.haptics));\n"
+                  "    if (window.__v982DiceAudio) window.__v982DiceAudio(isSfxActive());\n"
                   "    paintMusicBtn();",
+              ),
+              (
+                  "        '<input id=\"v980-rng-mus\" class=\"v980-slider\" type=\"range\" min=\"0\" max=\"100\" step=\"1\"/>' +\n"
+                  "      '</div>' +",
+                  "        '<input id=\"v980-rng-mus\" class=\"v980-slider\" type=\"range\" min=\"0\" max=\"100\" step=\"1\"/>' +\n"
+                  "        '<div class=\"v980-seg c3\">' +\n"
+                  "          '<button class=\"v980-seg-btn' + (stepMs === 134 ? ' on' : '') + '\" data-v982-ms=\"134\" type=\"button\">112 BPM</button>' +\n"
+                  "          '<button class=\"v980-seg-btn' + (stepMs === 123 ? ' on' : '') + '\" data-v982-ms=\"123\" type=\"button\">122 BPM</button>' +\n"
+                  "          '<button class=\"v980-seg-btn' + (stepMs === 115 ? ' on' : '') + '\" data-v982-ms=\"115\" type=\"button\">130 BPM</button>' +\n"
+                  "        '</div>' +\n"
+                  "      '</div>' +",
+              ),
+              (
+                  "    body.querySelectorAll('[data-v980-th]').forEach((b) => {",
+                  "    body.querySelectorAll('[data-v982-ms]').forEach((b) => {\n"
+                  "      b.onclick = () => {\n"
+                  "        stepMs = parseInt(b.getAttribute('data-v982-ms'), 10) || 123;\n"
+                  "        try { localStorage.setItem('v982StepMs', String(stepMs)); } catch (_) {}\n"
+                  "        body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x === b));\n"
+                  "        syncGrooveLoop();\n"
+                  "      };\n"
+                  "    });\n"
+                  "    body.querySelectorAll('[data-v980-th]').forEach((b) => {",
               ),
           )
 
+          changed = 0
           for old_s, new_s in pairs:
               if new_s not in h:
                   assert old_s in h, f"pattern not found: {old_s[:60]}"
                   h = h.replace(old_s, new_s, 1)
+                  changed += 1
+
+          marker = "<!-- @V982:AUDIO:SYNC -->\n"
+          if marker not in h:
+              h = h.replace("</body>", marker + "</body>", 1)
+              changed += 1
 
           for sid in ("v900-dice-js", "v980-settings-js"):
               m = re.search(rf'<script id="{sid}">\n(.*?)</script>', h, flags=re.S)
@@ -94,13 +132,13 @@ jobs:
           Path(tmp_c8).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v981 applied (live Crash/Dice audio & haptics synced)")
+          print(f"OK | v982 applied (changes={changed})")
           PY
 
-      - name: Commit v981 sync fix
+      - name: Commit v982 update
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git config user.email "github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(audio,haptics): v981 sync live settings to Crash and Dice modules"
+          git diff --cached --quiet || git commit -m "feat(settings,audio): v982 live Crash/Dice sync and BPM selector"
           git push
