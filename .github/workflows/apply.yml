@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1010 (lazy load three.js & lottie JSON, update sync timestamp only on ok response)
+      - name: Apply v1011 (reqId for request/promo, Gifts_Details timeout, Connection close, API port log)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,35 +36,50 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
+          # 1. bot.py: add Connection: close on /api/giftimg and log active API port
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+
+          b = replace_once(
+              b,
+              '                self.send_header("Cache-Control", "public, max-age=86400")\n'
+              "                self.end_headers()\n"
+              "                self.wfile.write(gdata)",
+              '                self.send_header("Cache-Control", "public, max-age=86400")\n'
+              '                self.send_header("Connection", "close")\n'
+              "                self.end_headers()\n"
+              "                self.wfile.write(gdata)",
+              "bot.py /api/giftimg Connection: close",
+          )
+
+          b = replace_once(
+              b,
+              '            ThreadingHTTPServer(("0.0.0.0", port), ApiHandler).serve_forever()',
+              '            srv = ThreadingHTTPServer(("0.0.0.0", port), ApiHandler)\n'
+              '            print(f"API listening on 0.0.0.0:{port}", flush=True)\n'
+              "            srv.serve_forever()",
+              "bot.py run_api log active port",
+          )
+
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+
+          # 2. index.html: include request/promo in A500 reqId regex + timeout on Gifts_Details.json
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Disable eager three.min.js download 1800ms after boot
           h = replace_once(
               h,
-              '  setTimeout(function(){try{if(typeof loadThree==="function"&&!window.THREE)loadThree(function(){})}catch(_){}},1800);\n',
-              '  /* v1010: load three.min.js only when Runner 3D is opened */\n',
-              "lazy load three.min.js",
+              r"if (!payload.reqId && /\/(bet|start|cashout|open|roll|dice|claim|daily|wheel)$/.test(String(ep))) {",
+              r"if (!payload.reqId && /\/(bet|start|cashout|open|roll|dice|claim|daily|wheel|request|promo)$/.test(String(ep))) {",
+              "A500 reqId for /api/request and /api/promo",
           )
 
-          # 2. Disable eager lottie.min.js and NFT rocket JSON downloads before Crash opens
           h = replace_once(
               h,
-              "  ensureLottieLib();\n"
-              "  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });",
-              "  /* v1010: load lottie.min.js and NFT rocket JSON only when Crash renders */",
-              "V802 lazy load lottie + NFT JSON",
-          )
-
-          # 3. Stop V990 from overwriting #v980-sync-ts unconditionally 30ms after click
-          h = replace_once(
-              h,
-              "      if (t.id === 'v980-btn-sync') {\n"
-              "        const ts = document.getElementById('v980-sync-ts');\n"
-              "        if (ts) ts.textContent = 'Синхронизация: ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });\n"
-              "      }\n",
-              "",
-              "V990 remove unconditional #v980-sync-ts overwrite",
+              "fetch('https://jsdelivr.net').then(rr=>rr.json())",
+              "(()=>{const _c=typeof AbortController!=='undefined'?new AbortController():null;const _t=_c?setTimeout(()=>{try{_c.abort()}catch(_){}},5000):0;return fetch('https://jsdelivr.net',{signal:_c?_c.signal:undefined}).then(rr=>{if(_t)clearTimeout(_t);return rr.json()}).catch(e=>{if(_t)clearTimeout(_t);throw e})})()",
+              "renderGifts Gifts_Details.json 5s timeout",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -80,14 +95,13 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1010 applied, verified {len(scripts)} inline scripts")
+          print(f"OK | v1011 applied, verified {len(scripts)} inline scripts and bot.py")
           PY
 
-      - name: Commit v1010
+      - name: Commit v1011
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "perf(boot,settings): v1010 lazy load three/lottie and update sync time only on ok"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "fix(api,net): v1011 reqId for request/promo, gift details timeout, Connection close, port log"
           git push
