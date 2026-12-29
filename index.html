@@ -4514,12 +4514,14 @@ maskAllBalancesNow();
     _lastFeedMultPaint = _nowPm;
     const rows = document.querySelectorAll("#c8-list .c8-row");
     if (!rows.length) return;
-    const txt = liveMult.toFixed(2) + "×";
+    const mTxt = liveMult.toFixed(2) + "×";
     const n = Math.min(rows.length, liveRows.length);
     for (let i = 0; i < n; i++) {
-      if (liveRows[i].cash) continue;
+      const row = liveRows[i];
+      if (row.cash) continue;
       const span = rows[i].querySelector(".v1023-bval");
-      if (span && span.textContent !== txt) span.textContent = txt;
+      const want = mTxt + " → " + Math.floor(Number(row.amt || 0) * liveMult) + " ⭐";
+      if (span && span.textContent !== want) span.textContent = want;
     }
   }
 
@@ -5298,6 +5300,7 @@ maskAllBalancesNow();
       if (flyT0Local == null) {
         flyT0Local = performance.now();
         flyElapsed0 = Math.min(roundFlyMs, Math.max(0, off - BET_WINDOW_MS));
+        if (flyElapsed0 < 250) liveMult = 1.0;
       }
       const flyElapsed = Math.min(roundFlyMs, flyElapsed0 + (performance.now() - flyT0Local));
       const rawStep = multFromMs(flyElapsed);
@@ -6148,134 +6151,102 @@ maskAllBalancesNow();
   "use strict";
   if (window.__c808Loaded) return;
   window.__c808Loaded = 1;
-
-  const FRAG_PREFIX = "https://nft.fragment.com/gift/";
-  const LOTTIE_SRCS = ["https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js", "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"];
+  const FRAG_PREFIX = "https://fragment.com";
+  const LOTTIE_SRCS = [
+    "https://cloudflare.com",
+    "https://jsdelivr.net"
+  ];
   const NFT_GIFTS = [
     { id: "stellarrocket-10726", name: "Clever Bird", baseTilt: -0.62, size: 128 },
     { id: "stellarrocket-117000", name: "Fishing Cat", baseTilt: -0.64, size: 128 },
     { id: "stellarrocket-68951", name: "Ruby Sparkle", baseTilt: -0.66, size: 124 }
   ];
-
   const jsonCache = new Map();
-  let activeGiftId = "";
-  let loadingGiftId = "";
-  let lockedRoundSeed = null;
-  let lockedGiftObj = null;
+  const inflight = new Map();
   let activeAnim = null;
+  let mountedGiftId = "";
+  let flightGift = null;
+  let flightRoundId = null;
   let lottieLoading = false;
-
+  const lottieWaiters = [];
   function ensureLottieLib(cb) {
     if (window.lottie && typeof window.lottie.loadAnimation === "function") {
       if (cb) cb();
       return;
     }
-    if (lottieLoading) {
-      if (cb) setTimeout(() => ensureLottieLib(cb), 120);
-      return;
-    }
+    if (cb) lottieWaiters.push(cb);
+    if (lottieLoading) return;
     lottieLoading = true;
     const tryNext = (i) => {
-      if (i >= LOTTIE_SRCS.length) {
-        lottieLoading = false;
-        return;
-      }
+      if (i >= LOTTIE_SRCS.length) { lottieLoading = false; lottieWaiters.length = 0; return; }
       const s = document.createElement("script");
       s.src = LOTTIE_SRCS[i];
       s.onload = () => {
         lottieLoading = false;
-        if (cb) cb();
+        while (lottieWaiters.length) { try { lottieWaiters.shift()(); } catch (_) {} }
       };
       s.onerror = () => tryNext(i + 1);
       document.head.appendChild(s);
     };
     tryNext(0);
   }
-
   function isBackdropLayer(ly, compW, compH) {
     if (!ly || typeof ly !== "object") return false;
     const nm = String(ly.nm || "").toLowerCase();
-    if (
-      nm.includes("backdrop") ||
-      nm.includes("background") ||
-      nm.includes("pattern") ||
-      nm === "bg" ||
-      nm.startsWith("bg_") ||
-      nm.endsWith("_bg")
-    ) {
-      return true;
-    }
-    if (ly.ty === 1) {
-      const sw = Number(ly.sw || 0);
-      const sh = Number(ly.sh || 0);
-      if (sw >= compW * 0.85 && sh >= compH * 0.85) return true;
-    }
-    /* v810: hide ty4 bg */
+    if (nm.includes("backdrop") || nm.includes("background") || nm.includes("pattern") || nm === "bg" || nm.startsWith("bg_") || nm.endsWith("_bg")) return true;
+    if (ly.ty === 1 && Number(ly.sw || 0) >= compW * 0.85 && Number(ly.sh || 0) >= compH * 0.85) return true;
     if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("backdrop"))) return true;
     return false;
   }
-
   function stripNftBackdrop(data) {
     if (!data || typeof data !== "object") return null;
     const copy = JSON.parse(JSON.stringify(data));
     const cw = Number(copy.w || 512);
     const ch = Number(copy.h || 512);
-    if (Array.isArray(copy.layers)) {
-      copy.layers.forEach((ly) => {
-        if (isBackdropLayer(ly, cw, ch)) ly.hd = true;
-      });
-    }
-    if (Array.isArray(copy.assets)) {
-      copy.assets.forEach((as) => {
-        if (as && Array.isArray(as.layers)) {
-          const aw = Number(as.w || cw);
-          const ah = Number(as.h || ch);
-          as.layers.forEach((ly) => {
-            if (isBackdropLayer(ly, aw, ah)) ly.hd = true;
-          });
-        }
-      });
-    }
+    if (Array.isArray(copy.layers)) copy.layers.forEach((ly) => { if (isBackdropLayer(ly, cw, ch)) ly.hd = true; });
+    if (Array.isArray(copy.assets)) copy.assets.forEach((as) => {
+      if (as && Array.isArray(as.layers)) {
+        const aw = Number(as.w || cw), ah = Number(as.h || ch);
+        as.layers.forEach((ly) => { if (isBackdropLayer(ly, aw, ah)) ly.hd = true; });
+      }
+    });
     return copy;
   }
-
-  async function loadNftJson(giftId) {
-    if (jsonCache.has(giftId)) return jsonCache.get(giftId);
+  function loadNftJson(giftId) {
+    if (jsonCache.has(giftId)) return Promise.resolve(jsonCache.get(giftId));
+    if (inflight.has(giftId)) return inflight.get(giftId);
     const base = typeof API !== "undefined" ? API : "";
     const urls = [
       base + "/api/nft_lottie?id=" + encodeURIComponent(giftId),
       FRAG_PREFIX + encodeURIComponent(giftId) + ".lottie.json"
     ];
-    for (const u of urls) {
-      try {
-        const res = await fetch(u, { cache: "force-cache" });
-        if (!res.ok) continue;
-        const raw = await res.json();
-        if (raw && Array.isArray(raw.layers)) {
-          const cleaned = stripNftBackdrop(raw);
-          if (cleaned) {
-            jsonCache.set(giftId, cleaned);
-            return cleaned;
+    const task = (async () => {
+      for (const u of urls) {
+        try {
+          const res = await fetch(u, { cache: "force-cache" });
+          if (!res.ok) continue;
+          const raw = await res.json();
+          if (raw && Array.isArray(raw.layers)) {
+            const cleaned = stripNftBackdrop(raw);
+            if (cleaned) { jsonCache.set(giftId, cleaned); return cleaned; }
           }
-        }
-      } catch (_) {}
-    }
-    return null;
+        } catch (_) {}
+      }
+      return null;
+    })().finally(() => inflight.delete(giftId));
+    inflight.set(giftId, task);
+    return task;
   }
-
-  function mountRealNft(el, gift) {
-    if (loadingGiftId === gift.id) return;
-    if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;
-    loadingGiftId = gift.id;
-    activeGiftId = gift.id;
+  window.__warmNftRockets = function () {
+    ensureLottieLib(() => { NFT_GIFTS.forEach((g) => loadNftJson(g.id)); });
+  };
+  function mountLockedGift(el, gift) {
+    if (mountedGiftId === gift.id && activeAnim) return;
+    mountedGiftId = gift.id;
     ensureLottieLib(() => {
       loadNftJson(gift.id).then((animData) => {
-        loadingGiftId = "";
-        if (activeGiftId !== gift.id || !animData || !window.lottie) return;
-        if (activeAnim) {
-          try { activeAnim.destroy(); } catch (_) {}
-          activeAnim = null;
-        }
+        if (!flightGift || flightGift.id !== gift.id || !animData || !window.lottie) return;
+        if (activeAnim) { try { activeAnim.destroy(); } catch (_) {} activeAnim = null; }
         el.innerHTML = "";
         activeAnim = window.lottie.loadAnimation({
           container: el,
@@ -6283,19 +6254,13 @@ maskAllBalancesNow();
           loop: true,
           autoplay: true,
           animationData: JSON.parse(JSON.stringify(animData)),
-          rendererSettings: {
-            preserveAspectRatio: "xMidYMid meet",
-            clearCanvas: true
-          }
+          rendererSettings: { preserveAspectRatio: "xMidYMid meet", clearCanvas: true }
         });
         const svg = el.querySelector("svg");
         if (svg) svg.style.background = "transparent";
       });
     });
   }
-
-  /* v1010: load lottie.min.js and NFT rocket JSON only when Crash renders */
-
   window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
     const stage = document.querySelector(".c8-stage");
     if (!stage) return;
@@ -6307,30 +6272,36 @@ maskAllBalancesNow();
     }
     if (!visible) {
       el.style.opacity = "0";
-      lockedRoundSeed = null;
-      lockedGiftObj = null;
+      flightGift = null;
+      flightRoundId = null;
       return;
     }
-    if (lockedGiftObj === null) {
-      const rKey = Math.abs(Math.floor(Number(idxSeed) || 0));
-      lockedRoundSeed = rKey;
-      lockedGiftObj = NFT_GIFTS[rKey % NFT_GIFTS.length];
+    if (!flightGift) {
+      flightRoundId = Math.abs(Math.floor(Number(idxSeed) || 0));
+      flightGift = NFT_GIFTS[flightRoundId % NFT_GIFTS.length];
+      mountLockedGift(el, flightGift);
     }
-    const gift = lockedGiftObj;
-    const sz = gift.size || 126;
+    const sz = flightGift.size || 126;
     if (el.dataset.sz !== String(sz)) {
       el.dataset.sz = String(sz);
       el.style.width = sz + "px";
       el.style.height = sz + "px";
     }
-    if (loadingGiftId !== gift.id && (activeGiftId !== gift.id || !activeAnim)) mountRealNft(el, gift);
     el.style.opacity = "1";
-    const rot = tangentAng - gift.baseTilt;
+    const rot = tangentAng - flightGift.baseTilt;
     el.style.transform =
       "translate3d(" + (x - sz / 2).toFixed(1) + "px," +
       (y - sz / 2).toFixed(1) + "px,0) rotate(" +
       rot.toFixed(4) + "rad)";
   };
+  const _origOpenCrashNft = window.openCrash;
+  if (typeof _origOpenCrashNft === "function") {
+    window.openCrash = function () {
+      const out = _origOpenCrashNft.apply(this, arguments);
+      if (window.__warmNftRockets) window.__warmNftRockets();
+      return out;
+    };
+  }
 })();
 /* @V802:CRASH:JS:END */
 </script>
@@ -9896,7 +9867,10 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
           '<button id="v980-sw-sfx" class="v980-sw" type="button"></button>' +
         '</div>' +
         '<input id="v980-rng-sfx" class="v980-slider" type="range" min="0" max="100" step="1"/>' +
-        '<button id="v980-test-sfx" class="v980-act" style="width:100%" type="button">🔔 Тест звука</button>' +
+        '<div class="v980-seg c2">' +
+          '<button id="v980-test-sfx" class="v980-act" type="button">🔔 Тест звука</button>' +
+          '<button id="v980-test-hap" class="v980-act" type="button">📳 Тест вибрации</button>' +
+        '</div>' +
       '</div>' +
       '<div class="v980-card">' +
         '<div class="v980-row">' +
@@ -9961,7 +9935,13 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
     };
     document.getElementById('v980-test-sfx').onclick = playTestBeep;
     const _th = document.getElementById('v980-test-hap');
-    if (_th) _th.onclick = () => { if (window.__v1026PulseHaptic) window.__v1026PulseHaptic(); };
+    if (_th) _th.onclick = () => {
+      cfg.haptics = true;
+      saveCfg();
+      applyAllPrefs();
+      syncControls();
+      if (window.__v1026PulseHaptic) window.__v1026PulseHaptic(true);
+    };
     const _pushAndRefreshLb = async () => {
       try {
         const idata = (window.tg && window.tg.initData) || '';
@@ -10598,27 +10578,45 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 <!-- @V1024:CRASH:END -->
 <!-- @V1026:FIX:START -->
 <style id="v1026-fix-css">
-#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge,#v980-test-hap{display:none!important}
+#v1024-pcts,#c840-more,#c8-tab-mine,#v1024-lowbadge{display:none!important}
 #c8-shell .c8-tabs{grid-template-columns:1fr!important}
-#crash-screen{padding-top:calc(52px + var(--v999-top, env(safe-area-inset-top, 0px)))!important}
+#crash-screen{padding-top:calc(64px + var(--v999-top, env(safe-area-inset-top, 44px)))!important}
 .v1023-bleft .ava,.v1023-bleft .ava::before,.v1023-bleft .ava::after{overflow:hidden!important}
 </style>
 <script id="v1026-fix-js">
 (() => {
-  window.__v1026PulseHaptic = function () {
+  function _hapAllowed() {
     try {
-      const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
-      if (hf) {
-        if (typeof hf.impactOccurred === 'function') hf.impactOccurred('heavy');
-        setTimeout(() => {
-          try { if (typeof hf.notificationOccurred === 'function') hf.notificationOccurred('success'); } catch (_) {}
-        }, 80);
+      const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};
+      return raw.haptics !== false;
+    } catch (_) { return true; }
+  }
+  function _fireHaptic(kind, force) {
+    if (!force && !_hapAllowed()) return;
+    const wa = (window.Telegram && window.Telegram.WebApp) || window.tg;
+    const hf = wa && wa.HapticFeedback;
+    if (hf) {
+      try {
+        if (kind === 'success' || kind === 'error' || kind === 'warning') {
+          if (typeof hf.notificationOccurred === 'function') hf.notificationOccurred(kind);
+        } else if (kind === 'select' && typeof hf.selectionChanged === 'function') {
+          hf.selectionChanged();
+        } else if (typeof hf.impactOccurred === 'function') {
+          hf.impactOccurred(kind === 'heavy' ? 'heavy' : (kind === 'medium' ? 'medium' : 'light'));
+        }
+      } catch (_) {}
+    }
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(kind === 'heavy' || kind === 'error' ? [45, 25, 55] : 25);
       }
     } catch (_) {}
-    try {
-      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([40, 30, 50]);
-    } catch (_) {}
+  }
+  window.__v1026PulseHaptic = function (force) {
+    _fireHaptic('heavy', Boolean(force));
+    setTimeout(() => _fireHaptic('success', Boolean(force)), 90);
   };
+  window.haptic = function (kind) { _fireHaptic(kind || 'light', false); };
 })();
 </script>
 <!-- @V1026:FIX:END -->
