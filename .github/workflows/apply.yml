@@ -16,234 +16,77 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Apply v962 (clean 2-row hero + upgrade feed + groovy 122 BPM loop)
+      - name: Apply v963 (sync music icon + show gift title in live feed)
         run: |
           python - <<'PY'
-          import py_compile
           import re
           import subprocess
           import tempfile
           from pathlib import Path
 
-          bot_path = Path("bot.py")
           html_path = Path("index.html")
-          b = bot_path.read_text(encoding="utf-8")
           h = html_path.read_text(encoding="utf-8")
 
-          old_upg = 'push_live_win("gift", g["name"], g["emoji"], uid)'
-          new_upg = 'push_live_win("upgrade", f\'{g["name"]} ({g["price"]} ⭐)\', g["emoji"], uid, "Апгрейд")'
-          if old_upg in b:
-              b = b.replace(old_upg, new_upg)
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          h = re.sub(r"<!-- @V962:PATCH:START -->.*?<!-- @V962:PATCH:END -->\n?", "", h, flags=re.S)
-
-          patch_css = "\n".join((
-              ".v960-hero{flex-direction:column!important;align-items:stretch!important;gap:9px!important;padding:12px!important}",
-              ".v962-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;width:100%}",
-              ".v962-hero-id{display:flex;align-items:center;gap:10px;min-width:0;flex:1}",
-              ".v960-title{font-size:16px!important;line-height:1.2!important;overflow:hidden;text-overflow:ellipsis}",
-              ".v960-stats{gap:6px!important;margin-top:4px!important;flex-wrap:nowrap!important}",
-              ".v960-stat{padding:3px 8px!important;font-size:11px!important;line-height:1.1!important}",
-              ".v960-actions{display:grid!important;grid-template-columns:minmax(0,1.7fr) repeat(4,minmax(0,1fr))!important;gap:6px!important;width:100%!important}",
-              ".v960-bal,.v960-chip{width:100%!important;max-width:none!important;min-width:0!important;height:36px!important;padding:0 6px!important;justify-content:center!important;font-size:12px!important;border-radius:11px!important}",
-              ".v960-feed-main{min-height:38px!important;padding:7px 10px!important}",
-              ".v960-feed-left{font-size:12px!important;font-weight:700!important}",
-              ".v960-feed-amt{font-size:12px!important}",
-          ))
-
-          patch_js = "\n".join((
-              "(() => {",
-              '  "use strict";',
-              "  if (window.__v962Ready) return;",
-              "  window.__v962Ready = 1;",
-              "",
-              "  /* 1. Перестраиваем шапку в 2 ровные строки без наложений */",
-              "  function layoutHero962() {",
-              "    const hero = document.querySelector('#v960-top .v960-hero');",
-              "    if (!hero || hero.dataset.v962) return;",
-              "    const idBox = hero.firstElementChild;",
-              "    const actions = hero.querySelector('.v960-actions');",
-              "    if (!idBox || !actions) return;",
-              "    hero.dataset.v962 = '1';",
-              "    const topRow = document.createElement('div');",
-              "    topRow.className = 'v962-hero-top';",
-              "    idBox.className = 'v962-hero-id';",
-              "    topRow.appendChild(idBox);",
-              "    hero.insertBefore(topRow, actions);",
-              "  }",
-              "  const topObs = document.getElementById('v960-top');",
-              "  if (topObs && typeof MutationObserver !== 'undefined') {",
-              "    new MutationObserver(layoutHero962).observe(topObs, { childList: true });",
-              "  }",
-              "  layoutHero962();",
-              "",
-              "  /* 2. Бесконечный весёлый и качающий грув 122 BPM (без писков и шума) */",
-              "  let grooveOn = localStorage.getItem('v960Music') !== '0';",
-              "  let gCtx = null;",
-              "  let gBus = null;",
-              "  let gTimer = 0;",
-              "  let gStep = 0;",
-              "  const STEP_MS = 123;",
-              "  const BARS = [",
-              "    { bass: 87.31,  arp: [174.61, 220.00, 261.63, 329.63] },",
-              "    { bass: 98.00,  arp: [196.00, 246.94, 293.66, 329.63] },",
-              "    { bass: 82.41,  arp: [164.81, 196.00, 246.94, 293.66] },",
-              "    { bass: 110.00, arp: [220.00, 261.63, 329.63, 392.00] }",
-              "  ];",
-              "  const ARP_PATTERN = [0, 2, 1, 3, 2, 0, 3, 1, 0, 2, 3, 2, 1, 3, 2, 1];",
-              "",
-              "  function ensureGrooveBus() {",
-              "    if (!grooveOn || document.hidden) return null;",
-              "    try {",
-              "      const AC = window.AudioContext || window.webkitAudioContext;",
-              "      if (!AC) return null;",
-              "      if (!gCtx) {",
-              "        gCtx = new AC();",
-              "        const lp = gCtx.createBiquadFilter();",
-              "        lp.type = 'lowpass';",
-              "        lp.frequency.value = 1150;",
-              "        lp.Q.value = 0.7;",
-              "        const comp = gCtx.createDynamicsCompressor();",
-              "        comp.threshold.value = -16;",
-              "        comp.ratio.value = 5;",
-              "        const master = gCtx.createGain();",
-              "        master.gain.value = 0.24;",
-              "        lp.connect(comp);",
-              "        comp.connect(master);",
-              "        master.connect(gCtx.destination);",
-              "        gBus = { inNode: lp, master };",
-              "      }",
-              "      if (gCtx.state === 'suspended') gCtx.resume().catch(() => {});",
-              "      return gCtx.state === 'running' ? gBus : null;",
-              "    } catch (_) { return null; }",
-              "  }",
-              "",
-              "  function playKick(bus, t) {",
-              "    const o = gCtx.createOscillator();",
-              "    const g = gCtx.createGain();",
-              "    o.type = 'sine';",
-              "    o.frequency.setValueAtTime(118, t);",
-              "    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);",
-              "    g.gain.setValueAtTime(0.0001, t);",
-              "    g.gain.exponentialRampToValueAtTime(0.42, t + 0.008);",
-              "    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);",
-              "    o.connect(g);",
-              "    g.connect(bus.inNode);",
-              "    o.onended = () => { o.disconnect(); g.disconnect(); };",
-              "    o.start(t);",
-              "    o.stop(t + 0.21);",
-              "  }",
-              "",
-              "  function playTone(bus, freq, t, dur, peak, type) {",
-              "    const o = gCtx.createOscillator();",
-              "    const g = gCtx.createGain();",
-              "    o.type = type;",
-              "    o.frequency.setValueAtTime(freq, t);",
-              "    g.gain.setValueAtTime(0.0001, t);",
-              "    g.gain.exponentialRampToValueAtTime(peak, t + 0.014);",
-              "    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);",
-              "    o.connect(g);",
-              "    g.connect(bus.inNode);",
-              "    o.onended = () => { o.disconnect(); g.disconnect(); };",
-              "    o.start(t);",
-              "    o.stop(t + dur + 0.02);",
-              "  }",
-              "",
-              "  function tickGroove() {",
-              "    const bus = ensureGrooveBus();",
-              "    if (!bus || !gCtx) return;",
-              "    const bar = BARS[Math.floor(gStep / 16) % BARS.length];",
-              "    const s = gStep % 16;",
-              "    const now = gCtx.currentTime + 0.015;",
-              "    if (s % 4 === 0) playKick(bus, now);",
-              "    if (s === 0 || s === 3 || s === 6 || s === 10 || s === 12 || s === 14) {",
-              "      playTone(bus, bar.bass, now, 0.21, 0.22, 'triangle');",
-              "    }",
-              "    if (s % 2 === 0 || s === 11 || s === 15) {",
-              "      const f = bar.arp[ARP_PATTERN[s]];",
-              "      playTone(bus, f, now, 0.19, s % 4 === 2 ? 0.11 : 0.08, 'sine');",
-              "    }",
-              "    if (s === 0) {",
-              "      bar.arp.slice(0, 3).forEach((f) => playTone(bus, f, now, 1.65, 0.036, 'sine'));",
-              "    }",
-              "    gStep++;",
-              "  }",
-              "",
-              "  function stopOldAmbient() {",
-              "    try { localStorage.setItem('v960Music', '0'); } catch (_) {}",
-              "  }",
-              "  function startGroove() {",
-              "    clearInterval(gTimer);",
-              "    gTimer = 0;",
-              "    if (!grooveOn) return;",
-              "    tickGroove();",
-              "    gTimer = setInterval(tickGroove, STEP_MS);",
-              "  }",
-              "  stopOldAmbient();",
-              "",
-              "  document.addEventListener('click', (e) => {",
-              "    const mb = e.target && e.target.closest ? e.target.closest('#v960-mus-btn') : null;",
-              "    if (!mb) return;",
-              "    e.preventDefault();",
-              "    e.stopImmediatePropagation();",
-              "    grooveOn = !grooveOn;",
-              "    mb.textContent = grooveOn ? '♪' : '🔇';",
-              "    if (grooveOn) startGroove();",
-              "    else { clearInterval(gTimer); gTimer = 0; }",
-              "  }, true);",
-              "",
-              "  document.addEventListener('pointerdown', () => {",
-              "    if (grooveOn && !gTimer) startGroove();",
-              "    else ensureGrooveBus();",
-              "  }, { passive: true });",
-              "",
-              "  document.addEventListener('visibilitychange', () => {",
-              "    if (document.hidden) {",
-              "      clearInterval(gTimer);",
-              "      gTimer = 0;",
-              "      if (gCtx && gCtx.state === 'running') gCtx.suspend().catch(() => {});",
-              "    } else if (grooveOn) {",
-              "      startGroove();",
-              "    }",
-              "  });",
-              "})();",
-          )) + "\n"
-
-          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-              tf.write(patch_js)
-              tmp_js = tf.name
-          subprocess.run(["node", "--check", tmp_js], check=True)
-          Path(tmp_js).unlink(missing_ok=True)
-
-          block = (
-              "<!-- @V962:PATCH:START -->\n"
-              + '<style id="v962-patch-css">\n' + patch_css + "\n</style>\n"
-              + '<script id="v962-patch-js">\n' + patch_js + "</" + "script>\n"
-              + "<!-- @V962:PATCH:END -->\n"
+          pairs = (
+              (
+                  "    const txtNum = String(raw.label || raw.amount || raw.win || raw.prize || 0).replace(/\\s+/g, '').match(/(\\d+)/);\n"
+                  "    const val = txtNum ? Math.max(0, parseInt(txtNum.at(1), 10)) : 0;\n"
+                  "    return { name, mode, icon, val };",
+                  "    const rawLbl = String(raw.label || '').trim();\n"
+                  "    const giftTitle = rawLbl.replace(/\\s*\\(\\s*\\d+\\s*⭐\\s*\\)\\s*$/, '').replace(/^\\+?\\d+\\s*⭐?$/, '').trim().slice(0, 18);\n"
+                  "    const modeLabel = giftTitle ? (mode + ' · ' + giftTitle) : mode;\n"
+                  "    const txtNum = String(raw.label || raw.amount || raw.win || raw.prize || 0).replace(/\\s+/g, '').match(/(\\d+)/);\n"
+                  "    const val = txtNum ? Math.max(0, parseInt(txtNum.at(1), 10)) : 0;\n"
+                  "    return { name, mode: modeLabel, icon, val };",
+              ),
+              (
+                  "  let grooveOn = localStorage.getItem('v960Music') !== '0';",
+                  "  let grooveOn = localStorage.getItem('v963Groove') !== '0';",
+              ),
+              (
+                  "    topRow.appendChild(idBox);\n"
+                  "    hero.insertBefore(topRow, actions);",
+                  "    topRow.appendChild(idBox);\n"
+                  "    hero.insertBefore(topRow, actions);\n"
+                  "    const mbSync = hero.querySelector('#v960-mus-btn');\n"
+                  "    if (mbSync) mbSync.textContent = grooveOn ? '♪' : '🔇';",
+              ),
+              (
+                  "    grooveOn = !grooveOn;\n"
+                  "    mb.textContent = grooveOn ? '♪' : '🔇';",
+                  "    grooveOn = !grooveOn;\n"
+                  "    try { localStorage.setItem('v963Groove', grooveOn ? '1' : '0'); } catch (_) {}\n"
+                  "    mb.textContent = grooveOn ? '♪' : '🔇';",
+              ),
           )
-          close_body = "</" + "body>"
-          assert close_body in h, "closing body tag not found"
-          h = h.replace(close_body, block + close_body, 1)
+
+          for old_s, new_s in pairs:
+              if new_s not in h:
+                  assert old_s in h, f"pattern not found: {old_s[:60]}"
+                  h = h.replace(old_s, new_s, 1)
+
+          for sid in ("v960-menu-js", "v962-patch-js"):
+              m = re.search(rf'<script id="{sid}">\n(.*?)</script>', h, flags=re.S)
+              assert m, f"missing script #{sid}"
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+                  tf.write(m.group(1))
+                  tmp_js = tf.name
+              subprocess.run(["node", "--check", tmp_js], check=True)
+              Path(tmp_js).unlink(missing_ok=True)
+
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v962 applied (2-row hero, upgrade feed label, 122 BPM groovy loop)")
+          print("OK | v963 applied (music icon synced + gift title in feed)")
           PY
 
-      - name: Commit v962 patch
+      - name: Commit v963 patch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "feat(ui,audio): v962 2-row hero header, upgrade feed price and 122 BPM loop"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(ui,audio): v963 sync groove icon state and show gift name in feed"
           git push
