@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1005 (Arena rAF ball + auto-close #ar-res, Tower path proof)
+      - name: Apply v1006 (Runner dispose + updateHUD, compact Dice SPECS, fix typo)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,123 +36,93 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
+          # 1. bot.py: fix typo in DICE_V900_TERMS
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+          b = replace_once(
+              b,
+              '"работа способность", "работоспособность"',
+              '"отзывчивость", "работоспособность"',
+              "bot.py DICE_V900_TERMS typo",
+          )
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+
+          # 2. index.html: Runner 3D geometry/material dispose + updateHUD on closeGame + compact SPECS
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Auto-close #ar-res when no active finished round or countdown starts
+          dispose_helper = (
+              "  function disposeObs(obj) {\n"
+              "    if (!obj) return;\n"
+              "    const shared = new Set();\n"
+              "    if (G.mats) {\n"
+              "      Object.values(G.mats).forEach((v) => {\n"
+              "        if (Array.isArray(v)) v.forEach((m) => shared.add(m));\n"
+              "        else if (v) shared.add(v);\n"
+              "      });\n"
+              "    }\n"
+              "    obj.traverse((node) => {\n"
+              "      if (node.geometry && typeof node.geometry.dispose === 'function') node.geometry.dispose();\n"
+              "      const mat = node.material;\n"
+              "      if (Array.isArray(mat)) {\n"
+              "        mat.forEach((m) => { if (m && !shared.has(m) && typeof m.dispose === 'function') m.dispose(); });\n"
+              "      } else if (mat && !shared.has(mat) && typeof mat.dispose === 'function') {\n"
+              "        mat.dispose();\n"
+              "      }\n"
+              "    });\n"
+              "    G.scene.remove(obj);\n"
+              "  }\n"
+              "  function reset() {"
+          )
+          h = replace_once(h, "  function reset() {", dispose_helper, "V824 add disposeObs helper")
           h = replace_once(
               h,
-              "if(!rnd){empty.style.display='flex';center.style.display='none';",
-              "if(!rnd){const _rm=$('ar-res');if(_rm)_rm.style.display='none';empty.style.display='flex';center.style.display='none';",
-              "Arena auto-close #ar-res on empty round",
+              "    G.obs.forEach((o) => G.scene.remove(o.m));",
+              "    G.obs.forEach((o) => disposeObs(o.m));",
+              "V824 reset dispose obstacles",
           )
           h = replace_once(
               h,
-              "if(rnd.phase==='countdown'){\n"
-              "if(arBallRunning)arStopBall();",
-              "if(rnd.phase==='countdown'){\n"
-              "const _rm=$('ar-res');if(_rm)_rm.style.display='none';\n"
-              "if(arBallRunning)arStopBall();",
-              "Arena auto-close #ar-res on countdown",
-          )
-
-          # 2. Switch arRunBall / arStopBall from setInterval(16) to requestAnimationFrame
-          h = replace_once(
-              h,
-              "let prevSeg=-1,t0=performance.now();\n"
-              "arBallTimer=setInterval(()=>{\n"
-              "const el=performance.now()-t0;\n"
-              "if(el<SPIN){\n"
-              "const p=Math.min(1,el/SPIN),e=1-Math.pow(1-p,3);\n"
-              "wrap.style.transform='translate(-50%,-50%) rotate('+(A*e)+'deg)';\n"
-              "return}\n"
-              "if(wrap.parentNode)wrap.parentNode.removeChild(wrap);\n"
-              "const p=Math.min(1,(el-SPIN)/FLY),e=1-Math.pow(1-p,2);\n"
-              "const x=fx(x0+dirx*Tx*e),y=fy(y0+diry*Ty*e);\n"
-              "ball.style.left=x+'px';ball.style.top=y+'px';\n"
-              "const s=segIdx(x);\n"
-              "if(s!==prevSeg){prevSeg=s;\n"
-              "segs.forEach((sg,i)=>{if(sg)sg.style.filter=i===s?'brightness(1.5)':''});\n"
-              "if(s!==segIdx(wCenter))sfx('tick')}\n"
-              "if(p>=1){clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;\n"
-              "ball.style.left=wCenter+'px';ball.style.top=gy+'px';\n"
-              "segs.forEach(sg=>{if(sg)sg.style.filter=''});\n"
-              "const wSeg=segIdx(wCenter);\n"
-              "if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';\n"
-              "sfx('win');haptic('success');\n"
-              "setTimeout(()=>{arStopBall();arShowResult(res)},700)}},16)}",
-              "let prevSeg=-1,t0=performance.now();\n"
-              "const arFrame=(now)=>{\n"
-              "if(!arBallRunning)return;\n"
-              "const el=now-t0;\n"
-              "if(el<SPIN){\n"
-              "const p=Math.min(1,el/SPIN),e=1-Math.pow(1-p,3);\n"
-              "wrap.style.transform='translate(-50%,-50%) rotate('+(A*e)+'deg)';\n"
-              "arBallTimer=requestAnimationFrame(arFrame);\n"
-              "return}\n"
-              "if(wrap.parentNode)wrap.parentNode.removeChild(wrap);\n"
-              "const p=Math.min(1,(el-SPIN)/FLY),e=1-Math.pow(1-p,2);\n"
-              "const x=fx(x0+dirx*Tx*e),y=fy(y0+diry*Ty*e);\n"
-              "ball.style.left=x+'px';ball.style.top=y+'px';\n"
-              "const s=segIdx(x);\n"
-              "if(s!==prevSeg){prevSeg=s;\n"
-              "segs.forEach((sg,i)=>{if(sg)sg.style.filter=i===s?'brightness(1.5)':''});\n"
-              "if(s!==segIdx(wCenter))sfx('tick')}\n"
-              "if(p>=1){arBallTimer=null;arBallRunning=false;\n"
-              "ball.style.left=wCenter+'px';ball.style.top=gy+'px';\n"
-              "segs.forEach(sg=>{if(sg)sg.style.filter=''});\n"
-              "const wSeg=segIdx(wCenter);\n"
-              "if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';\n"
-              "sfx('win');haptic('success');\n"
-              "setTimeout(()=>{arStopBall();arShowResult(res)},700);\n"
-              "return}\n"
-              "arBallTimer=requestAnimationFrame(arFrame)};\n"
-              "arBallTimer=requestAnimationFrame(arFrame)}",
-              "Arena arRunBall rAF",
+              "        if (o.m.position.z > 18) {\n"
+              "          G.scene.remove(o.m); G.obs.splice(i, 1); continue;\n"
+              "        }",
+              "        if (o.m.position.z > 18) {\n"
+              "          disposeObs(o.m); G.obs.splice(i, 1); continue;\n"
+              "        }",
+              "V824 loop dispose passed obstacles",
           )
           h = replace_once(
               h,
-              "function arStopBall(){if(arBallTimer){clearInterval(arBallTimer);arBallTimer=null}",
-              "function arStopBall(){if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}",
-              "Arena arStopBall cancelAnimationFrame",
+              '    if (menu) { menu.style.display = "flex"; menu.style.opacity = "1"; menu.style.visibility = "visible"; }\n'
+              "  }",
+              '    if (menu) { menu.style.display = "flex"; menu.style.opacity = "1"; menu.style.visibility = "visible"; }\n'
+              '    if (typeof updateHUD === "function") updateHUD();\n'
+              "  }",
+              "V824 closeGame updateHUD",
           )
 
-          # 3. Preserve Tower path in twFairLast and verify each floor via sha256(seed + ':' + floor) % 3
-          h = replace_once(
-              h,
-              "twFairLast={hash:r.hash,seed:r.seed,floor:tf,bet:tb};",
-              "twFairLast={hash:r.hash,seed:r.seed,floor:tf,bet:tb,path:Array.isArray(twGame.path)?twGame.path.slice():[]};",
-              "Tower twFairLast path on boom",
+          compact_specs = (
+              "  const SPECS = (() => {\n"
+              "    const groups = [\n"
+              "      ['Акустика и DSP', 'компрессор, срез ВЧ, мягкая огибающая щелчка'],\n"
+              "      ['Физика броска', 'ровная фаза, синхронная остановка четырёх граней'],\n"
+              "      ['Сетка и типографика', 'табличные цифры, контраст, нулевой сдвиг вёрстки'],\n"
+              "      ['Сеть и целостность', 'идемпотентный reqId, откат баланса, таймаут'],\n"
+              "      ['Энергия и память', 'автостоп таймеров в фоне, без утечек слушателей'],\n"
+              "      ['Честность 2d6', 'HMAC-SHA256, отсев ничьих 146/1296, сверка сида']\n"
+              "    ];\n"
+              "    return Array.from({ length: 500 }, (_, i) => {\n"
+              "      const pair = groups[i % groups.length];\n"
+              "      return { id: i + 1, g: pair[0], t: pair[0] + ' · узел #' + (i + 1), d: pair[1] };\n"
+              "    });\n"
+              "  })();"
           )
-          h = replace_once(
-              h,
-              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb};",
-              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb,path:Array.isArray(r.path)?r.path.slice():[]};",
-              "Tower twFairLast path on top",
-          )
-          h = replace_once(
-              h,
-              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet};",
-              "if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet,path:Array.isArray(g2.path)?g2.path.slice():[]};",
-              "Tower twFairLast path on cashout",
-          )
-          h = replace_once(
-              h,
-              "if(g.seed){const calc=await sha256hex(g.seed);const ok=calc===g.hash;\n"
-              "html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style=\"color:#2ecc71\">✅ Совпало — башня честная</span>':'<span style=\"color:#e74c3c\">❌ Несовпадение</span>'}`}",
-              "if(g.seed){const calc=await sha256hex(g.seed);const ok=calc===g.hash;\n"
-              "const pList=Array.isArray(g.path)?g.path:[];\n"
-              "const rows=[];\n"
-              "for(let fl=0;fl<TOWER_FLOORS;fl++){\n"
-              "const fHex=await sha256hex(g.seed+':'+fl);\n"
-              "const safeDoor=parseInt(fHex.slice(0,12),16)%3;\n"
-              "const picked=pList[fl];\n"
-              "const stTxt=picked==null?'':(Number(picked)===safeDoor?' ✓':' ≠');\n"
-              "rows.push(`Эт.${fl+1}: дверь #${safeDoor+1}${stTxt}`);\n"
-              "}\n"
-              "html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style=\"color:#2ecc71\">✅ Совпало — башня честная</span>':'<span style=\"color:#e74c3c\">❌ Несовпадение</span>'}<br><br><b>Формула:</b> int(sha256(seed + ':' + floor)[:12], 16) % 3<br>${rows.join(' · ')}`}",
-              "Tower openFair path verification",
-          )
+          specs_re = re.compile(r"  const SPECS = \[.*?\];", flags=re.S)
+          if specs_re.search(h):
+              h = specs_re.sub(lambda _m: compact_specs, h, count=1)
+          else:
+              print("SKIP | V900 compact SPECS")
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -167,14 +137,13 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1005 applied, verified {len(scripts)} inline scripts")
+          print(f"OK | v1006 applied, verified {len(scripts)} inline scripts and bot.py")
           PY
 
-      - name: Commit v1005
+      - name: Commit v1006
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "fix(arena,tower): v1005 rAF ball animation, auto-close result, tower path proof"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "chore(runner,dice): v1006 dispose 3D obstacles, updateHUD on exit, compact SPECS"
           git push
