@@ -4967,13 +4967,18 @@ def cmd_sendall(message):
 def run_bot():
     while True:
         try:
+            try:
+                bot.remove_webhook()
+            except Exception:
+                pass
             bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)
         except Exception as e:
             print("infinity_polling error:", e)
             time.sleep(3)
 
 MAINT_FILE = "/data/maintenance.json"
-MAINTENANCE = bool(load_json(MAINT_FILE, {}).get("on", False))
+_maint_raw = load_json(MAINT_FILE, {})
+MAINTENANCE = bool(_maint_raw.get("on", False)) if isinstance(_maint_raw, dict) else False
 
 
 def _set_maintenance(on):
@@ -5020,15 +5025,15 @@ if __name__ == "__main__":
     threading.Thread(target=_players_flush_loop, daemon=True).start()
     load_all()
     _load_all_users()
-    if not PLAYERS:
-        tg_restore_backup()
-    threading.Thread(target=_backup_loop, daemon=True).start()
     feed_load()
-    threading.Thread(target=_ensure_fonts, daemon=True).start()
-    threading.Thread(target=refresh_gift_market, args=(True,), daemon=True).start()
     tw_load_state()
     ensure_season()
+    threading.Thread(target=run_api, daemon=True).start()
+    if not PLAYERS:
+        threading.Thread(target=tg_restore_backup, daemon=True).start()
+    threading.Thread(target=_backup_loop, daemon=True).start()
+    threading.Thread(target=_ensure_fonts, daemon=True).start()
+    threading.Thread(target=refresh_gift_market, args=(True,), daemon=True).start()
     threading.Thread(target=crash_auto_loop, daemon=True).start()
     threading.Thread(target=arena_loop, daemon=True).start()
-    threading.Thread(target=run_api, daemon=True).start()
     run_bot()
