@@ -6147,7 +6147,7 @@ maskAllBalancesNow();
   if (!window.__c843Ready) {
     window.__c843Ready = 1;
     window.__c842Perfect = 100;
-    let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1;
+    let c843ExitArm = 0, c843Mart = false, c843BaseStake = 10, c843LastSettled = -1, c843LastQueueJson = "__init__";
     try {
       const svSfx = localStorage.getItem("c8Sfx");
       if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; }
@@ -6207,8 +6207,12 @@ maskAllBalancesNow();
     setInterval(() => {
       if (!active) return;
       try {
-        if (queuedBet) localStorage.setItem("c8Queue", JSON.stringify(queuedBet));
-        else localStorage.removeItem("c8Queue");
+        const qJson = queuedBet ? JSON.stringify(queuedBet) : "";
+        if (qJson !== c843LastQueueJson) {
+          c843LastQueueJson = qJson;
+          if (qJson) localStorage.setItem("c8Queue", qJson);
+          else localStorage.removeItem("c8Queue");
+        }
       } catch (_) {}
       if (c843Mart && myBets.length) {
         const top = myBets[0];
@@ -6578,7 +6582,7 @@ maskAllBalancesNow();
 </script>
 
 <style id="v824-css">#v824-shell{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;background:#0b1026;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,sans-serif}#v824-bar{flex:0 0 auto;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;background:#090e21;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f8fafc}#v824-stats{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:800}#v824-stats b{color:#fbbf24;font-variant-numeric:tabular-nums}#v824-btns{display:flex;align-items:center;gap:6px}.v824-topbtn{width:32px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#1a2442;color:#fff;font-size:14px;font-weight:900;padding:0;display:flex;align-items:center;justify-content:center}#v824-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#17224d}#v824-cv{position:absolute;inset:0;width:100%;height:100%;display:block}#v824-cd{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:64px;font-weight:900;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.65);pointer-events:none}.v824-modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,14,33,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.v824-card{width:min(82vw,296px);padding:20px 16px 16px;border-radius:18px;background:#131c38;border:1px solid rgba(255,255,255,.14);color:#f8fafc;text-align:center}.v824-h{font-size:19px;font-weight:900;margin-bottom:6px}.v824-p{font-size:13px;color:#cbd5e1;line-height:1.5;margin-bottom:14px;font-weight:700}.v824-act{width:100%;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#1e2b4d;color:#fff;font-size:14px;font-weight:800;margin-top:8px}.v824-go{margin-top:0;border:0;background:#f59e0b;color:#090e21}</style>
-<div id="v824-shell"><div id="v824-bar"><div id="v824-stats"><span>Счёт: <b id="v824-score">0</b></span><span>Рекорд: <b id="v824-best">0</b></span></div><div id="v824-btns"><button id="v824-pause" class="v824-topbtn" type="button" aria-label="Пауза">⏸</button><button id="v824-exit" class="v824-topbtn" type="button" aria-label="Выход">✕</button></div></div><div id="v824-stage"><canvas id="v824-cv"></canvas><div id="v824-cd"></div><div id="v824-pause-ov" class="v824-modal"><div class="v824-card"><div class="v824-h">Пауза</div><div id="v824-pause-info" class="v824-p"></div><button id="v824-resume" class="v824-act v824-go" type="button">Продолжить</button><button id="v824-p-restart" class="v824-act" type="button">Заново</button><button id="v824-p-menu" class="v824-act" type="button">В меню</button></div></div><div id="v824-over-ov" class="v824-modal"><div class="v824-card"><div class="v824-h">Конец заезда</div><div id="v824-over-info" class="v824-p"></div><button id="v824-o-restart" class="v824-act v824-go" type="button">Заново</button><button id="v824-o-menu" class="v824-act" type="button">В меню</button></div></div></div></div>
+<div id="v824-shell"><div id="v824-bar"><div id="v824-stats"><span>Счёт: <b id="v824-score">0</b></span><span>Рекорд: <b id="v824-best">0</b></span></div><div id="v824-btns"><button id="v824-snd" class="v824-topbtn" type="button" aria-label="Звук">🔊</button><button id="v824-pause" class="v824-topbtn" type="button" aria-label="Пауза">⏸</button><button id="v824-exit" class="v824-topbtn" type="button" aria-label="Выход">✕</button></div></div><div id="v824-stage"><canvas id="v824-cv"></canvas><div id="v824-cd"></div><div id="v824-pause-ov" class="v824-modal"><div class="v824-card"><div class="v824-h">Пауза</div><div id="v824-pause-info" class="v824-p"></div><button id="v824-resume" class="v824-act v824-go" type="button">Продолжить</button><button id="v824-p-restart" class="v824-act" type="button">Заново</button><button id="v824-p-menu" class="v824-act" type="button">В меню</button></div></div><div id="v824-over-ov" class="v824-modal"><div class="v824-card"><div class="v824-h">Конец заезда</div><div id="v824-over-info" class="v824-p"></div><button id="v824-o-restart" class="v824-act v824-go" type="button">Заново</button><button id="v824-o-menu" class="v824-act" type="button">В меню</button></div></div></div></div>
 <script>
 /* @V824:WINTER_SUBWAY:START */
 (() => {
@@ -7112,6 +7116,8 @@ maskAllBalancesNow();
     G.lastT = performance.now();
     document.getElementById("v824-score").textContent = "0";
     document.getElementById("v824-best").textContent = String(bestScore());
+    const _sb = document.getElementById("v824-snd");
+    if (_sb) { const _sc = window.__v1004SfxScale ? window.__v1004SfxScale() : 1; _sb.textContent = _sc > 0 ? "🔊" : "🔇"; }
     whistle();
   }
 
@@ -7305,6 +7311,20 @@ maskAllBalancesNow();
   document.addEventListener("click", (e) => {
     const btn = e.target && e.target.closest ? e.target.closest("button") : null;
     if (!btn) return;
+    if (btn.id === "v824-snd") {
+      try {
+        const raw = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}") || {};
+        const curVol = Number.isFinite(Number(raw.sfxVol)) ? Number(raw.sfxVol) : 80;
+        const curOn = (raw.sfxOn != null ? Boolean(raw.sfxOn) : curVol > 0) && curVol > 0;
+        const nextOn = !curOn;
+        raw.sfxOn = nextOn;
+        if (nextOn && curVol <= 0) raw.sfxVol = 80;
+        localStorage.setItem("mishkaPrefsV7", JSON.stringify(raw));
+        btn.textContent = nextOn ? "🔊" : "🔇";
+        if (typeof sound !== "undefined" && sound) sound.on = nextOn;
+      } catch (_) {}
+      return;
+    }
     if (btn.id === "v824-pause" && !G.over) {
       clearInterval(G.cd);
       document.getElementById("v824-cd").style.display = "none";
@@ -7330,7 +7350,7 @@ maskAllBalancesNow();
     }
   });
 
-  window.addEventListener("resize", sizeView);
+  window.addEventListener("resize", () => { if (G.on) sizeView(); });
 })();
 /* @V824:WINTER_SUBWAY:END */
 </script>
