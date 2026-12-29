@@ -224,13 +224,6 @@
   padding: calc(64px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom)) !important;
   gap: 0 !important;
 }
-#menu > h1,
-#menu > .tagline,
-#menu > .rec-line,
-#menu > button,
-#menu > .btn-row {
-  display: none !important;
-}
 
 #v6-menu-root {
   width: 100%;
@@ -1587,37 +1580,7 @@ window.__v1004SfxScale = function () {
   <div class="hud-box"><span id="hud-ava"></span>⭐ <span id="stars">0</span></div>
 </div>
 
-<div id="menu">
-  <h1>🐻 Mishka</h1>
-  <div class="tagline">Раннер 3D · краш · башня · арена · v36</div>
-  <div class="rec-line" id="rec-line">Рекорд забега: 0</div>
-  <button class="btn btn-runner" onclick="startRunner()">🏂 Раннер — 3D зимние трассы</button>
-  <button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
-  <button class="btn btn-tower" onclick="openTower()">🏰 Башня</button>
-  <button class="btn btn-arena" onclick="openArena()">🏟 Арена</button>
-  <div class="btn-row">
-    <button class="btn btn-dark2" onclick="renderAvatars()">✨ Аватарки</button>
-    <button class="btn btn-stars" onclick="dailyBonus()">🎁 Бонус дня</button>
-  </div>
-  <div class="btn-row">
-    <button class="btn btn-purple" onclick="renderGifts()">🎁 Подарки</button>
-  </div>
-  <div class="btn-row">
-    <button class="btn btn-stars" onclick="topUpStars()">⭐ Пополнить</button>
-    <button class="btn btn-red" onclick="openWithdraw()">💸 Вывод звёзд</button>
-  </div>
-  <div class="btn-row">
-    <button class="btn btn-stars" onclick="openLeaderboard()">🏆 Лидеры</button>
-    <button class="btn btn-green" onclick="inviteFriend()">🤝 Пригласить друга</button>
-  </div>
-  <div class="btn-row">
-    <button class="btn btn-teal" onclick="renderPromo()">🎟 Промокод</button>
-    <button class="btn" style="background:#2a2a35" onclick="renderStats()">📊 Статистика</button>
-  </div>
-  <div class="btn-row">
-    <button class="btn" id="admin-btn" style="background:#e67e22;display:none" onclick="renderAdmin()">🔔 Заявки</button>
-  </div>
-</div>
+<div id="menu"></div>
 
 <div id="crash-screen" class="modal">
   <button class="close-modal" onclick="exitCrash()">✕</button>
@@ -3139,22 +3102,7 @@ function normalizeRefStr(val) {
   return s;
 }
 
-/* 1. Блокируем запись битой строки без слэша (из Пакета 264) прямо на уровне свойства .value */
-var inpDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-if (inpDesc && inpDesc.set && inpDesc.get) {
-  Object.defineProperty(HTMLInputElement.prototype, "value", {
-    configurable: true,
-    get: function() {
-      return inpDesc.get.call(this);
-    },
-    set: function(v) {
-      if (this.id === "m262-ref-link" || this.id === "rf-link-in") {
-        v = normalizeRefStr(v);
-      }
-      return inpDesc.set.call(this, v);
-    }
-  });
-}
+/* v1017: global HTMLInputElement.prototype.value hook removed */
 
 /* 2. Синхронная маска баланса прямо внутри updateHUD — реальное число не успевает мигнуть до интервала */
 function maskAllBalancesNow() {
