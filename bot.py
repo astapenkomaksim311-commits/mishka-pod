@@ -2655,67 +2655,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
 
 
-            elif self.path.startswith("/api/nft_lottie"):
-                try:
-                    gid = dict(parse_qsl(self.path.split("?", 1)[1])).get("id", "").strip().lower()
-                except Exception:
-                    gid = ""
-                allowed = {
-                    "stellarrocket-10726",
-                    "stellarrocket-117000",
-                    "stellarrocket-68951",
-                }
-                if gid not in allowed:
-                    self._reply(404, b'{"ok": false}')
-                    return
-                os.makedirs(GIFT_IMG_DIR, exist_ok=True)
-                cache_path = os.path.join(GIFT_IMG_DIR, gid + ".lottie.json")
-                raw_json = b""
-                if os.path.exists(cache_path) and os.path.getsize(cache_path) > 500:
-                    with open(cache_path, "rb") as f:
-                        raw_json = f.read()
-                else:
-                    try:
-                        req = urllib.request.Request(
-                            "https://nft.fragment.com/gift/" + gid + ".lottie.json",
-                            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
-                        )
-                        with urllib.request.urlopen(req, timeout=20) as resp:
-                            raw_json = resp.read()
-                        if raw_json and b'"layers"' in raw_json:
-                            with open(cache_path, "wb") as f:
-                                f.write(raw_json)
-                    except Exception as le:
-                        print("nft_lottie fetch error:", gid, le)
-                if raw_json and b'"layers"' in raw_json:
-                    self._reply(200, raw_json, "application/json; charset=utf-8")
-                else:
-                    self._reply(502, b'{"ok": false}')
-
-            elif self.path.startswith("/api/giftimg"):
-                try:
-                    u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")
-                except Exception:
-                    u = ""
-                if not u or len(u) > 80 or not u.endswith(".webp") or not u[:-5].isalnum():
-                    self._reply(404, b'{"ok": false}')
-                    return
-                p = os.path.join(GIFT_IMG_DIR, u)
-                if not os.path.exists(p):
-                    self._reply(404, b'{"ok": false}')
-                    return
-                try:
-                    with open(p, "rb") as f:
-                        data = f.read()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "image/webp")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.send_header("Cache-Control", "public, max-age=86400")
-                    self.end_headers()
-                    self.wfile.write(data)
-                except Exception:
-                    pass
-
             elif self.path.startswith("/api/request"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
