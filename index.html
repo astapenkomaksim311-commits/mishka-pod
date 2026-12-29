@@ -3687,21 +3687,27 @@ maskAllBalancesNow();
 <script>
 (function(){
   function forceShow(){
-    var b = document.getElementById("mishka-boot");
-    if (b && b.parentNode) b.parentNode.removeChild(b);
-    var h = document.getElementById("p134-hide");
-    if (h && h.parentNode) h.parentNode.removeChild(h);
-    /* v815: guard forceShow */
-    var busy = (typeof isRunner !== 'undefined' && isRunner) ||
-      (typeof isCrash !== 'undefined' && isCrash) ||
-      (typeof isTower !== 'undefined' && isTower) ||
-      (typeof isArena !== 'undefined' && isArena);
-    var m = document.getElementById("menu");
-    if (m && !busy) {
-      m.style.display = "flex";
-      m.style.opacity = "1";
-      m.style.visibility = "visible";
-    }
+    try {
+      var b = document.getElementById("mishka-boot");
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+      var h = document.getElementById("p134-hide");
+      if (h && h.parentNode) h.parentNode.removeChild(h);
+      var busy = (typeof isRunner !== 'undefined' && isRunner) ||
+        (typeof isCrash !== 'undefined' && isCrash) ||
+        (typeof isTower !== 'undefined' && isTower) ||
+        (typeof isArena !== 'undefined' && isArena);
+      var m = document.getElementById("menu");
+      if (m && !busy) {
+        m.style.display = "flex";
+        m.style.opacity = "1";
+        m.style.visibility = "visible";
+      }
+    } catch (_) {}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function(){ setTimeout(forceShow, 250); });
+  } else {
+    setTimeout(forceShow, 250);
   }
   setTimeout(forceShow, 900);
   setTimeout(forceShow, 2200);
