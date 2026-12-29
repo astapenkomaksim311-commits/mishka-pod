@@ -4081,11 +4081,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     ridx = int(data.get("idx") or 0)
                 except Exception:
                     ridx = idx
-                try:
-                    _seen_raw = data.get("seen")
-                    seen = round(max(1.0, min(25.0, float(_seen_raw))), 2) if _seen_raw is not None else 0.0
-                except Exception:
-                    seen = 0.0
                 # Льготное окно 700мс на сетевой пинг при нажатии «Забрать»
                 if (ph != "fly" or ridx != idx) and ridx == idx - 1:
                     _, ph_grace, t_grace, _, _ = cr_phase(ms - 750)

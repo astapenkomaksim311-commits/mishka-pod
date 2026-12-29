@@ -2447,7 +2447,7 @@ else{toast('Не удалось загрузить 3D — проверь инт�
 function restoreHud(){$('hud').style.display='flex'}
 function restartRunner(){restoreHud();startRunner()}
 function exitRunner(){isRunner=false;stopRainAudio();restoreHud();
-$('menu').style.display='flex';if($('runner-hud'))if($('runner-hud'))$('runner-hud').style.display='none';$('game-over').style.display='none';
+$('menu').style.display='flex';if($('runner-hud'))$('runner-hud').style.display='none';$('game-over').style.display='none';
 if(r3d.cv3)r3d.cv3.style.display='none';
 cv.style.display='block';
 setMusic('menu');updateHUD()}
@@ -4501,11 +4501,15 @@ maskAllBalancesNow();
     const s = Math.max(0, tMs) / 1000;
     const raw = Math.exp(SPEED_K * s);
     if (raw >= 25) return 25;
-    return Math.max(1.0, Math.round(100 * raw) / 100);
+    return Math.max(1.0, Math.floor(raw * 100 + 0.5 + 1e-9) / 100);
   }
 
-  function paintFeedMults() { // v807: c8-list live mults
+  let _lastFeedMultPaint = 0;
+  function paintFeedMults() {
     if (fsm !== "FLYING" || feedTab !== "round" || !liveRows.length) return;
+    const _nowPm = performance.now();
+    if (_nowPm - _lastFeedMultPaint < 95) return;
+    _lastFeedMultPaint = _nowPm;
     const rows = document.querySelectorAll("#c8-list .c8-row");
     if (!rows.length) return;
     const txt = liveMult.toFixed(2) + "×";
@@ -4765,7 +4769,6 @@ maskAllBalancesNow();
       e.currentTarget.classList.toggle("on", streamerMode);
       try {
         const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}");
-        p7.hideNick = streamerMode;
         p7.hideBal = streamerMode;
         localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));
         localStorage.setItem("m260HideBal", streamerMode ? "1" : "0");
@@ -4774,7 +4777,6 @@ maskAllBalancesNow();
         initData: getInitData(),
         best: (state && state.best) || 0,
         avatar: (state && state.avatar) || "snow",
-        hideNick: streamerMode,
         hideBal: streamerMode
       });
       paintTopBalance();
@@ -4809,6 +4811,7 @@ maskAllBalancesNow();
 
     document.getElementById("c8-tab-round").addEventListener("click", () => {
       feedTab = "round";
+      window.__c841ResetClear = 1;
       document.getElementById("c8-tab-round").classList.add("on");
       document.getElementById("c8-tab-mine").classList.remove("on");
       renderFeed();
@@ -4971,7 +4974,7 @@ maskAllBalancesNow();
       if (isPlaced && !isCashed) {
         btn.className = "cash";
         if (cashoutBusy) {
-          btn.textContent = "Забираю " + (activeBet * pendingMult).toFixed(2) + " ⭐…";
+          btn.textContent = "Забираю " + Math.floor(activeBet * pendingMult) + " ⭐…";
         } else {
           btn.textContent = "Забрать " + Math.floor(activeBet * liveMult) + " ⭐ (" + liveMult.toFixed(2) + "×)";
         }
@@ -5020,8 +5023,9 @@ maskAllBalancesNow();
       paintTopBalance();
       updateCta();
       renderFeed();
-    } else if (r && r.error === "stars") {
-      toast("Не хватает звёзд", true);
+    } else if (r && r.error) {
+      const map = { stars: "Не хватает звёзд", closed: "Окно ставок закрыто", already: "Ставка на этот раунд уже принята", range: "Ставка от 1 до 500 ⭐", rate: "Слишком часто — подожди секунду" };
+      toast(map[r.error] || r.message || "Не удалось поставить", true);
     }
   }
 
@@ -5032,8 +5036,7 @@ maskAllBalancesNow();
     updateCta();
     const r = await apiPost("/api/crash/cashout", {
       initData: getInitData(),
-      idx: roundIdx,
-      seen: pendingMult
+      idx: roundIdx
     });
     cashoutBusy = false;
     if (r && r.ok) {
@@ -5656,6 +5659,7 @@ maskAllBalancesNow();
         stEl.addEventListener("input", () => {
           const clean = String(stEl.value || "").replace(/\D+/g, "");
           const clamped = clean ? Math.max(MIN_BET, Math.min(MAX_BET, parseInt(clean, 10))) : MIN_BET;
+          window.__c843ManualStake = clamped;
           try { localStorage.setItem("c8Stake", String(clamped)); } catch (_) {}
         });
         stEl.addEventListener("keydown", (e) => {
@@ -5882,7 +5886,9 @@ maskAllBalancesNow();
           c843LastSettled = top.idx;
           const stEl = document.getElementById("c8-stake");
           if (stEl) {
-            const nextVal = top.status === 'win' ? c843BaseStake : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));
+            const baseForMart = window.__c843ManualStake || c843BaseStake;
+            window.__c843ManualStake = 0;
+            const nextVal = top.status === 'win' ? baseForMart : Math.min(MAX_BET, Math.max(MIN_BET, Number(top.amt || 10) * 2));
             stEl.value = String(nextVal);
             try { localStorage.setItem("c8Stake", String(nextVal)); } catch (_) {}
             updateCta();
@@ -6229,9 +6235,12 @@ maskAllBalancesNow();
     }
     const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];
     const sz = gift.size || 126;
-    el.style.width = sz + "px";
-    el.style.height = sz + "px";
-    mountRealNft(el, gift);
+    if (el.dataset.sz !== String(sz)) {
+      el.dataset.sz = String(sz);
+      el.style.width = sz + "px";
+      el.style.height = sz + "px";
+    }
+    if (activeGiftId !== gift.id || !activeAnim) mountRealNft(el, gift);
     el.style.opacity = "1";
     const rot = tangentAng - gift.baseTilt;
     el.style.transform =
