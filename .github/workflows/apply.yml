@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1008 (bot.py reliability, Arena seed/timer, dead code cleanup)
+      - name: Apply v1009 (separate Crash sfx/haptics, route haptics via window.haptic, single paintMenu960)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,261 +36,93 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
-          # ------------------------------------------------------------------
-          # 1. bot.py
-          # ------------------------------------------------------------------
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-
-          b = replace_once(
-              b,
-              "    return min(cr_mult_of(idx), round(m, 2))  # v807: cr_mult_at round",
-              "    return min(cr_mult_of(idx), m)",
-              "cr_mult_at remove duplicate round()",
-          )
-
-          b = replace_once(
-              b,
-              '"обработка звука", "отзывчивость", "работоспособность"',
-              '"обработка звука", "выверенность", "работоспособность"',
-              "DICE_V900_TERMS deduplicate word",
-          )
-
-          b = replace_once(
-              b,
-              "        downloaded = bot.download_file(file_info.file_path)\n"
-              '        os.makedirs("/data", exist_ok=True)',
-              "        downloaded = bot.download_file(file_info.file_path)\n"
-              '        low_html = downloaded[:4096].lower()\n'
-              '        if len(downloaded) < 500 or (b"<html" not in low_html and b"<body" not in low_html):\n'
-              '            bot.send_message(message.chat.id, "❌ Файл пустой или не похож на HTML — прежний index.html сохранён.")\n'
-              "            return\n"
-              '        os.makedirs("/data", exist_ok=True)',
-              "admin_upload_html validate HTML size/markers",
-          )
-
-          b = replace_once(
-              b,
-              '        elif kind == "pass":\n'
-              '            base = int(p.get("passUntil", 0) or 0)\n'
-              '            p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000\n'
-              "        save_players()",
-              '        elif kind == "pass":\n'
-              '            base = int(p.get("passUntil", 0) or 0)\n'
-              '            p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000\n'
-              '        _sync_ledger_balance(uid, p["stars"], reason=f"grant_{kind}")\n'
-              "        save_players(immediate=True)",
-              "grant_or_create ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '            inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + bonus, 2)\n'
-              "            save_players()",
-              '            inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + bonus, 2)\n'
-              '            _sync_ledger_balance(ref_id, inv["stars"], reason="ref_deposit_5pct")\n'
-              "            save_players(immediate=True)",
-              "_ref_reward_deposit ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '                inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)\n'
-              "                reward_to_inviter = True\n"
-              "            save_players()",
-              '                inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)\n'
-              '                _sync_ledger_balance(ref, inv["stars"], reason="ref_join_bonus")\n'
-              "                reward_to_inviter = True\n"
-              '            _sync_ledger_balance(uid, PLAYERS[uid]["stars"], reason="start_init")\n'
-              "            save_players(immediate=True)",
-              "cmd_start brand-new ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              "                for i, (uid, pts, p) in enumerate(ranked[:10]):\n"
-              "                    if i < len(SEASON_PRIZES):\n"
-              '                        p["stars"] = int(p.get("stars", 0) or 0) + SEASON_PRIZES[i]\n'
-              "                save_players()",
-              "                for i, (uid, pts, p) in enumerate(ranked[:10]):\n"
-              "                    if i < len(SEASON_PRIZES):\n"
-              '                        p["stars"] = int(p.get("stars", 0) or 0) + SEASON_PRIZES[i]\n'
-              '                        _sync_ledger_balance(uid, p["stars"], reason=f"season_{prev}")\n'
-              "                save_players(immediate=True)",
-              "ensure_season ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '                        me["stars"] = int(me.get("stars", 0) or 0) - price\n'
-              '                        me["ts"] = time.time()\n'
-              "                        save_players()\n"
-              '                        stars = me["stars"]\n'
-              '                    sent = send_real_gift(uid, mg["id"])',
-              '                        me["stars"] = int(me.get("stars", 0) or 0) - price\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason="buygift_tg", req_id=data.get("reqId"))\n'
-              '                        me["ts"] = time.time()\n'
-              "                        save_players(immediate=True)\n"
-              '                        stars = me["stars"]\n'
-              '                    sent = send_real_gift(uid, mg["id"])',
-              "/api/buygift tg ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - price\n'
-              "                    _inv_add_item(me, gid)\n"
-              '                    me["ts"] = time.time()\n'
-              "                    save_players()",
-              '                    me["stars"] = int(me.get("stars", 0) or 0) - price\n'
-              "                    _inv_add_item(me, gid)\n"
-              '                    _sync_ledger_balance(uid, me["stars"], reason="buygift_cat", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              "/api/buygift catalog ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '                    if rew["type"] == "stars":\n'
-              '                        me["stars"] = int(me.get("stars", 0) or 0) + int(rew["val"])\n'
-              "                    else:\n"
-              '                        gift_to_send = (rew["gid"], rew["label"])\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players()",
-              '                    if rew["type"] == "stars":\n'
-              '                        me["stars"] = int(me.get("stars", 0) or 0) + int(rew["val"])\n'
-              '                        _sync_ledger_balance(uid, me["stars"], reason=f"pass_claim_{track}_{lvl}", req_id=data.get("reqId"))\n'
-              "                    else:\n"
-              '                        gift_to_send = (rew["gid"], rew["label"])\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              "/api/pass/claim ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '                    if claimed_count == 0:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "nothing"}\')\n'
-              "                        return\n"
-              '                    me["ts"] = time.time()\n'
-              "                    save_players()",
-              '                    if claimed_count == 0:\n'
-              '                        self._reply(200, b\'{"ok": false, "error": "nothing"}\')\n'
-              "                        return\n"
-              '                    _sync_ledger_balance(uid, me["stars"], reason="pass_claim_all", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              "/api/pass/claim_all ledger + immediate save",
-          )
-
-          b = replace_once(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                self._reply(200, json.dumps({"ok": True, "reward": reward, "streak": streak, "stars": stars}).encode("utf-8"))',
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason=f"daily_{day}", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                self._reply(200, json.dumps({"ok": True, "reward": reward, "streak": streak, "stars": stars}).encode("utf-8"))',
-              "/api/bonus/daily ledger sync",
-          )
-
-          b = replace_once(
-              b,
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                self._reply(200, json.dumps({"ok": True, "idx": pick_idx, "reward": reward, "stars": stars}).encode("utf-8"))',
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason=f"wheel_{day}", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)\n"
-              '                    stars = me["stars"]\n'
-              '                self._reply(200, json.dumps({"ok": True, "idx": pick_idx, "reward": reward, "stars": stars}).encode("utf-8"))',
-              "/api/bonus/wheel ledger sync",
-          )
-
-          b = replace_once(
-              b,
-              "                    done.append(aid)\n"
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + rew\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              "                    done.append(aid)\n"
-              '                    me["stars"] = int(me.get("stars", 0) or 0) + rew\n'
-              '                    _sync_ledger_balance(uid, me["stars"], reason=f"ach_{aid}", req_id=data.get("reqId"))\n'
-              '                    me["ts"] = time.time()\n'
-              "                    save_players(immediate=True)",
-              "/api/ach/claim ledger sync",
-          )
-
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # ------------------------------------------------------------------
-          # 2. index.html
-          # ------------------------------------------------------------------
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
+          # 1. Separate soundEnabled and hapticsEnabled in Crash (#c8-btn-sfx and c8Sfx init)
           h = replace_once(
               h,
-              "let arBallTimer=null,arBallRunning=false;",
-              "let arBallTimer=null,arResTimer=null,arBallRunning=false;",
-              "Arena arResTimer var",
+              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
+              "      soundEnabled = !soundEnabled;\n"
+              "      hapticsEnabled = soundEnabled;",
+              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
+              "      soundEnabled = !soundEnabled;",
+              "Crash #c8-btn-sfx decouple hapticsEnabled",
           )
           h = replace_once(
               h,
-              "function exitArena(){isArena=false;arStopBall();",
-              "function exitArena(){isArena=false;arShownRes=-1;arStopBall();",
-              "Arena reset arShownRes on exit",
-          )
-          h = replace_once(
-              h,
-              "setTimeout(()=>{arStopBall();arShowResult(res)},700);",
-              "if(arResTimer)clearTimeout(arResTimer);arResTimer=setTimeout(()=>{arResTimer=null;if(isArena)arShowResult(res)},700);",
-              "Arena cancelable arResTimer",
-          )
-          h = replace_once(
-              h,
-              "function arStopBall(){if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}",
-              "function arStopBall(){if(arResTimer){clearTimeout(arResTimer);arResTimer=null}if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}",
-              "Arena clear arResTimer in arStopBall",
-          )
-          h = replace_once(
-              h,
-              "$('ar-res-role').innerText=res.uid===myUid()?'Победитель — это ты! 🎉':'Победитель';",
-              "$('ar-res-role').innerText=(res.uid===myUid()?'Победитель — это ты! 🎉':'Победитель')+(res.seed?' · сид '+String(res.seed).slice(0,12)+'…':'');",
-              "Arena show revealed seed in #ar-res",
+              '      const svSfx = localStorage.getItem("c8Sfx");\n'
+              '      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; hapticsEnabled = soundEnabled; }',
+              '      const svSfx = localStorage.getItem("c8Sfx");\n'
+              '      if (svSfx === "0" || svSfx === "1") { soundEnabled = svSfx === "1"; }',
+              "Crash c8Sfx restore decouple hapticsEnabled",
           )
 
-          h = re.sub(
-              r"  /\* 1\. КЕЙСЫ: предпросмотр наград \+ лента прокрутки \*/.*?  /\* 5\. ЗАДАНИЯ ДНЯ С МГНОВЕННЫМ СОХРАНЕНИЕМ \*/",
-              "  /* v1008: superseded V600 cases/upgrade/pass/dice removed */\n  /* 5. ЗАДАНИЯ ДНЯ С МГНОВЕННЫМ СОХРАНЕНИЕМ */",
+          # 2. Route Crash tgHaptic and Upgrade v832Haptic through global window.haptic
+          h = replace_once(
               h,
-              count=1,
-              flags=re.S,
+              "  function tgHaptic(kind) {\n"
+              "    if (!hapticsEnabled) return;\n"
+              "    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
+              "    if (!hf) return;\n"
+              "    try {\n"
+              '      if (kind === "light") hf.impactOccurred("light");\n'
+              '      else if (kind === "success") hf.notificationOccurred("success");\n'
+              '      else if (kind === "error") hf.notificationOccurred("error");\n'
+              "    } catch (_) {}\n"
+              "  }",
+              "  function tgHaptic(kind) {\n"
+              "    if (!hapticsEnabled) return;\n"
+              '    if (typeof window.haptic === "function") {\n'
+              '      window.haptic(kind === "error" ? "heavy" : (kind || "light"));\n'
+              "    }\n"
+              "  }",
+              "Crash tgHaptic via window.haptic",
           )
-          h = re.sub(
-              r"  /\* 1\. КЕЙСЫ: моментальное списание звёзд и сверхплавная лента \*/.*?  /\* 3\. MISHKA PASS: раздельно Бесплатно и Платно",
-              "  /* v1008: superseded V700 cases/upgrade removed */\n  /* 3. MISHKA PASS: раздельно Бесплатно и Платно",
+          h = replace_once(
               h,
-              count=1,
-              flags=re.S,
+              "    function v832Haptic(kind) {\n"
+              "      try {\n"
+              "        const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;\n"
+              "        if (!hf) return;\n"
+              "        if (kind === 'success' || kind === 'error') hf.notificationOccurred(kind);\n"
+              "        else hf.impactOccurred('light');\n"
+              "      } catch (_) {}\n"
+              "    }",
+              "    function v832Haptic(kind) {\n"
+              "      if (typeof window.haptic === 'function') {\n"
+              "        window.haptic(kind === 'error' ? 'heavy' : (kind || 'light'));\n"
+              "      }\n"
+              "    }",
+              "Upgrade v832Haptic via window.haptic",
           )
 
-          h = re.sub(
-              r"  window\.__v960Changes = \[.*?\];",
-              "  window.__v960Changes = [];",
+          # 3. Disable redundant V600 and V700 menu renders so only paintMenu960() runs
+          h = replace_once(
               h,
-              count=1,
-              flags=re.S,
+              "  buildNewMenu();\n"
+              "  const prevHud = window.updateHUD;\n"
+              '  if (typeof prevHud === "function") {\n'
+              "    window.updateHUD = function () {\n"
+              "      const out = prevHud.apply(this, arguments);\n"
+              "      buildNewMenu();\n"
+              "      return out;\n"
+              "    };\n"
+              "  }",
+              "  /* v1009: buildNewMenu disabled in favor of paintMenu960 */",
+              "V600 disable buildNewMenu hook",
+          )
+          h = replace_once(
+              h,
+              "  renderMenuV7();\n"
+              "  const prevUpdate = window.updateHUD;\n"
+              "  window.updateHUD = function () {\n"
+              '    const out = typeof prevUpdate === "function" ? prevUpdate.apply(this, arguments) : undefined;\n'
+              "    renderMenuV7();\n"
+              "    return out;\n"
+              "  };",
+              "  /* v1009: renderMenuV7 disabled in favor of paintMenu960 */",
+              "V700 disable renderMenuV7 hook",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -306,13 +138,14 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v1008 applied, verified {len(scripts)} inline scripts and bot.py")
+          py_compile.compile("bot.py", doraise=True)
+          print(f"OK | v1009 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1008
+      - name: Commit v1009
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(core,cleanup): v1008 ledger+immediate saves, upload check, Arena timer/seed, strip dead V600/V700 modes"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(ui,haptics): v1009 split Crash sfx/haptics, unify window.haptic, single paintMenu960"
           git push
