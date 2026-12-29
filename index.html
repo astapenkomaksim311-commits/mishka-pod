@@ -3062,30 +3062,9 @@ window.sfx=function(k){try{
   if(k==='cellok')return sCellOk();
   if(k==='cellboom')return sBoom();
 }catch(e){}};
-/* мотор краша */
-var motor=null;
-setInterval(function(){try{
-  var run=(typeof isCrash!=='undefined'&&isCrash&&typeof crPhase!=='undefined'&&crPhase==='fly'&&crBoomAnim<=0);
-  if(run&&!motor){var o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();
-    o.type='triangle';fl.type='lowpass';fl.frequency.value=850;g.gain.value=0;
-    o.connect(fl);fl.connect(g);g.connect(FX);o.start();motor={o:o,g:g}}
-  if(run&&motor){motor.o.frequency.value=68+Math.min(90,(crMult-1)*9);
-    motor.g.gain.value=.11+Math.min(.13,(crMult-1)*.008)}
-  if(!run&&motor){try{motor.g.gain.value=0;motor.o.stop(AC.currentTime+.1)}catch(e){}motor=null}
-}catch(e){}},100);
-var lastMi=0;
-setInterval(function(){try{
-  if(isCrash&&crPhase==='fly'&&crBoomAnim<=0){var mi=Math.floor(crMult);
-    if(mi!==lastMi){if(mi>=1&&mi<=25)sMile(mi);lastMi=mi}}
-  else lastMi=0}catch(e){}},90);
-/* тосты-ошибки */
+/* v1015: dead P67 motor/lastMi/watchToast intervals removed */
 window.__err67=0;
-function watchToast(){var t=document.getElementById('toast');if(!t||t.__w67)return;t.__w67=1;
-  new MutationObserver(function(){try{
-    if(getComputedStyle(t).display==='none')return;
-    if(t.classList.contains('err')){window.__err67=Date.now();sErr()}
-  }catch(e){}}).observe(t,{attributes:true,attributeFilter:['class','style'],childList:true,subtree:true,characterData:true})}
-watchToast();setInterval(watchToast,800);
+watchToast();
 /* тап на клик (после отпускания) */
 document.addEventListener('click',function(e){try{
   if(window.__err67&&Date.now()-window.__err67<450)return;
@@ -4201,65 +4180,7 @@ maskAllBalancesNow();
     };
   }
 
-  /* 8. НОВОЕ МЕНЮ */
-  function buildNewMenu() {
-    const menu = document.getElementById("menu");
-    if (!menu) return;
-    let root = document.getElementById("v6-menu-root");
-    if (!root) {
-      root = document.createElement("div");
-      root.id = "v6-menu-root";
-      menu.prepend(root);
-    }
-    const adminHtml = (typeof isAdmin === "function" && isAdmin())
-      ? '<button class="v6-act gold" onclick="renderAdmin()">🔔 Заявки игроков (админ)</button>'
-      : "";
-    const invLen = (state && Array.isArray(state.inv)) ? state.inv.length : 0;
-    root.innerHTML =
-      '<div class="v6-hero">' +
-        '<div class="v6-hero-l">' +
-          (typeof avaHTML === "function" ? avaHTML((state && state.avatar) || "snow", 42) : "🐻") +
-          '<div>' +
-            '<div class="v6-title">Mishka Club</div>' +
-            '<div class="v6-sub">Рекорд забега: ' + Math.floor((state && state.best) || 0) + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<button class="v6-inv-pill" onclick="openUpgrade500(\'inv\')">🎒 ' + invLen + '</button>' +
-      '</div>' +
-      '<div class="v6-grid2">' +
-        '<button class="v6-tile t-run" onclick="startRunner()"><span class="ic">🏂</span><span class="nm">Раннер 3D</span><span class="ds">Зимние трассы</span></button>' +
-        '<button class="v6-tile t-crash" onclick="openCrash()"><span class="ic">🚀</span><span class="nm">Краш</span><span class="ds">Успей забрать икс</span></button>' +
-        '<button class="v6-tile t-tower" onclick="openTower()"><span class="ic">🏰</span><span class="nm">Башня</span><span class="ds">9 этажей наград</span></button>' +
-        '<button class="v6-tile t-arena" onclick="openArena()"><span class="ic">🏟</span><span class="nm">Арена</span><span class="ds">Общий банк</span></button>' +
-      '</div>' +
-      '<div class="v6-grid3">' +
-        '<button class="v6-tile center" onclick="openCases500()"><span class="ic">📦</span><span class="nm">Кейсы</span></button>' +
-        '<button class="v6-tile center" onclick="openUpgrade500(\'upg\')"><span class="ic">⬆️</span><span class="nm">Апгрейд</span></button>' +
-        '<button class="v6-tile center" onclick="openDiceV6()"><span class="ic">🎲</span><span class="nm">Кости ×2</span></button>' +
-      '</div>' +
-      '<button class="v6-pass-banner" onclick="openPass500()">' +
-        '<div style="text-align:left">' +
-          '<div style="font-size:15px;font-weight:900">👑 Mishka Pass</div>' +
-          '<div style="font-size:11px;color:#ffe6a3">15 уровней звёзд и подарков</div>' +
-        '</div>' +
-        '<span class="v6-badge" style="color:#ffe6a3;border-color:rgba(255,212,94,0.45)">Открыть →</span>' +
-      '</button>' +
-      '<div class="v6-grid3">' +
-        '<button class="v6-tile center" onclick="openQuestsV6()"><span class="ic">📋</span><span class="nm">Задания</span></button>' +
-        '<button class="v6-tile center" onclick="renderGifts()"><span class="ic">🎁</span><span class="nm">Подарки</span></button>' +
-        '<button class="v6-tile center" onclick="dailyBonus()"><span class="ic">🔥</span><span class="nm">Бонус дня</span></button>' +
-        '<button class="v6-tile center" onclick="topUpStars()"><span class="ic">⭐</span><span class="nm">Пополнить</span></button>' +
-        '<button class="v6-tile center" onclick="openWithdraw()"><span class="ic">💸</span><span class="nm">Вывод</span></button>' +
-        '<button class="v6-tile center" onclick="renderAvatars()"><span class="ic">✨</span><span class="nm">Аватары</span></button>' +
-        '<button class="v6-tile center" onclick="openLeaderboard()"><span class="ic">🏆</span><span class="nm">Лидеры</span></button>' +
-        '<button class="v6-tile center" onclick="renderStats()"><span class="ic">📊</span><span class="nm">Стата</span></button>' +
-        '<button class="v6-tile center" onclick="renderPromo()"><span class="ic">🎟</span><span class="nm">Промо</span></button>' +
-      '</div>' +
-      '<button class="v6-act dark" onclick="inviteFriend()">🤝 Пригласить друга (+10 ⭐ и 5%)</button>' +
-      adminHtml;
-  }
-
-  /* v1009: buildNewMenu disabled in favor of paintMenu960 */
+  /* v1015: dead V600 buildNewMenu removed */
 })();
 /* @V600:JS:END */
 /* @V700:JS:START */
@@ -4670,71 +4591,7 @@ maskAllBalancesNow();
     if (lbl) lbl.textContent = prefs.sfxVol + "%";
   };
 
-  /* 7. ОБНОВЛЁННОЕ МЕНЮ v7 */
-  function renderMenuV7() {
-    const menu = document.getElementById("menu");
-    if (!menu) return;
-    let root = document.getElementById("v6-menu-root");
-    if (!root) {
-      root = document.createElement("div");
-      root.id = "v6-menu-root";
-      menu.prepend(root);
-    }
-    const invLen = (state && Array.isArray(state.inv)) ? state.inv.length : 0;
-    const adm = (typeof isAdmin === "function" && isAdmin())
-      ? '<button class="v6-act gold" onclick="renderAdmin()">🔔 Заявки игроков (админ)</button>'
-      : "";
-    root.innerHTML =
-      '<div class="v7-hero">' +
-        '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
-          avaHTML((state && state.avatar) || "snow", 44) +
-          '<div>' +
-            '<div style="font-size:17px;font-weight:900">' + (prefs.hideNick ? "Стример" : "Mishka Club") + '</div>' +
-            '<div style="font-size:11px;color:#93a8cf">Рекорд: ' + Math.floor((state && state.best) || 0) + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="v7-hero-actions">' +
-          '<button class="v7-chip-btn gold" onclick="openUpgrade500(\'inv\')">🎒 ' + invLen + '</button>' +
-          '<button class="v7-chip-btn" onclick="openSettingsV7()">⚙️</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="v7-games">' +
-        '<button class="v7-game g-run" onclick="startRunner()"><span class="g-ic">🏂</span><span class="g-nm">Раннер 3D</span><span class="g-ds">Зимние трассы</span></button>' +
-        '<button class="v7-game g-crash" onclick="openCrash()"><span class="g-ic">🚀</span><span class="g-nm">Краш</span><span class="g-ds">Успей забрать икс</span></button>' +
-        '<button class="v7-game g-tower" onclick="openTower()"><span class="g-ic">🏰</span><span class="g-nm">Башня</span><span class="g-ds">9 этажей призов</span></button>' +
-        '<button class="v7-game g-arena" onclick="openArena()"><span class="g-ic">🏟</span><span class="g-nm">Арена</span><span class="g-ds">Общий банк</span></button>' +
-      '</div>' +
-      '<div class="v6-grid3">' +
-        '<button class="v6-tile center" onclick="openCases500()"><span class="ic">📦</span><span class="nm">Кейсы</span></button>' +
-        '<button class="v6-tile center" onclick="openUpgrade500(\'upg\')"><span class="ic">⬆️</span><span class="nm">Апгрейд</span></button>' +
-        '<button class="v6-tile center" onclick="openDiceV6()"><span class="ic">🎲</span><span class="nm">Кости ×2</span></button>' +
-      '</div>' +
-      '<button class="v6-pass-banner" onclick="openPass500()">' +
-        '<div style="text-align:left">' +
-          '<div style="font-size:15px;font-weight:900">👑 Mishka Pass</div>' +
-          '<div style="font-size:11px;color:#ffe6a3">Бесплатные и Royal награды</div>' +
-        '</div>' +
-        '<span class="v6-badge" style="color:#ffe6a3;border-color:rgba(255,212,94,0.45)">Открыть →</span>' +
-      '</button>' +
-      '<div class="v6-grid3">' +
-        '<button class="v6-tile center" onclick="openQuestsV6()"><span class="ic">📋</span><span class="nm">Задания</span></button>' +
-        '<button class="v6-tile center" onclick="renderGifts()"><span class="ic">🎁</span><span class="nm">Подарки</span></button>' +
-        '<button class="v6-tile center" onclick="dailyBonus()"><span class="ic">🔥</span><span class="nm">Бонус дня</span></button>' +
-        '<button class="v6-tile center" onclick="topUpStars()"><span class="ic">⭐</span><span class="nm">Пополнить</span></button>' +
-        '<button class="v6-tile center" onclick="openWithdraw()"><span class="ic">💸</span><span class="nm">Вывод</span></button>' +
-        '<button class="v6-tile center" onclick="renderAvatars()"><span class="ic">✨</span><span class="nm">Аватары</span></button>' +
-        '<button class="v6-tile center" onclick="openLeaderboard()"><span class="ic">🏆</span><span class="nm">Лидеры</span></button>' +
-        '<button class="v6-tile center" onclick="renderStats()"><span class="ic">📊</span><span class="nm">Стата</span></button>' +
-        '<button class="v6-tile center" onclick="renderPromo()"><span class="ic">🎟</span><span class="nm">Промо</span></button>' +
-      '</div>' +
-      '<div class="v6-grid2">' +
-        '<button class="v6-act dark" style="padding:10px;font-size:12px" onclick="inviteFriend()">🤝 Рефералы (+10 ⭐)</button>' +
-        '<button class="v6-act dark" style="padding:10px;font-size:12px" onclick="openSettingsV7()">⚙️ Настройки</button>' +
-      '</div>' +
-      adm;
-  }
-
-  /* v1009: renderMenuV7 disabled in favor of paintMenu960 */
+  /* v1015: dead V700 renderMenuV7 removed */
 })();
 /* @V700:JS:END */
 /* @V800:CRASH:JS:START */
@@ -9385,73 +9242,10 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   window.__pumpM67 = function () {};
   window.setMusic = function () {};
   window.musicStop = function () {};
-  let ambientOn = false;
+  const ambientOn = false;
   let ambCtx = null;
-  let ambBus = null;
   let ambTimer = 0;
-  let chordIdx = 0;
-  const WARM_CHORDS = [
-    [130.81, 196.00, 246.94, 329.63],
-    [110.00, 164.81, 196.00, 261.63],
-    [87.31, 130.81, 164.81, 220.00],
-    [98.00, 146.83, 196.00, 246.94]
-  ];
-  function ensureAmbient() {
-    if (!ambientOn || document.hidden) return null;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      if (!ambCtx) {
-        ambCtx = new AC();
-        const lp = ambCtx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 460;
-        lp.Q.value = 0.6;
-        const comp = ambCtx.createDynamicsCompressor();
-        comp.threshold.value = -18;
-        comp.ratio.value = 4;
-        const out = ambCtx.createGain();
-        out.gain.value = 0.14;
-        lp.connect(comp);
-        comp.connect(out);
-        out.connect(ambCtx.destination);
-        ambBus = { inNode: lp, outNode: out };
-      }
-      if (ambCtx.state === 'suspended') ambCtx.resume().catch(() => {});
-      return ambCtx.state === 'running' ? ambBus : null;
-    } catch (_) { return null; }
-  }
-  function playWarmChord() {
-    const bus = ensureAmbient();
-    if (!bus || !ambCtx) return;
-    const notes = WARM_CHORDS[chordIdx % WARM_CHORDS.length];
-    chordIdx++;
-    const now = ambCtx.currentTime;
-    notes.forEach((freq, i) => {
-      const osc = ambCtx.createOscillator();
-      const g = ambCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.14);
-      g.gain.setValueAtTime(0.0001, now + i * 0.14);
-      g.gain.exponentialRampToValueAtTime(i === 0 ? 0.16 : 0.085, now + i * 0.14 + 0.9);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
-      osc.connect(g);
-      g.connect(bus.inNode);
-      osc.onended = () => { osc.disconnect(); g.disconnect(); };
-      osc.start(now + i * 0.14);
-      osc.stop(now + 4.5);
-    });
-  }
-  function startAmbientLoop() {
-    clearInterval(ambTimer);
-    if (!ambientOn) return;
-    playWarmChord();
-    ambTimer = setInterval(playWarmChord, 4200);
-  }
-  document.addEventListener('pointerdown', () => {
-    if (ambientOn && !ambTimer) startAmbientLoop();
-    else ensureAmbient();
-  }, { passive: true });
+  function startAmbientLoop() {}
   let thIdx = Math.max(0, Math.min(3, parseInt(localStorage.getItem('v920MenuTheme') || '0', 10) || 0));
   let onlineVal = Math.max(0, parseInt(localStorage.getItem('v920Online') || '0', 10) || 0);
   let bigOnly = localStorage.getItem('v940BigWins') === '1';
