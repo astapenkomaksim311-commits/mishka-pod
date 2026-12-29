@@ -40,49 +40,38 @@ jobs:
           b = bot_path.read_text(encoding="utf-8")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Разделяем Арену и Башню в push_live_win (bot.py)
-          b = b.replace(
-              'push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])',
-              'push_live_win("arena", f"+{int(win)} ⭐", "🏟", winner["uid"], "Арена")',
-          )
-          b = b.replace(
-              'push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")',
-              'push_live_win("tower", f"+{int(win)} ⭐", "🏰", uid, "Башня")',
-          )
+          old_arena = 'push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])'
+          new_arena = 'push_live_win("arena", f"+{int(win)} ⭐", "🏟", winner["uid"], "Арена")'
+          arena_hits = b.count(old_arena)
+          assert arena_hits == 1, f"expected 1 arena push_live_win, got {arena_hits}"
+          b = b.replace(old_arena, new_arena, 1)
+
+          old_tower = 'push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")'
+          new_tower = 'push_live_win("tower", f"+{int(win)} ⭐", "🏰", uid, "Башня")'
+          tower_hits = b.count(old_tower)
+          assert tower_hits == 2, f"expected 2 tower push_live_win, got {tower_hits}"
+          b = b.replace(old_tower, new_tower)
+
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
-          # 2. Полностью отключаем старый движок музыки и кликов из ПАКЕТ 67 (index.html)
-          h = h.replace(
-              "var MUSIC=AC.createGain();MUSIC.gain.value=.75;MUSIC.connect(AC.destination);",
-              "var MUSIC=AC.createGain();MUSIC.gain.value=0;MUSIC.connect(AC.destination);",
-              1,
+          p67_replacements = (
+              (
+                  "var MUSIC=AC.createGain();MUSIC.gain.value=.75;MUSIC.connect(AC.destination);",
+                  "var MUSIC=AC.createGain();MUSIC.gain.value=0;MUSIC.connect(AC.destination);",
+              ),
+              ("function sTap(){", "function sTap(){return;"),
+              ("function sErr(){", "function sErr(){return;"),
+              ("function detect(){", "function detect(){return;"),
+              ("function pumpM(){", "function pumpM(){return;"),
+              (
+                  "setInterval(prune,1500);setInterval(detect,250);",
+                  "/* v961: legacy P67 intervals disabled */",
+              ),
           )
-          h = h.replace(
-              "function sTap(){",
-              "function sTap(){return;",
-              1,
-          )
-          h = h.replace(
-              "function sErr(){",
-              "function sErr(){return;",
-              1,
-          )
-          h = h.replace(
-              "function detect(){",
-              "function detect(){return;",
-              1,
-          )
-          h = h.replace(
-              "function pumpM(){",
-              "function pumpM(){return;",
-              1,
-          )
-          h = h.replace(
-              "setInterval(prune,1500);setInterval(detect,250);",
-              "/* v961: legacy P67 intervals disabled */",
-              1,
-          )
+          for old_s, new_s in p67_replacements:
+              assert old_s in h, f"P67 pattern not found: {old_s}"
+              h = h.replace(old_s, new_s, 1)
 
           m = re.search(r'<script id="v960-menu-js">\n(.*?)</script>', h, flags=re.S)
           assert m, "v960-menu-js block not found"
@@ -93,7 +82,7 @@ jobs:
           Path(tmp_js).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v961 applied (Arena & Tower separated, P67 audio & intervals disabled)")
+          print("OK | v961 applied (arena=1, tower=2, P67=6)")
           PY
 
       - name: Commit v961 fixes
