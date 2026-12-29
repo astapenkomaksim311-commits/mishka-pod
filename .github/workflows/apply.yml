@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1007 (Crash queue idx + 220ms retry, Upgrade history HMAC verify)
+      - name: Apply v1008 (bot.py reliability, Arena seed/timer, dead code cleanup)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,71 +36,262 @@ jobs:
               print(f"SKIP | {label}")
               return src
 
+          # ------------------------------------------------------------------
+          # 1. bot.py
+          # ------------------------------------------------------------------
+          bot_path = Path("bot.py")
+          b = bot_path.read_text(encoding="utf-8")
+
+          b = replace_once(
+              b,
+              "    return min(cr_mult_of(idx), round(m, 2))  # v807: cr_mult_at round",
+              "    return min(cr_mult_of(idx), m)",
+              "cr_mult_at remove duplicate round()",
+          )
+
+          b = replace_once(
+              b,
+              '"обработка звука", "отзывчивость", "работоспособность"',
+              '"обработка звука", "выверенность", "работоспособность"',
+              "DICE_V900_TERMS deduplicate word",
+          )
+
+          b = replace_once(
+              b,
+              "        downloaded = bot.download_file(file_info.file_path)\n"
+              '        os.makedirs("/data", exist_ok=True)',
+              "        downloaded = bot.download_file(file_info.file_path)\n"
+              '        low_html = downloaded[:4096].lower()\n'
+              '        if len(downloaded) < 500 or (b"<html" not in low_html and b"<body" not in low_html):\n'
+              '            bot.send_message(message.chat.id, "❌ Файл пустой или не похож на HTML — прежний index.html сохранён.")\n'
+              "            return\n"
+              '        os.makedirs("/data", exist_ok=True)',
+              "admin_upload_html validate HTML size/markers",
+          )
+
+          b = replace_once(
+              b,
+              '        elif kind == "pass":\n'
+              '            base = int(p.get("passUntil", 0) or 0)\n'
+              '            p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000\n'
+              "        save_players()",
+              '        elif kind == "pass":\n'
+              '            base = int(p.get("passUntil", 0) or 0)\n'
+              '            p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000\n'
+              '        _sync_ledger_balance(uid, p["stars"], reason=f"grant_{kind}")\n'
+              "        save_players(immediate=True)",
+              "grant_or_create ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '            inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + bonus, 2)\n'
+              "            save_players()",
+              '            inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + bonus, 2)\n'
+              '            _sync_ledger_balance(ref_id, inv["stars"], reason="ref_deposit_5pct")\n'
+              "            save_players(immediate=True)",
+              "_ref_reward_deposit ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '                inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)\n'
+              "                reward_to_inviter = True\n"
+              "            save_players()",
+              '                inv["refEarned"] = round(float(inv.get("refEarned", 0) or 0) + REF_JOIN_BONUS, 2)\n'
+              '                _sync_ledger_balance(ref, inv["stars"], reason="ref_join_bonus")\n'
+              "                reward_to_inviter = True\n"
+              '            _sync_ledger_balance(uid, PLAYERS[uid]["stars"], reason="start_init")\n'
+              "            save_players(immediate=True)",
+              "cmd_start brand-new ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              "                for i, (uid, pts, p) in enumerate(ranked[:10]):\n"
+              "                    if i < len(SEASON_PRIZES):\n"
+              '                        p["stars"] = int(p.get("stars", 0) or 0) + SEASON_PRIZES[i]\n'
+              "                save_players()",
+              "                for i, (uid, pts, p) in enumerate(ranked[:10]):\n"
+              "                    if i < len(SEASON_PRIZES):\n"
+              '                        p["stars"] = int(p.get("stars", 0) or 0) + SEASON_PRIZES[i]\n'
+              '                        _sync_ledger_balance(uid, p["stars"], reason=f"season_{prev}")\n'
+              "                save_players(immediate=True)",
+              "ensure_season ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '                        me["stars"] = int(me.get("stars", 0) or 0) - price\n'
+              '                        me["ts"] = time.time()\n'
+              "                        save_players()\n"
+              '                        stars = me["stars"]\n'
+              '                    sent = send_real_gift(uid, mg["id"])',
+              '                        me["stars"] = int(me.get("stars", 0) or 0) - price\n'
+              '                        _sync_ledger_balance(uid, me["stars"], reason="buygift_tg", req_id=data.get("reqId"))\n'
+              '                        me["ts"] = time.time()\n'
+              "                        save_players(immediate=True)\n"
+              '                        stars = me["stars"]\n'
+              '                    sent = send_real_gift(uid, mg["id"])',
+              "/api/buygift tg ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '                    me["stars"] = int(me.get("stars", 0) or 0) - price\n'
+              "                    _inv_add_item(me, gid)\n"
+              '                    me["ts"] = time.time()\n'
+              "                    save_players()",
+              '                    me["stars"] = int(me.get("stars", 0) or 0) - price\n'
+              "                    _inv_add_item(me, gid)\n"
+              '                    _sync_ledger_balance(uid, me["stars"], reason="buygift_cat", req_id=data.get("reqId"))\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)",
+              "/api/buygift catalog ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '                    if rew["type"] == "stars":\n'
+              '                        me["stars"] = int(me.get("stars", 0) or 0) + int(rew["val"])\n'
+              "                    else:\n"
+              '                        gift_to_send = (rew["gid"], rew["label"])\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players()",
+              '                    if rew["type"] == "stars":\n'
+              '                        me["stars"] = int(me.get("stars", 0) or 0) + int(rew["val"])\n'
+              '                        _sync_ledger_balance(uid, me["stars"], reason=f"pass_claim_{track}_{lvl}", req_id=data.get("reqId"))\n'
+              "                    else:\n"
+              '                        gift_to_send = (rew["gid"], rew["label"])\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)",
+              "/api/pass/claim ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '                    if claimed_count == 0:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "nothing"}\')\n'
+              "                        return\n"
+              '                    me["ts"] = time.time()\n'
+              "                    save_players()",
+              '                    if claimed_count == 0:\n'
+              '                        self._reply(200, b\'{"ok": false, "error": "nothing"}\')\n'
+              "                        return\n"
+              '                    _sync_ledger_balance(uid, me["stars"], reason="pass_claim_all", req_id=data.get("reqId"))\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)",
+              "/api/pass/claim_all ledger + immediate save",
+          )
+
+          b = replace_once(
+              b,
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)\n"
+              '                    stars = me["stars"]\n'
+              '                self._reply(200, json.dumps({"ok": True, "reward": reward, "streak": streak, "stars": stars}).encode("utf-8"))',
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
+              '                    _sync_ledger_balance(uid, me["stars"], reason=f"daily_{day}", req_id=data.get("reqId"))\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)\n"
+              '                    stars = me["stars"]\n'
+              '                self._reply(200, json.dumps({"ok": True, "reward": reward, "streak": streak, "stars": stars}).encode("utf-8"))',
+              "/api/bonus/daily ledger sync",
+          )
+
+          b = replace_once(
+              b,
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)\n"
+              '                    stars = me["stars"]\n'
+              '                self._reply(200, json.dumps({"ok": True, "idx": pick_idx, "reward": reward, "stars": stars}).encode("utf-8"))',
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + reward\n'
+              '                    _sync_ledger_balance(uid, me["stars"], reason=f"wheel_{day}", req_id=data.get("reqId"))\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)\n"
+              '                    stars = me["stars"]\n'
+              '                self._reply(200, json.dumps({"ok": True, "idx": pick_idx, "reward": reward, "stars": stars}).encode("utf-8"))',
+              "/api/bonus/wheel ledger sync",
+          )
+
+          b = replace_once(
+              b,
+              "                    done.append(aid)\n"
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + rew\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)",
+              "                    done.append(aid)\n"
+              '                    me["stars"] = int(me.get("stars", 0) or 0) + rew\n'
+              '                    _sync_ledger_balance(uid, me["stars"], reason=f"ach_{aid}", req_id=data.get("reqId"))\n'
+              '                    me["ts"] = time.time()\n'
+              "                    save_players(immediate=True)",
+              "/api/ach/claim ledger sync",
+          )
+
+          bot_path.write_text(b, encoding="utf-8")
+          py_compile.compile(str(bot_path), doraise=True)
+
+          # ------------------------------------------------------------------
+          # 2. index.html
+          # ------------------------------------------------------------------
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Crash V800: bind queuedBet to target round idx (roundIdx + 1)
           h = replace_once(
               h,
-              "queuedBet = { amt: stake, auto: autoVal };",
-              "queuedBet = { amt: stake, auto: autoVal, idx: roundIdx + 1 };",
-              "V800 bind queuedBet to roundIdx + 1",
+              "let arBallTimer=null,arBallRunning=false;",
+              "let arBallTimer=null,arResTimer=null,arBallRunning=false;",
+              "Arena arResTimer var",
           )
           h = replace_once(
               h,
-              "      if (queuedBet) {\n"
-              "        const qb = queuedBet;\n"
-              "        queuedBet = null;\n"
-              "        placeBetNow(qb.amt, qb.auto);\n"
-              "      }",
-              "      if (queuedBet) {\n"
-              "        const qb = queuedBet;\n"
-              "        queuedBet = null;\n"
-              "        if (Number(qb.idx) === Number(cur.idx)) {\n"
-              "          placeBetNow(qb.amt, qb.auto);\n"
-              "        }\n"
-              "      }",
-              "V800 execute queuedBet only for matching round idx",
+              "function exitArena(){isArena=false;arStopBall();",
+              "function exitArena(){isArena=false;arShownRes=-1;arStopBall();",
+              "Arena reset arShownRes on exit",
           )
           h = replace_once(
               h,
-              "      const svQ = JSON.parse(localStorage.getItem(\"c8Queue\") || \"null\");\n"
-              "      if (svQ && Number(svQ.amt) >= MIN_BET) queuedBet = svQ;",
-              "      const svQ = JSON.parse(localStorage.getItem(\"c8Queue\") || \"null\");\n"
-              "      if (svQ && Number(svQ.amt) >= MIN_BET && Number.isInteger(Number(svQ.idx))) queuedBet = svQ;\n"
-              "      else localStorage.removeItem(\"c8Queue\");",
-              "V800 require integer idx when restoring c8Queue",
+              "setTimeout(()=>{arStopBall();arShowResult(res)},700);",
+              "if(arResTimer)clearTimeout(arResTimer);arResTimer=setTimeout(()=>{arResTimer=null;if(isArena)arShowResult(res)},700);",
+              "Arena cancelable arResTimer",
+          )
+          h = replace_once(
+              h,
+              "function arStopBall(){if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}",
+              "function arStopBall(){if(arResTimer){clearTimeout(arResTimer);arResTimer=null}if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}",
+              "Arena clear arResTimer in arStopBall",
+          )
+          h = replace_once(
+              h,
+              "$('ar-res-role').innerText=res.uid===myUid()?'Победитель — это ты! 🎉':'Победитель';",
+              "$('ar-res-role').innerText=(res.uid===myUid()?'Победитель — это ты! 🎉':'Победитель')+(res.seed?' · сид '+String(res.seed).slice(0,12)+'…':'');",
+              "Arena show revealed seed in #ar-res",
           )
 
-          # 2. Crash V800: align cashout retry delay (220ms) with server 200ms rate limit
-          h = replace_once(
+          h = re.sub(
+              r"  /\* 1\. КЕЙСЫ: предпросмотр наград \+ лента прокрутки \*/.*?  /\* 5\. ЗАДАНИЯ ДНЯ С МГНОВЕННЫМ СОХРАНЕНИЕМ \*/",
+              "  /* v1008: superseded V600 cases/upgrade/pass/dice removed */\n  /* 5. ЗАДАНИЯ ДНЯ С МГНОВЕННЫМ СОХРАНЕНИЕМ */",
               h,
-              "setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 120);",
-              "setTimeout(() => { window.__c843Retried = 0; if (active && isPlaced && !isCashed && fsm === 'FLYING') _origCash843(); }, 220);",
-              "V800 cashout retry delay 220ms",
+              count=1,
+              flags=re.S,
+          )
+          h = re.sub(
+              r"  /\* 1\. КЕЙСЫ: моментальное списание звёзд и сверхплавная лента \*/.*?  /\* 3\. MISHKA PASS: раздельно Бесплатно и Платно",
+              "  /* v1008: superseded V700 cases/upgrade removed */\n  /* 3. MISHKA PASS: раздельно Бесплатно и Платно",
+              h,
+              count=1,
+              flags=re.S,
           )
 
-          # 3. Upgrade V827: verify HMAC-SHA256 when clicking a history row
-          old_hist_click = (
-              "          if (window.crypto && crypto.subtle) {\n"
-              "            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
-              "            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
-              "            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Несовпадение · ') + 'nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';\n"
-              "          }"
+          h = re.sub(
+              r"  window\.__v960Changes = \[.*?\];",
+              "  window.__v960Changes = [];",
+              h,
+              count=1,
+              flags=re.S,
           )
-          new_hist_click = (
-              "          if (window.crypto && crypto.subtle) {\n"
-              "            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
-              "            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
-              "            let hmacTag = '';\n"
-              "            if (hex === it.hash && it.canonical && typeof v829VerifyHmac === 'function') {\n"
-              "              const okH = await v829VerifyHmac(it.seed, it.canonical, it.roll);\n"
-              "              if (okH !== null) hmacTag = okH ? ' · HMAC ✓' : ' · HMAC ≠';\n"
-              "            }\n"
-              "            fe.textContent = (hex === it.hash ? '✅ SHA-256 совпал' : '❌ Несовпадение') + hmacTag + ' · nonce #' + (it.nonce || 0) + ' · seed: ' + String(it.seed).slice(0, 14) + '…';\n"
-              "          }"
-          )
-          h = replace_once(h, old_hist_click, new_hist_click, "V827 history HMAC-SHA256 verification")
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -115,14 +306,13 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          py_compile.compile("bot.py", doraise=True)
-          print(f"OK | v1007 applied, verified {len(scripts)} inline scripts")
+          print(f"OK | v1008 applied, verified {len(scripts)} inline scripts and bot.py")
           PY
 
-      - name: Commit v1007
+      - name: Commit v1008
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add index.html
-          git diff --cached --quiet || git commit -m "fix(crash,upgrade): v1007 bind queuedBet to round idx, 220ms retry, history HMAC check"
+          git add bot.py index.html
+          git diff --cached --quiet || git commit -m "fix(core,cleanup): v1008 ledger+immediate saves, upload check, Arena timer/seed, strip dead V600/V700 modes"
           git push
