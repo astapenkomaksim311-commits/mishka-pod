@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v995 (fix boot screen in index.html + safe startup in bot.py)
+      - name: Apply v996 (auto-fix JS syntax error, instant boot hide, clean bot.py)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,155 +30,111 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          # 1. Fix index.html
-          html_path = Path("index.html")
-          h = html_path.read_text(encoding="utf-8")
-
-          # Undo extra brace if a previous local run inserted it
-          extra_brace = (
-              "const info=$('tw-info');if(info)info.innerText=twGame.floor>0?"
-              "`Этаж ${twGame.floor}/9 пройден · след. x${TOWER_MULTS[twGame.floor].toFixed(2)}`:"
-              "'Выбери дверь на 1-м этаже'}\n"
-              "}\n"
-              "function renderTowerHist(){"
-          )
-          clean_tower = (
-              "const info=$('tw-info');if(info)info.innerText=twGame.floor>0?"
-              "`Этаж ${twGame.floor}/9 пройден · след. x${TOWER_MULTS[twGame.floor].toFixed(2)}`:"
-              "'Выбери дверь на 1-м этаже'}\n"
-              "function renderTowerHist(){"
-          )
-          if extra_brace in h:
-              h = h.replace(extra_brace, clean_tower, 1)
-
-          old_boot = (
-              "  function forceShow(){\n"
-              "    var b = document.getElementById(\"mishka-boot\");\n"
-              "    if (b && b.parentNode) b.parentNode.removeChild(b);\n"
-              "    var h = document.getElementById(\"p134-hide\");\n"
-              "    if (h && h.parentNode) h.parentNode.removeChild(h);\n"
-              "    /* v815: guard forceShow */\n"
-              "    var busy = (typeof isRunner !== 'undefined' && isRunner) ||\n"
-              "      (typeof isCrash !== 'undefined' && isCrash) ||\n"
-              "      (typeof isTower !== 'undefined' && isTower) ||\n"
-              "      (typeof isArena !== 'undefined' && isArena);\n"
-              "    var m = document.getElementById(\"menu\");\n"
-              "    if (m && !busy) {\n"
-              "      m.style.display = \"flex\";\n"
-              "      m.style.opacity = \"1\";\n"
-              "      m.style.visibility = \"visible\";\n"
-              "    }\n"
-              "  }\n"
-              "  setTimeout(forceShow, 900);\n"
-              "  setTimeout(forceShow, 2200);"
-          )
-          new_boot = (
-              "  function forceShow(){\n"
-              "    try {\n"
-              "      var b = document.getElementById(\"mishka-boot\");\n"
-              "      if (b && b.parentNode) b.parentNode.removeChild(b);\n"
-              "      var h = document.getElementById(\"p134-hide\");\n"
-              "      if (h && h.parentNode) h.parentNode.removeChild(h);\n"
-              "      var busy = (typeof isRunner !== 'undefined' && isRunner) ||\n"
-              "        (typeof isCrash !== 'undefined' && isCrash) ||\n"
-              "        (typeof isTower !== 'undefined' && isTower) ||\n"
-              "        (typeof isArena !== 'undefined' && isArena);\n"
-              "      var m = document.getElementById(\"menu\");\n"
-              "      if (m && !busy) {\n"
-              "        m.style.display = \"flex\";\n"
-              "        m.style.opacity = \"1\";\n"
-              "        m.style.visibility = \"visible\";\n"
-              "      }\n"
-              "    } catch (_) {}\n"
-              "  }\n"
-              "  if (document.readyState === 'loading') {\n"
-              "    document.addEventListener('DOMContentLoaded', function(){ setTimeout(forceShow, 250); });\n"
-              "  } else {\n"
-              "    setTimeout(forceShow, 250);\n"
-              "  }\n"
-              "  setTimeout(forceShow, 900);\n"
-              "  setTimeout(forceShow, 2200);"
-          )
-          if old_boot in h:
-              h = h.replace(old_boot, new_boot, 1)
-
-          scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
-          for idx, code in enumerate(scripts):
+          def node_check(js_code: str):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-                  tf.write(code)
+                  tf.write(js_code)
                   tmp = tf.name
               try:
-                  res = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
-                  if res.returncode != 0:
-                      raise RuntimeError(f"JS syntax error in inline script #{idx}:\n{res.stderr}")
+                  return subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
               finally:
                   Path(tmp).unlink(missing_ok=True)
 
+          # 1. Fix index.html inline scripts and guarantee boot splash removal
+          html_path = Path("index.html")
+          h = html_path.read_text(encoding="utf-8")
+
+          script_pat = re.compile(r"(<script(?![^>]*\bsrc=)[^>]*>)(.*?)(</script>)", flags=re.S | re.I)
+
+          def fix_script_block(match):
+              open_tag, code, close_tag = match.group(1), match.group(2), match.group(3)
+              for _attempt in range(5):
+                  res = node_check(code)
+                  if res.returncode == 0:
+                      return open_tag + code + close_tag
+                  m_line = re.search(r"\.js:(\d+)", res.stderr)
+                  if m_line and "Unexpected token '}'" in res.stderr:
+                      ln = int(m_line.group(1)) - 1
+                      lines = code.splitlines(keepends=True)
+                      if 0 <= ln < len(lines) and lines[ln].strip() == "}":
+                          lines.pop(ln)
+                          code = "".join(lines)
+                          continue
+                  raise RuntimeError(f"Unresolved JS syntax error:\n{res.stderr}")
+              res = node_check(code)
+              if res.returncode != 0:
+                  raise RuntimeError(f"JS syntax error persists:\n{res.stderr}")
+              return open_tag + code + close_tag
+
+          h = script_pat.sub(fix_script_block, h)
+
+          # Remove any previous v996 guard and add failsafe splash killer right before </body>
+          h = re.sub(r"<!-- @V996:BOOT:START -->.*?<!-- @V996:BOOT:END -->\n?", "", h, flags=re.S)
+          boot_guard = (
+              "<!-- @V996:BOOT:START -->\n"
+              "<script>\n"
+              "(function(){\n"
+              "  function killBoot(){\n"
+              "    var b = document.getElementById('mishka-boot');\n"
+              "    if (b && b.parentNode) b.parentNode.removeChild(b);\n"
+              "    var m = document.getElementById('menu');\n"
+              "    if (m && getComputedStyle(m).display === 'none') {\n"
+              "      var anyOpen = ['crash-screen','tower-screen','arena-screen','v824-shell','v827-upg','v850-cases','v900-dice'].some(function(id){\n"
+              "        var el = document.getElementById(id);\n"
+              "        return el && getComputedStyle(el).display !== 'none';\n"
+              "      });\n"
+              "      if (!anyOpen) { m.style.display = 'flex'; m.style.opacity = '1'; m.style.visibility = 'visible'; }\n"
+              "    }\n"
+              "  }\n"
+              "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', killBoot);\n"
+              "  else killBoot();\n"
+              "  setTimeout(killBoot, 300);\n"
+              "  setTimeout(killBoot, 1200);\n"
+              "})();\n"
+              "</script>\n"
+              "<!-- @V996:BOOT:END -->\n"
+          )
+          assert "</body>" in h, "</body> not found"
+          h = h.replace("</body>", boot_guard + "</body>", 1)
+
+          # Final strict check of every inline script in index.html
+          all_scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
+          for idx, sc in enumerate(all_scripts):
+              r = node_check(sc)
+              if r.returncode != 0:
+                  raise RuntimeError(f"Inline script #{idx} failed node --check:\n{r.stderr}")
+
           html_path.write_text(h, encoding="utf-8")
 
-          # 2. Fix bot.py startup
+          # 2. Clean duplicate remove_webhook in bot.py and compile-check
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
-
-          old_maint = 'MAINTENANCE = bool(load_json(MAINT_FILE, {}).get("on", False))'
-          new_maint = (
-              '_maint_raw = load_json(MAINT_FILE, {})\n'
-              'MAINTENANCE = bool(_maint_raw.get("on", False)) if isinstance(_maint_raw, dict) else False'
+          dup_wh = (
+              "            try:\n"
+              "                bot.remove_webhook()\n"
+              "            except Exception:\n"
+              "                pass\n"
+              "            try:\n"
+              "                bot.remove_webhook()\n"
+              "            except Exception:\n"
+              "                pass"
           )
-          if old_maint in b:
-              b = b.replace(old_maint, new_maint, 1)
-
-          old_poll = '            bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)'
-          new_poll = (
-              '            try:\n'
-              '                bot.remove_webhook()\n'
-              '            except Exception:\n'
-              '                pass\n'
-              '            bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)'
+          one_wh = (
+              "            try:\n"
+              "                bot.remove_webhook()\n"
+              "            except Exception:\n"
+              "                pass"
           )
-          if old_poll in b:
-              b = b.replace(old_poll, new_poll, 1)
-
-          old_main = (
-              '    if not PLAYERS:\n'
-              '        tg_restore_backup()\n'
-              '    threading.Thread(target=_backup_loop, daemon=True).start()\n'
-              '    feed_load()\n'
-              '    threading.Thread(target=_ensure_fonts, daemon=True).start()\n'
-              '    threading.Thread(target=refresh_gift_market, args=(True,), daemon=True).start()\n'
-              '    tw_load_state()\n'
-              '    ensure_season()\n'
-              '    threading.Thread(target=crash_auto_loop, daemon=True).start()\n'
-              '    threading.Thread(target=arena_loop, daemon=True).start()\n'
-              '    threading.Thread(target=run_api, daemon=True).start()\n'
-              '    run_bot()'
-          )
-          new_main = (
-              '    feed_load()\n'
-              '    tw_load_state()\n'
-              '    ensure_season()\n'
-              '    threading.Thread(target=run_api, daemon=True).start()\n'
-              '    if not PLAYERS:\n'
-              '        threading.Thread(target=tg_restore_backup, daemon=True).start()\n'
-              '    threading.Thread(target=_backup_loop, daemon=True).start()\n'
-              '    threading.Thread(target=_ensure_fonts, daemon=True).start()\n'
-              '    threading.Thread(target=refresh_gift_market, args=(True,), daemon=True).start()\n'
-              '    threading.Thread(target=crash_auto_loop, daemon=True).start()\n'
-              '    threading.Thread(target=arena_loop, daemon=True).start()\n'
-              '    run_bot()'
-          )
-          if old_main in b:
-              b = b.replace(old_main, new_main, 1)
-
+          if dup_wh in b:
+              b = b.replace(dup_wh, one_wh, 1)
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | v995 applied, verified {len(scripts)} inline scripts and bot.py")
+          print(f"OK | v996 verified {len(all_scripts)} inline scripts and bot.py")
           PY
 
-      - name: Commit v995 fix
+      - name: Commit v996 fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(boot): v995 remove extra brace and harden startup"
+          git diff --cached --quiet || git commit -m "fix(entry): v996 strip stray brace, force-hide boot splash, dedupe remove_webhook"
           git push
