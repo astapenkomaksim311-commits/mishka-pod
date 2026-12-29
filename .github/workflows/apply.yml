@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v961 (split Arena/Tower feed + kill legacy P67 audio)
+      - name: Apply v961 (idempotent Arena/Tower split + kill legacy P67 audio)
         run: |
           python - <<'PY'
           import py_compile
@@ -40,22 +40,25 @@ jobs:
           b = bot_path.read_text(encoding="utf-8")
           h = html_path.read_text(encoding="utf-8")
 
-          old_arena = 'push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])'
-          new_arena = 'push_live_win("arena", f"+{int(win)} ⭐", "🏟", winner["uid"], "Арена")'
-          arena_hits = b.count(old_arena)
-          assert arena_hits == 1, f"expected 1 arena push_live_win, got {arena_hits}"
-          b = b.replace(old_arena, new_arena, 1)
-
-          old_tower = 'push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")'
-          new_tower = 'push_live_win("tower", f"+{int(win)} ⭐", "🏰", uid, "Башня")'
-          tower_hits = b.count(old_tower)
-          assert tower_hits == 2, f"expected 2 tower push_live_win, got {tower_hits}"
-          b = b.replace(old_tower, new_tower)
+          bot_pairs = (
+              (
+                  'push_live_win("stars", f"+{int(win)} ⭐", "⭐", winner["uid"])',
+                  'push_live_win("arena", f"+{int(win)} ⭐", "🏟", winner["uid"], "Арена")',
+              ),
+              (
+                  'push_live_win("win", f"+{int(win)} ⭐", "🏆", uid, "Арена / Башня")',
+                  'push_live_win("tower", f"+{int(win)} ⭐", "🏰", uid, "Башня")',
+              ),
+          )
+          for old_s, new_s in bot_pairs:
+              if old_s in b:
+                  b = b.replace(old_s, new_s)
+              assert new_s in b, f"bot.py missing target: {new_s}"
 
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
 
-          p67_replacements = (
+          p67_pairs = (
               (
                   "var MUSIC=AC.createGain();MUSIC.gain.value=.75;MUSIC.connect(AC.destination);",
                   "var MUSIC=AC.createGain();MUSIC.gain.value=0;MUSIC.connect(AC.destination);",
@@ -69,9 +72,10 @@ jobs:
                   "/* v961: legacy P67 intervals disabled */",
               ),
           )
-          for old_s, new_s in p67_replacements:
-              assert old_s in h, f"P67 pattern not found: {old_s}"
-              h = h.replace(old_s, new_s, 1)
+          for old_s, new_s in p67_pairs:
+              if new_s not in h:
+                  assert old_s in h, f"P67 pattern not found: {old_s}"
+                  h = h.replace(old_s, new_s, 1)
 
           m = re.search(r'<script id="v960-menu-js">\n(.*?)</script>', h, flags=re.S)
           assert m, "v960-menu-js block not found"
@@ -82,7 +86,7 @@ jobs:
           Path(tmp_js).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v961 applied (arena=1, tower=2, P67=6)")
+          print("OK | v961 idempotent check passed")
           PY
 
       - name: Commit v961 fixes
