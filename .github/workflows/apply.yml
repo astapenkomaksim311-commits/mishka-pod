@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1015 (strip dead menu builders, WARM_CHORDS, P67 intervals)
+      - name: Apply v1016 (strip legacy DOM #bet-modal, #cr-cvwrap, #runner-hud, #game-over, Wave 2)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -36,76 +36,57 @@ jobs:
                   print(f"SKIP | {label}")
               return out
 
-          # 1. bot.py: ensure _gift_names() runs outside GIFT_MARKET_LOCK with full URL
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-          old_gm = (
-              '            lst.sort(key=lambda x: x["tg"])\n'
-              "            nm = _gift_names()\n"
-              "            for x in lst:\n"
-              '                info = nm.get(x["id"])\n'
-              "                if info:\n"
-              '                    x["name"] = info["name"]\n'
-              '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
-              "            if lst:\n"
-              '                GIFT_MARKET["list"] = lst\n'
-              '                GIFT_MARKET["ts"] = now\n'
-              '            return GIFT_MARKET["list"]'
-          )
-          new_gm = (
-              '            lst.sort(key=lambda x: x["tg"])\n'
-              "            for x in lst:\n"
-              '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
-              "        nm = _gift_names()\n"
-              "        with GIFT_MARKET_LOCK:\n"
-              "            for x in lst:\n"
-              '                info = nm.get(x["id"])\n'
-              "                if info:\n"
-              '                    x["name"] = info["name"]\n'
-              "            if lst:\n"
-              '                GIFT_MARKET["list"] = lst\n'
-              '                GIFT_MARKET["ts"] = time.time()\n'
-              '            return GIFT_MARKET["list"]'
-          )
-          if old_gm in b:
-              b = b.replace(old_gm, new_gm, 1)
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-
-          # 2. index.html
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # Strip dead P67 intervals (motor 100ms, lastMi 90ms, watchToast 800ms)
+          # 1. Remove legacy hidden Crash inner elements and #bet-modal
           h = sub_once(
               h,
-              r"/\* мотор краша \*/.*?watchToast\(\);setInterval\(watchToast,800\);",
-              "/* v1015: dead P67 motor/lastMi/watchToast intervals removed */\nwindow.__err67=0;\nwatchToast();",
-              "P67 motor/lastMi/watchToast intervals",
+              r'<div id="crash-screen" class="modal">.*?\n</div>\n\n<div id="bet-modal">.*?\n</div>',
+              '<div id="crash-screen" class="modal">\n  <button class="close-modal" onclick="exitCrash()">✕</button>\n</div>',
+              "legacy #crash-screen children and #bet-modal",
           )
 
-          # Strip dead buildNewMenu() from V600
+          # 2. Remove legacy #runner-hud and #game-over
           h = sub_once(
               h,
-              r"  /\* 8\. НОВОЕ МЕНЮ \*/\n  function buildNewMenu\(\) \{.*?  /\* v1009: buildNewMenu disabled in favor of paintMenu960 \*/",
-              "  /* v1015: dead V600 buildNewMenu removed */",
-              "V600 buildNewMenu",
+              r'<div id="runner-hud">.*?\n</div>\n<div id="game-over">.*?\n</div>\n',
+              "",
+              "legacy #runner-hud and #game-over",
           )
 
-          # Strip dead renderMenuV7() from V700
+          # 3. Null-guard base script references to removed legacy elements
           h = sub_once(
               h,
-              r"  /\* 7\. ОБНОВЛЁННОЕ МЕНЮ v7 \*/\n  function renderMenuV7\(\) \{.*?  /\* v1009: renderMenuV7 disabled in favor of paintMenu960 \*/",
-              "  /* v1015: dead V700 renderMenuV7 removed */",
-              "V700 renderMenuV7",
+              r"const ccv=\$\('cr-canvas'\),cctx=ccv\.getContext\('2d'\);",
+              "const ccv=$('cr-canvas')||document.createElement('canvas'),cctx=ccv.getContext('2d');",
+              "null-guard ccv",
+          )
+          h = sub_once(
+              h,
+              r"const betInput=\$\('bet-input'\);\nbetInput\.addEventListener\('change',\(\)=>\{",
+              "const betInput=$('bet-input');\nif(betInput)betInput.addEventListener('change',()=>{",
+              "null-guard betInput",
+          )
+          h = sub_once(
+              h,
+              r"\$\('runner-hud'\)\.style\.display='none';",
+              "if($('runner-hud'))$('runner-hud').style.display='none';",
+              "null-guard runner-hud init",
           )
 
-          # Strip dead WARM_CHORDS / ambCtx ambient synthesizer from V960
+          # 4. Remove superseded Wave 2 quests block and __qLock280 innerHTML hook
           h = sub_once(
               h,
-              r"  let ambientOn = false;.*?  document\.addEventListener\('pointerdown', \(\) => \{\n    if \(ambientOn && !ambTimer\) startAmbientLoop\(\);\n    else ensureAmbient\(\);\n  \}, \{ passive: true \}\);",
-              "  const ambientOn = false;\n  let ambCtx = null;\n  let ambTimer = 0;\n  function startAmbientLoop() {}",
-              "V960 WARM_CHORDS ambient synth",
+              r"<!-- ===== MISHKA UPGRADES · ВОЛНА 2 · ЗАДАНИЯ ===== -->.*?<!-- ===== /MISHKA UPGRADES · ВОЛНА 2 ===== -->\n?",
+              "",
+              "legacy Wave 2 quests block",
+          )
+          h = sub_once(
+              h,
+              r"<script>\n\(function\(\)\{\n  if \(window\.__qLock280\) return;.*?</script>\n?",
+              "",
+              "legacy __qLock280 innerHTML hook",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -121,13 +102,14 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v1015 applied, verified {len(scripts)} inline scripts and bot.py")
+          py_compile.compile("bot.py", doraise=True)
+          print(f"OK | v1016 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1015
+      - name: Commit v1016
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "chore(cleanup): v1015 strip buildNewMenu, renderMenuV7, WARM_CHORDS, P67 intervals"
+          git add index.html
+          git diff --cached --quiet || git commit -m "chore(cleanup): v1016 remove legacy #bet-modal, #cr-cvwrap, #runner-hud, #game-over, Wave 2"
           git push
