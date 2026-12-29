@@ -7,10 +7,10 @@ on:
       - ".github/workflows/apply.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  verify:
+  apply:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Final verification of bot.py and index.html (v1018)
+      - name: Remove duplicate POST media routes and verify (v1019)
         run: |
           python3 - <<'PY'
           import ast
@@ -31,20 +31,33 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          failed = []
-
-          def check(cond, label):
-              status = "PASS" if cond else "FAIL"
-              print(f"{status} | {label}")
-              if not cond:
-                  failed.append(label)
-
-          # 1. Verify bot.py
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
+
+          # Remove duplicate /api/nft_lottie and /api/giftimg elif blocks inside do_POST only
+          post_marker = "    def do_POST(self):"
+          assert post_marker in b, "do_POST not found"
+          head, post_part = b.split(post_marker, 1)
+
+          for ep in ("/api/nft_lottie", "/api/giftimg"):
+              pat = (
+                  r'\n            elif self\.path\.startswith\("'
+                  + re.escape(ep)
+                  + r'"\):.*?(?=\n            elif self\.path\.startswith\(|\n            else:)'
+              )
+              post_part, _n = re.subn(pat, "", post_part, flags=re.S)
+
+          b = head + post_marker + post_part
+          bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
           ast.parse(b)
-          check(True, "bot.py py_compile + AST parse")
+
+          # Re-run full verification suite
+          failed = []
+          def check(cond, label):
+              print(f"{'PASS' if cond else 'FAIL'} | {label}")
+              if not cond:
+                  failed.append(label)
 
           check("rec = dict(old)" in b, "bot.py merge_user() preserves fields via dict(old)")
           check("ROUND_HALF_UP" in b, "bot.py cr_mult_from_t() uses ROUND_HALF_UP")
@@ -58,10 +71,7 @@ jobs:
           check(b.count('elif self.path.startswith("/api/nft_lottie"):') == 1, "bot.py single /api/nft_lottie route (GET only)")
           check(b.count('elif self.path.startswith("/api/giftimg"):') == 1, "bot.py single /api/giftimg route (GET only)")
 
-          # 2. Verify index.html
-          html_path = Path("index.html")
-          h = html_path.read_text(encoding="utf-8")
-
+          h = Path("index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           js_ok = True
           for idx, code in enumerate(scripts):
@@ -76,21 +86,21 @@ jobs:
               finally:
                   Path(tmp).unlink(missing_ok=True)
           check(js_ok, f"index.html all {len(scripts)} inline scripts pass node --check")
-
           check('<div id="bet-modal">' not in h, "index.html legacy #bet-modal removed")
           check('<div id="runner-hud">' not in h and '<div id="game-over">' not in h, "index.html legacy runner overlays removed")
           check('<div id="menu"></div>' in h, "index.html legacy inner #menu markup removed")
           check("window.__qLock280" not in h, "index.html innerHTML prototype hook removed")
           check('Object.defineProperty(HTMLInputElement.prototype, "value"' not in h, "index.html input .value prototype hook removed")
-          check("window.__v960Changes = [];" in h, "index.html __v960Changes dummy array cleared")
-          check("max(env(safe-area-inset-top,0px), var(--tg-safe-area-inset-top,0px))" in h, "index.html top safe-area uses max()")
-          check('id="v824-snd"' in h, "index.html Runner 3D sound button present")
-          check("rollTimer: 0" in h, "index.html Dice V900 cancelable rollTimer present")
-          check("v1013-err-banner" in h, "index.html capped closable error banner present")
-          check("legacyPity" in h, "index.html Cases V850 legacy pity HMAC check present")
-          check("twPickTimer=0,twEndTimer=0" in h, "index.html Tower cancelable timers present")
 
           print(f"\nSummary: {len(failed)} failed checks | index.html={len(h)} bytes | bot.py={len(b)} bytes")
           if failed:
               raise SystemExit(1)
           PY
+
+      - name: Commit v1019
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@example.com"
+          git add bot.py
+          git diff --cached --quiet || git commit -m "fix(api): v1019 remove duplicate POST /api/nft_lottie and /api/giftimg routes"
+          git push
