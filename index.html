@@ -1809,7 +1809,7 @@ window.__v1004SfxScale = function () {
 
 <div id="toast"></div>
 <script>
-window.addEventListener('error',function(e){try{var d=document.createElement('div');d.style.cssText='position:fixed;top:0;left:0;right:0;background:#900;color:#fff;z-index:99999;padding:8px;font-size:12px;white-space:pre-wrap';d.textContent='ОШИБКА: '+e.message+' · строка '+e.lineno;document.body.appendChild(d)}catch(_){}});
+window.addEventListener('error',function(e){try{var b=document.getElementById('v1013-err-banner');if(!b){b=document.createElement('div');b.id='v1013-err-banner';b.style.cssText='position:fixed;top:0;left:0;right:0;background:#900;color:#fff;z-index:99999;padding:8px 34px 8px 10px;font-size:12px;white-space:pre-wrap';var x=document.createElement('button');x.type='button';x.textContent='✕';x.style.cssText='position:absolute;top:4px;right:6px;background:transparent;border:0;color:#fff;font-size:16px;font-weight:900';x.onclick=function(){if(b.parentNode)b.parentNode.removeChild(b)};var list=document.createElement('div');list.id='v1013-err-list';b.appendChild(list);b.appendChild(x);document.body.appendChild(b)}var l=document.getElementById('v1013-err-list');if(l){var item=document.createElement('div');item.textContent='ОШИБКА: '+e.message+' · строка '+e.lineno;l.appendChild(item);while(l.children.length>3)l.removeChild(l.firstChild)}}catch(_){}});
 const $=id=>document.getElementById(id);
 let DPR=1;
 const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{expand(){},ready(){},showAlert:(m)=>{alert(m)},openTelegramLink:(u)=>{window.open(u,'_blank')},openInvoice:()=>{},HapticFeedback:{impactOccurred(){},notificationOccurred(){}}};
@@ -9092,7 +9092,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     mode: localStorage.getItem('v900Mode') || 'flat',
     profileIdx: Math.max(0, Math.min(499, parseInt(localStorage.getItem('v900Prof') || '0', 10) || 0)),
     cseed: localStorage.getItem('v900Cseed') || ('d9_' + Math.random().toString(36).slice(2, 10)),
-    busy: false, autoLeft: 0, autoTimer: 0, autoStartBal: 0,
+    busy: false, rollTimer: 0, autoLeft: 0, autoTimer: 0, autoStartBal: 0,
     commit: '', nonce: 0, flt: 'all', lastProof: null,
     stats: { rolls: 0, wins: 0, wagered: 0, won: 0, streak: 0, netProfit: 0, roi: 0, winRate: 0, rerolls: 0 },
     hist: Array.of()
@@ -9233,8 +9233,13 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
     try {
       const r = await fetch('/api/dice', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata(), bet: used, turbo: st.turbo, profileId: st.profileIdx + 1, client_seed: st.cseed, reqId }) });
       const d = await r.json();
-      setTimeout(() => {
+      clearTimeout(st.rollTimer);
+      st.rollTimer = setTimeout(() => {
+        st.rollTimer = 0;
         els.forEach((e) => e && e.classList.remove('roll')); st.busy = false; $('v900-go').disabled = false;
+        const dlgNow = $('v900-dice');
+        if (d && d.ok && typeof state !== 'undefined' && d.stars != null) { state.stars = Math.max(0, Math.floor(Number(d.stars))); if (typeof saveState === 'function') saveState(); if (typeof updateHUD === 'function') updateHUD(); }
+        if (!dlgNow || dlgNow.style.display !== 'flex') return;
         if (!d || !d.ok) { st.autoLeft = 0; $('v900-res').style.color = '#fb7185'; $('v900-res').textContent = (d && (d.message || d.error)) || 'Ошибка сервера'; paint(); return; }
         const md = Array.isArray(d.myDice) ? d.myDice : Array.of(5, 4);
         const bd = Array.isArray(d.botDice) ? d.botDice : Array.of(3, 4);
@@ -9277,9 +9282,9 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   $('v900-rot').onclick = async () => { if (st.busy) return; const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) }); const d = await r.json().catch(() => null); if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; $('v900-fair').textContent = 'Новый Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; } };
   $('v900-copy').onclick = () => { if (!st.lastProof) return; try { navigator.clipboard.writeText(JSON.stringify(st.lastProof)); $('v900-copy').textContent = 'Скопировано ✓'; setTimeout(() => { $('v900-copy').textContent = 'Копировать proof'; }, 1200); } catch (_) {} };
   $('v900-go').onclick = roll;
-  $('v900-close').onclick = () => { if (!st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; } };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { st.autoLeft = 0; clearTimeout(st.autoTimer); } });
-  document.addEventListener('keydown', (e) => { const m = $('v900-dice'); if (!m || m.style.display !== 'flex') return; if (e.key === 'Escape' && !st.busy) { st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; } else if (e.code === 'Space' && !st.busy && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); roll(); } });
+  $('v900-close').onclick = () => { clearTimeout(st.rollTimer); st.rollTimer = 0; st.busy = false; $('v900-go').disabled = false; st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(st.rollTimer); st.rollTimer = 0; st.autoLeft = 0; clearTimeout(st.autoTimer); } });
+  document.addEventListener('keydown', (e) => { const m = $('v900-dice'); if (!m || m.style.display !== 'flex') return; if (e.key === 'Escape') { clearTimeout(st.rollTimer); st.rollTimer = 0; st.busy = false; $('v900-go').disabled = false; st.autoLeft = 0; clearTimeout(st.autoTimer); m.style.display = 'none'; } else if (e.code === 'Space' && !st.busy && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); roll(); } });
   window.__v982DiceAudio = function (sfxOn) {
     st.sound = Boolean(sfxOn);
     const btn = $('v900-snd');
