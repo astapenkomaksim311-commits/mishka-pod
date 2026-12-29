@@ -4971,10 +4971,6 @@ def run_bot():
                 bot.remove_webhook()
             except Exception:
                 pass
-            try:
-                bot.remove_webhook()
-            except Exception:
-                pass
             bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)
         except Exception as e:
             print("infinity_polling error:", e)

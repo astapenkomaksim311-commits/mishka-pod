@@ -12050,5 +12050,27 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
 })();
 </script>
 <!-- @V992:FIX:END -->
+<!-- @V996:BOOT:START -->
+<script>
+(function(){
+  function killBoot(){
+    var b = document.getElementById('mishka-boot');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    var m = document.getElementById('menu');
+    if (m && getComputedStyle(m).display === 'none') {
+      var anyOpen = ['crash-screen','tower-screen','arena-screen','v824-shell','v827-upg','v850-cases','v900-dice'].some(function(id){
+        var el = document.getElementById(id);
+        return el && getComputedStyle(el).display !== 'none';
+      });
+      if (!anyOpen) { m.style.display = 'flex'; m.style.opacity = '1'; m.style.visibility = 'visible'; }
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', killBoot);
+  else killBoot();
+  setTimeout(killBoot, 300);
+  setTimeout(killBoot, 1200);
+})();
+</script>
+<!-- @V996:BOOT:END -->
 </body>
 </html>
