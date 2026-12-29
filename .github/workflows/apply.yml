@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v982 (live Crash/Dice audio + BPM selector)
+      - name: Apply v983 (move __v982DiceAudio into #v900-dice-js scope)
         run: |
           python - <<'PY'
           import re
@@ -32,96 +32,42 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          pairs = (
-              (
-                  "  window.openCrash = function () {\n"
-                  "    mountShell();",
-                  "  window.__v982CrashAudio = function (sfxOn, hapOn) {\n"
-                  "    soundEnabled = Boolean(sfxOn);\n"
-                  "    hapticsEnabled = Boolean(hapOn);\n"
-                  "    if (!soundEnabled) stopHum();\n"
-                  "    const btn = document.getElementById('c8-btn-sfx');\n"
-                  "    if (btn) {\n"
-                  "      btn.classList.toggle('on', soundEnabled);\n"
-                  "      btn.textContent = soundEnabled ? '🔊' : '🔇';\n"
-                  "    }\n"
-                  "  };\n"
-                  "  window.openCrash = function () {\n"
-                  "    mountShell();",
-              ),
-              (
-                  "  window.openDiceV6 = function () {",
-                  "  window.__v982DiceAudio = function (sfxOn) {\n"
-                  "    st.sound = Boolean(sfxOn);\n"
-                  "    paint();\n"
-                  "  };\n"
-                  "  window.openDiceV6 = function () {",
-              ),
-              (
-                  "  const STEP_MS = 123;",
-                  "  let stepMs = Math.max(95, Math.min(160, parseInt(localStorage.getItem('v982StepMs') || '123', 10) || 123));",
-              ),
-              (
-                  "    gTimer = setInterval(tickGroove, STEP_MS);",
-                  "    gTimer = setInterval(tickGroove, stepMs);",
-              ),
-              (
-                  "        '<input id=\"v980-rng-mus\" class=\"v980-slider\" type=\"range\" min=\"0\" max=\"100\" step=\"1\"/>' +\n"
-                  "      '</div>' +",
-                  "        '<input id=\"v980-rng-mus\" class=\"v980-slider\" type=\"range\" min=\"0\" max=\"100\" step=\"1\"/>' +\n"
-                  "        '<div class=\"v980-seg c3\">' +\n"
-                  "          '<button class=\"v980-seg-btn' + (stepMs === 134 ? ' on' : '') + '\" data-v982-ms=\"134\" type=\"button\">112 BPM</button>' +\n"
-                  "          '<button class=\"v980-seg-btn' + (stepMs === 123 ? ' on' : '') + '\" data-v982-ms=\"123\" type=\"button\">122 BPM</button>' +\n"
-                  "          '<button class=\"v980-seg-btn' + (stepMs === 115 ? ' on' : '') + '\" data-v982-ms=\"115\" type=\"button\">130 BPM</button>' +\n"
-                  "        '</div>' +\n"
-                  "      '</div>' +",
-              ),
-              (
-                  "    body.querySelectorAll('[data-v980-th]').forEach((b) => {",
-                  "    body.querySelectorAll('[data-v982-ms]').forEach((b) => {\n"
-                  "      b.onclick = () => {\n"
-                  "        stepMs = parseInt(b.getAttribute('data-v982-ms'), 10) || 123;\n"
-                  "        try { localStorage.setItem('v982StepMs', String(stepMs)); } catch (_) {}\n"
-                  "        body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x === b));\n"
-                  "        syncGrooveLoop();\n"
-                  "      };\n"
-                  "    });\n"
-                  "    body.querySelectorAll('[data-v980-th]').forEach((b) => {",
-              ),
-          )
-
-          changed = 0
-          for old_s, new_s in pairs:
-              if new_s not in h:
-                  assert old_s in h, f"pattern not found: {old_s[:60]}"
-                  h = h.replace(old_s, new_s, 1)
-                  changed += 1
-
-          hook_pat = re.compile(
-              r"    if \(typeof sound !== 'undefined' && sound\) \{\n"
-              r"      sound\.on = isSfxActive\(\);\n"
-              r"    \}\n"
-              r"(?:    if \(window\.__v98[12](?:Crash|Dice)Audio\)[^\n]*\n)*"
-              r"    paintMusicBtn\(\);"
-          )
-          hook_new = (
-              "    if (typeof sound !== 'undefined' && sound) {\n"
-              "      sound.on = isSfxActive();\n"
+          for dead in (
+              "  window.__v981DiceAudio = function (sfxOn) {\n"
+              "    st.sound = Boolean(sfxOn);\n"
+              "    paint();\n"
+              "  };\n",
+              "  window.__v982DiceAudio = function (sfxOn) {\n"
+              "    st.sound = Boolean(sfxOn);\n"
+              "    paint();\n"
+              "  };\n",
+              "  window.__v981CrashAudio = function (sfxOn, hapOn) {\n"
+              "    soundEnabled = Boolean(sfxOn);\n"
+              "    hapticsEnabled = Boolean(hapOn);\n"
+              "    if (!soundEnabled) stopHum();\n"
+              "    const btn = document.getElementById('c8-btn-sfx');\n"
+              "    if (btn) {\n"
+              "      btn.classList.toggle('on', soundEnabled);\n"
+              "      btn.textContent = soundEnabled ? '🔊' : '🔇';\n"
               "    }\n"
-              "    if (window.__v982CrashAudio) window.__v982CrashAudio(isSfxActive(), Boolean(cfg.haptics));\n"
-              "    if (window.__v982DiceAudio) window.__v982DiceAudio(isSfxActive());\n"
-              "    paintMusicBtn();"
-          )
-          assert hook_pat.search(h), "sound.on block not found in v980-settings-js"
-          h_next = hook_pat.sub(hook_new, h, count=1)
-          if h_next != h:
-              h = h_next
-              changed += 1
+              "  };\n",
+          ):
+              h = h.replace(dead, "")
 
-          marker = "<!-- @V982:AUDIO:SYNC -->\n"
-          if marker not in h:
-              h = h.replace("</body>", marker + "</body>", 1)
-              changed += 1
+          m900 = re.search(r'(<script id="v900-dice-js">\n)(.*?)(</script>)', h, flags=re.S)
+          assert m900, "missing #v900-dice-js"
+          d_body = m900.group(2)
+          target = "  window.openDiceV6 = function () {"
+          assert target in d_body, "openDiceV6 not found inside #v900-dice-js"
+          dice_hook = (
+              "  window.__v982DiceAudio = function (sfxOn) {\n"
+              "    st.sound = Boolean(sfxOn);\n"
+              "    paint();\n"
+              "  };\n"
+          )
+          if "window.__v982DiceAudio" not in d_body:
+              d_body = d_body.replace(target, dice_hook + target, 1)
+              h = h[:m900.start(2)] + d_body + h[m900.end(2):]
 
           for sid in ("v900-dice-js", "v980-settings-js"):
               m = re.search(rf'<script id="{sid}">\n(.*?)</script>', h, flags=re.S)
@@ -132,22 +78,14 @@ jobs:
               subprocess.run(["node", "--check", tmp], check=True)
               Path(tmp).unlink(missing_ok=True)
 
-          m_c8 = re.search(r"/\* @V800:CRASH:JS:START \*/\n(.*?)/\* @V800:CRASH:JS:END \*/", h, flags=re.S)
-          assert m_c8, "missing @V800:CRASH:JS block"
-          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-              tf.write(m_c8.group(1))
-              tmp_c8 = tf.name
-          subprocess.run(["node", "--check", tmp_c8], check=True)
-          Path(tmp_c8).unlink(missing_ok=True)
-
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v982 applied (changes={changed})")
+          print("OK | v983 fixed __v982DiceAudio scope")
           PY
 
-      - name: Commit v982 update
+      - name: Commit v983 fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "feat(settings,audio): v982 live Crash/Dice sync and BPM selector"
+          git diff --cached --quiet || git commit -m "fix(dice,settings): v983 place __v982DiceAudio inside v900-dice-js scope"
           git push
