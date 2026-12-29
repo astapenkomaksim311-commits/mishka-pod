@@ -5033,6 +5033,10 @@ maskAllBalancesNow();
     st.sound = Boolean(sfxOn);
     paint();
   };
+  window.__v982DiceAudio = function (sfxOn) {
+    st.sound = Boolean(sfxOn);
+    paint();
+  };
   window.openDiceV6 = function () {
     sfx("click");
     const body = openV6Modal("v6-dice", "🎲 Кости-дуэль", "Брось 2 кубика против бота. Сумма выше — выплата ×2.00.");
@@ -7175,6 +7179,16 @@ maskAllBalancesNow();
   }
 
   window.__v981CrashAudio = function (sfxOn, hapOn) {
+    soundEnabled = Boolean(sfxOn);
+    hapticsEnabled = Boolean(hapOn);
+    if (!soundEnabled) stopHum();
+    const btn = document.getElementById('c8-btn-sfx');
+    if (btn) {
+      btn.classList.toggle('on', soundEnabled);
+      btn.textContent = soundEnabled ? '🔊' : '🔇';
+    }
+  };
+  window.__v982CrashAudio = function (sfxOn, hapOn) {
     soundEnabled = Boolean(sfxOn);
     hapticsEnabled = Boolean(hapOn);
     if (!soundEnabled) stopHum();
@@ -11134,7 +11148,7 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
   let gGain = null;
   let gTimer = 0;
   let gStep = 0;
-  const STEP_MS = 123;
+  let stepMs = Math.max(95, Math.min(160, parseInt(localStorage.getItem('v982StepMs') || '123', 10) || 123));
   const BARS = [
     { bass: 87.31,  arp: [174.61, 220.00, 261.63, 329.63] },
     { bass: 98.00,  arp: [196.00, 246.94, 293.66, 329.63] },
@@ -11229,7 +11243,7 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
     if (!isMusicActive() || document.hidden) return;
     ensureGrooveBus();
     tickGroove();
-    gTimer = setInterval(tickGroove, STEP_MS);
+    gTimer = setInterval(tickGroove, stepMs);
   }
 
   function paintMusicBtn() {
@@ -11262,8 +11276,8 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
     if (typeof sound !== 'undefined' && sound) {
       sound.on = isSfxActive();
     }
-    if (window.__v981CrashAudio) window.__v981CrashAudio(isSfxActive(), Boolean(cfg.haptics));
-    if (window.__v981DiceAudio) window.__v981DiceAudio(isSfxActive());
+    if (window.__v982CrashAudio) window.__v982CrashAudio(isSfxActive(), Boolean(cfg.haptics));
+    if (window.__v982DiceAudio) window.__v982DiceAudio(isSfxActive());
     paintMusicBtn();
   }
 
@@ -11424,6 +11438,11 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
           '<button id="v980-sw-mus" class="v980-sw" type="button"></button>' +
         '</div>' +
         '<input id="v980-rng-mus" class="v980-slider" type="range" min="0" max="100" step="1"/>' +
+        '<div class="v980-seg c3">' +
+          '<button class="v980-seg-btn' + (stepMs === 134 ? ' on' : '') + '" data-v982-ms="134" type="button">112 BPM</button>' +
+          '<button class="v980-seg-btn' + (stepMs === 123 ? ' on' : '') + '" data-v982-ms="123" type="button">122 BPM</button>' +
+          '<button class="v980-seg-btn' + (stepMs === 115 ? ' on' : '') + '" data-v982-ms="115" type="button">130 BPM</button>' +
+        '</div>' +
       '</div>' +
       '<div class="v980-card">' +
         '<div class="v980-row">' +
@@ -11560,6 +11579,14 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
       applyAllPrefs();
       syncControls();
     };
+    body.querySelectorAll('[data-v982-ms]').forEach((b) => {
+      b.onclick = () => {
+        stepMs = parseInt(b.getAttribute('data-v982-ms'), 10) || 123;
+        try { localStorage.setItem('v982StepMs', String(stepMs)); } catch (_) {}
+        body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x === b));
+        syncGrooveLoop();
+      };
+    });
     body.querySelectorAll('[data-v980-th]').forEach((b) => {
       b.onclick = () => {
         try { localStorage.setItem('v920MenuTheme', b.getAttribute('data-v980-th')); } catch (_) {}
@@ -11621,5 +11648,6 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
 })();
 </script>
 <!-- @V980:SETTINGS:END -->
+<!-- @V982:AUDIO:SYNC -->
 </body>
 </html>
