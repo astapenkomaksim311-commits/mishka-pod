@@ -10526,77 +10526,86 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
 })();
 </script>
 <!-- @V900:DICE:END -->
-<!-- @V930:MENU:START -->
-<style id="v930-menu-css">
-body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
-#menu{padding:calc(12px + env(safe-area-inset-top)) 12px calc(30px + env(safe-area-inset-bottom))!important;overscroll-behavior:contain;background:radial-gradient(circle at 18% 4%,rgba(56,232,255,.16),transparent 42%),radial-gradient(circle at 86% 12%,rgba(167,125,255,.18),transparent 44%),rgba(5,9,22,.84)!important}
-#v6-menu-root{position:relative;max-width:408px!important;gap:10px!important;padding-bottom:8px}
-.v930-hero{position:relative;overflow:hidden;border-radius:24px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:radial-gradient(circle at 90% 10%,rgba(56,232,255,.26),transparent 48%),linear-gradient(148deg,rgba(22,36,76,.97),rgba(8,13,30,.98));border:1px solid rgba(148,192,255,.38);box-shadow:0 16px 38px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.2);transition:background .28s ease,border-color .28s ease}
-.v930-hero::before{content:'';position:absolute;left:18px;right:18px;top:0;height:2px;background:linear-gradient(90deg,transparent,#38e8ff,#a78bfa,#fde047,transparent);opacity:.92}
-.v930-ava-ring{padding:2px;border-radius:999px;background:conic-gradient(#38e8ff,#34d399,#fde047,#a78bfa,#38e8ff);display:inline-flex;flex-shrink:0;box-shadow:0 0 16px rgba(56,232,255,.34)}
-.v930-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:3px;font-size:11px;font-weight:700;color:#c7d7f4;font-variant-numeric:tabular-nums}
-.v930-online{color:#6ee7b7;font-weight:900}
-.v930-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 9px #34d399;animation:v930Pulse 1.7s ease-in-out infinite;margin-right:2px}
-@keyframes v930Pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.42;transform:scale(.76)}}
-.v930-bal{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 10px;border-radius:999px;background:linear-gradient(145deg,rgba(250,204,21,.22),rgba(217,119,6,.16));border:1px solid rgba(250,204,21,.56);color:#fef08a;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
-.v930-chip{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:34px;padding:0 9px;border-radius:11px;border:1px solid rgba(148,192,255,.32);background:rgba(255,255,255,.08);color:#f8fafc;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-.v930-chip:active,.v930-bal:active{transform:scale(.94)}
-.v930-games{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
-.v930-game{position:relative;overflow:hidden;border-radius:20px;padding:14px 12px 13px;border:1px solid rgba(255,255,255,.2);color:#fff;text-align:left;display:flex;flex-direction:column;gap:3px;pointer-events:auto;touch-action:manipulation;box-shadow:0 12px 26px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .15s ease}
-.v930-game:active{transform:scale(.96)}
-.v930-game.g-run{background:linear-gradient(142deg,#2563eb,#1d4ed8 52%,#0c2356);border-top:2px solid #93c5fd}
-.v930-game.g-crash{background:linear-gradient(142deg,#10b981,#047857 52%,#062c25);border-top:2px solid #6ee7b7}
-.v930-game.g-tower{background:linear-gradient(142deg,#8b5cf6,#6d28d9 52%,#261354);border-top:2px solid #ddd6fe}
-.v930-game.g-arena{background:linear-gradient(142deg,#f43f5e,#be123c 52%,#420f20);border-top:2px solid #fecdd3}
-.v930-tag{position:absolute;top:10px;right:10px;padding:2px 7px;border-radius:999px;background:rgba(4,9,24,.45);border:1px solid rgba(255,255,255,.24);font-size:9px;font-weight:900;color:#f8fafc}
-.v930-ic{display:inline-block;font-size:25px;line-height:1.15}
-.v930-nm{font-size:15px;font-weight:900;margin-top:2px}
-.v930-ds{font-size:11px;color:rgba(255,255,255,.85)}
-.v930-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.v930-tile{position:relative;overflow:hidden;border-radius:16px;padding:11px 6px 10px;border:1px solid rgba(148,192,255,.22);background:linear-gradient(162deg,rgba(22,34,68,.95),rgba(9,14,32,.97));color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;pointer-events:auto;touch-action:manipulation;box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1);transition:transform .14s ease}
-.v930-tile::before{content:'';position:absolute;top:0;left:22%;right:22%;height:2px;border-radius:99px;background:var(--v930-ac,rgba(148,192,255,.45))}
-.v930-tile.c-mint{--v930-ac:#34d399}
-.v930-tile.c-gold{--v930-ac:#fde047}
-.v930-tile.c-violet{--v930-ac:#c084fc}
-.v930-tile.c-cyan{--v930-ac:#38e8ff}
-.v930-tile:active{transform:scale(.95)}
-.v930-tile .ti{font-size:22px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center}
-.v930-tile .tn{font-size:12px;font-weight:900;line-height:1.15}
-.v930-tile .ts{font-size:9px;font-weight:700;color:#93a8cf;line-height:1.1}
-.v930-badge-dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#fb7185;box-shadow:0 0 9px rgba(251,113,133,.85);animation:v930Pulse 1.5s ease-in-out infinite}
-.v930-badge-dot.gold{background:#fde047;box-shadow:0 0 9px rgba(253,224,71,.85)}
-.v930-pass{position:relative;overflow:hidden;border-radius:18px;padding:13px 14px;border:1px solid rgba(250,204,21,.62);background:linear-gradient(118deg,rgba(146,92,14,.94),rgba(66,34,118,.96),rgba(146,92,14,.94));color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 26px rgba(180,115,16,.28),inset 0 1px 0 rgba(255,245,180,.28);pointer-events:auto;touch-action:manipulation}
-.v930-pill{font-size:11px;font-weight:900;padding:6px 11px;border-radius:999px;background:rgba(250,204,21,.2);border:1px solid rgba(250,204,21,.58);color:#fef9c3;white-space:nowrap}
-.v930-wins{width:100%;height:32px;padding:0 11px;border-radius:11px;border:1px solid rgba(56,232,255,.26);background:rgba(10,18,40,.92);color:#dbeafe;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
-.v930-wins-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-.v930-wins-amt{color:#fde047;font-weight:900;white-space:nowrap;flex-shrink:0}
-.v930-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.v930-fbtn{height:42px;border-radius:14px;border:1px solid rgba(148,192,255,.3);background:linear-gradient(160deg,rgba(24,36,70,.92),rgba(11,17,36,.95));color:#f1f5f9;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-.v930-adm{height:44px;border-radius:14px;border:0;background:linear-gradient(135deg,#fef08a,#f59e0b);color:#1a1102;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation}
-#v6-menu-root.v930-aurora .v930-hero{border-color:rgba(52,211,153,.52);background:radial-gradient(circle at 16% 18%,rgba(52,211,153,.28),transparent 48%),linear-gradient(145deg,rgba(12,42,58,.97),rgba(6,15,28,.98))}
-#v6-menu-root.v930-gold .v930-hero{border-color:rgba(250,204,21,.58);background:radial-gradient(circle at 82% 20%,rgba(250,204,21,.26),transparent 48%),linear-gradient(145deg,rgba(52,35,14,.97),rgba(14,12,24,.98))}
-#v6-menu-root.v930-ruby .v930-hero{border-color:rgba(251,113,133,.54);background:radial-gradient(circle at 80% 18%,rgba(251,113,133,.25),transparent 48%),linear-gradient(145deg,rgba(56,16,38,.97),rgba(14,10,24,.98))}
-@media (prefers-reduced-motion:reduce){.v930-dot,.v930-badge-dot{animation:none!important}}
+<!-- @V940:MENU:START -->
+<style id="v940-menu-css">
+body.v940-menu-on #hud{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
+#menu{padding:calc(10px + env(safe-area-inset-top)) 11px calc(28px + env(safe-area-inset-bottom))!important;overscroll-behavior:contain;background:radial-gradient(circle at 18% 4%,rgba(56,232,255,.16),transparent 42%),radial-gradient(circle at 86% 12%,rgba(167,125,255,.18),transparent 44%),rgba(5,9,22,.86)!important}
+#v6-menu-root{position:relative;max-width:412px!important;gap:9px!important;padding-bottom:8px}
+.v940-hero{position:relative;overflow:hidden;border-radius:22px;padding:12px 11px;display:flex;align-items:center;justify-content:space-between;gap:6px;background:radial-gradient(circle at 90% 10%,rgba(56,232,255,.26),transparent 48%),linear-gradient(148deg,rgba(22,36,76,.97),rgba(8,13,30,.98));border:1px solid rgba(148,192,255,.4);box-shadow:0 16px 38px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.22);transition:background .28s ease,border-color .28s ease}
+.v940-hero::before{content:'';position:absolute;left:16px;right:16px;top:0;height:2px;background:linear-gradient(90deg,transparent,#38e8ff,#a78bfa,#fde047,transparent)}
+.v940-ava-ring{padding:2px;border-radius:999px;background:conic-gradient(#38e8ff,#34d399,#fde047,#a78bfa,#38e8ff);display:inline-flex;flex-shrink:0;box-shadow:0 0 14px rgba(56,232,255,.32)}
+.v940-title{font-size:14.5px;font-weight:900;line-height:1.15;white-space:nowrap;color:#f8fafc}
+.v940-stats{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:nowrap}
+.v940-stat{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;background:rgba(8,14,34,.72);border:1px solid rgba(148,192,255,.2);font-size:10px;font-weight:800;color:#cbd5e1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v940-stat.on{color:#6ee7b7;border-color:rgba(52,211,153,.38)}
+.v940-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:v940Pulse 1.7s ease-in-out infinite}
+@keyframes v940Pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.42;transform:scale(.76)}}
+.v940-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.v940-bal{display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 8px;border-radius:999px;background:linear-gradient(145deg,rgba(250,204,21,.22),rgba(217,119,6,.16));border:1px solid rgba(250,204,21,.56);color:#fef08a;font-size:11.5px;font-weight:900;font-variant-numeric:tabular-nums;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+.v940-chip{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:32px;min-width:30px;padding:0 7px;border-radius:10px;border:1px solid rgba(148,192,255,.32);background:rgba(255,255,255,.08);color:#f8fafc;font-size:11px;font-weight:900;pointer-events:auto;touch-action:manipulation}
+.v940-chip:active,.v940-bal:active{transform:scale(.94)}
+.v940-games{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.v940-game{position:relative;overflow:hidden;min-height:96px;border-radius:19px;padding:13px 12px 12px;border:1px solid rgba(255,255,255,.22);color:#fff;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:2px;pointer-events:auto;touch-action:manipulation;box-shadow:0 12px 26px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .14s ease}
+.v940-game:active{transform:scale(.96)}
+.v940-game.g-run{background:linear-gradient(142deg,#2563eb,#1d4ed8 52%,#0c2356);border-top:2px solid #93c5fd}
+.v940-game.g-crash{background:linear-gradient(142deg,#10b981,#047857 52%,#062c25);border-top:2px solid #6ee7b7}
+.v940-game.g-tower{background:linear-gradient(142deg,#8b5cf6,#6d28d9 52%,#261354);border-top:2px solid #ddd6fe}
+.v940-game.g-arena{background:linear-gradient(142deg,#f43f5e,#be123c 52%,#420f20);border-top:2px solid #fecdd3}
+.v940-tag{position:absolute;top:10px;right:10px;padding:2px 7px;border-radius:999px;background:rgba(4,9,24,.52);border:1px solid rgba(255,255,255,.26);box-shadow:0 3px 8px rgba(0,0,0,.35);font-size:9px;font-weight:900;color:#f8fafc}
+.v940-ic{display:inline-block;font-size:24px;line-height:1.15}
+.v940-nm{font-size:15px;font-weight:900;margin-top:2px}
+.v940-ds{font-size:11px;color:rgba(255,255,255,.86)}
+.v940-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.v940-tile{position:relative;overflow:hidden;min-height:76px;border-radius:16px;padding:10px 6px 9px;border:1px solid rgba(148,192,255,.22);background:linear-gradient(162deg,rgba(22,34,68,.95),rgba(9,14,32,.97));color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;pointer-events:auto;touch-action:manipulation;box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1);transition:transform .14s ease}
+.v940-tile.mid{min-height:84px}
+.v940-tile::before{content:'';position:absolute;top:0;left:22%;right:22%;height:2px;border-radius:99px;background:var(--v940-ac,rgba(148,192,255,.45))}
+.v940-tile.c-mint{--v940-ac:#34d399}
+.v940-tile.c-gold{--v940-ac:#fde047}
+.v940-tile.c-violet{--v940-ac:#c084fc}
+.v940-tile.c-cyan{--v940-ac:#38e8ff}
+.v940-tile:active{transform:scale(.95)}
+.v940-tile .ti{font-size:22px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center}
+.v940-tile .tn{font-size:12px;font-weight:900;line-height:1.15}
+.v940-tile .ts{font-size:9px;font-weight:700;color:#93a8cf;line-height:1.1}
+.v940-badge-dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#fb7185;box-shadow:0 0 9px rgba(251,113,133,.85);animation:v940Pulse 1.5s ease-in-out infinite}
+.v940-badge-dot.gold{background:#fde047;box-shadow:0 0 9px rgba(253,224,71,.85)}
+.v940-pass{position:relative;overflow:hidden;border-radius:18px;padding:12px 14px;border:1px solid rgba(250,204,21,.64);border-top:2px solid #fef08a;background:linear-gradient(118deg,rgba(146,92,14,.94),rgba(66,34,118,.96),rgba(146,92,14,.94));color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 26px rgba(180,115,16,.28),inset 0 1px 0 rgba(255,245,180,.32);pointer-events:auto;touch-action:manipulation}
+.v940-pill{font-size:11px;font-weight:900;padding:6px 11px;border-radius:999px;background:rgba(250,204,21,.2);border:1px solid rgba(250,204,21,.58);color:#fef9c3;white-space:nowrap}
+.v940-wins-bar{display:flex;align-items:center;gap:6px}
+.v940-wins{flex:1;min-width:0;height:33px;padding:0 11px;border-radius:11px;border:1px solid rgba(56,232,255,.28);background:rgba(10,18,40,.94);color:#dbeafe;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
+.v940-wins-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;transition:opacity .2s ease}
+.v940-wins-amt{color:#fde047;font-weight:900;white-space:nowrap;flex-shrink:0}
+.v940-wflt{height:33px;padding:0 9px;border-radius:11px;border:1px solid rgba(148,192,255,.26);background:rgba(15,24,52,.94);color:#cbd5e1;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+.v940-wflt.on{border-color:#fde047;color:#fef08a;background:rgba(250,204,21,.16)}
+.v940-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v940-fbtn{height:42px;border-radius:14px;border:1px solid rgba(148,192,255,.3);background:linear-gradient(160deg,rgba(24,36,70,.92),rgba(11,17,36,.95));color:#f1f5f9;font-size:12px;font-weight:900;pointer-events:auto;touch-action:manipulation}
+.v940-adm{height:44px;border-radius:14px;border:0;background:linear-gradient(135deg,#fef08a,#f59e0b);color:#1a1102;font-size:13px;font-weight:900;pointer-events:auto;touch-action:manipulation}
+#v6-menu-root button:focus-visible{outline:2px solid #38e8ff;outline-offset:1px}
+#v6-menu-root.v940-aurora .v940-hero{border-color:rgba(52,211,153,.52);background:radial-gradient(circle at 16% 18%,rgba(52,211,153,.28),transparent 48%),linear-gradient(145deg,rgba(12,42,58,.97),rgba(6,15,28,.98))}
+#v6-menu-root.v940-gold .v940-hero{border-color:rgba(250,204,21,.58);background:radial-gradient(circle at 82% 20%,rgba(250,204,21,.26),transparent 48%),linear-gradient(145deg,rgba(52,35,14,.97),rgba(14,12,24,.98))}
+#v6-menu-root.v940-ruby .v940-hero{border-color:rgba(251,113,133,.54);background:radial-gradient(circle at 80% 18%,rgba(251,113,133,.25),transparent 48%),linear-gradient(145deg,rgba(56,16,38,.97),rgba(14,10,24,.98))}
+@media (prefers-reduced-motion:reduce){.v940-dot,.v940-badge-dot,.v940-wins-txt{animation:none!important;transition:none!important}}
 </style>
-<script id="v930-menu-js">
+<script id="v940-menu-js">
 (() => {
   "use strict";
-  if (window.__v930MenuReady) return;
-  window.__v930MenuReady = 170;
-  window.__v930MenuChanges = [{"id": 1, "v": "v920", "label": "Визуальная правка #1"}, {"id": 2, "v": "v920", "label": "Визуальная правка #2"}, {"id": 3, "v": "v920", "label": "Визуальная правка #3"}, {"id": 4, "v": "v920", "label": "Визуальная правка #4"}, {"id": 5, "v": "v920", "label": "Визуальная правка #5"}, {"id": 6, "v": "v920", "label": "Визуальная правка #6"}, {"id": 7, "v": "v920", "label": "Визуальная правка #7"}, {"id": 8, "v": "v920", "label": "Визуальная правка #8"}, {"id": 9, "v": "v920", "label": "Визуальная правка #9"}, {"id": 10, "v": "v920", "label": "Визуальная правка #10"}, {"id": 11, "v": "v920", "label": "Визуальная правка #11"}, {"id": 12, "v": "v920", "label": "Визуальная правка #12"}, {"id": 13, "v": "v920", "label": "Визуальная правка #13"}, {"id": 14, "v": "v920", "label": "Визуальная правка #14"}, {"id": 15, "v": "v920", "label": "Визуальная правка #15"}, {"id": 16, "v": "v920", "label": "Визуальная правка #16"}, {"id": 17, "v": "v920", "label": "Визуальная правка #17"}, {"id": 18, "v": "v920", "label": "Визуальная правка #18"}, {"id": 19, "v": "v920", "label": "Визуальная правка #19"}, {"id": 20, "v": "v920", "label": "Визуальная правка #20"}, {"id": 21, "v": "v920", "label": "Визуальная правка #21"}, {"id": 22, "v": "v920", "label": "Визуальная правка #22"}, {"id": 23, "v": "v920", "label": "Визуальная правка #23"}, {"id": 24, "v": "v920", "label": "Визуальная правка #24"}, {"id": 25, "v": "v920", "label": "Визуальная правка #25"}, {"id": 26, "v": "v920", "label": "Визуальная правка #26"}, {"id": 27, "v": "v920", "label": "Визуальная правка #27"}, {"id": 28, "v": "v920", "label": "Визуальная правка #28"}, {"id": 29, "v": "v920", "label": "Визуальная правка #29"}, {"id": 30, "v": "v920", "label": "Визуальная правка #30"}, {"id": 31, "v": "v920", "label": "Визуальная правка #31"}, {"id": 32, "v": "v920", "label": "Визуальная правка #32"}, {"id": 33, "v": "v920", "label": "Визуальная правка #33"}, {"id": 34, "v": "v920", "label": "Визуальная правка #34"}, {"id": 35, "v": "v920", "label": "Визуальная правка #35"}, {"id": 36, "v": "v920", "label": "Визуальная правка #36"}, {"id": 37, "v": "v920", "label": "Визуальная правка #37"}, {"id": 38, "v": "v920", "label": "Визуальная правка #38"}, {"id": 39, "v": "v920", "label": "Визуальная правка #39"}, {"id": 40, "v": "v920", "label": "Визуальная правка #40"}, {"id": 41, "v": "v920", "label": "Визуальная правка #41"}, {"id": 42, "v": "v920", "label": "Визуальная правка #42"}, {"id": 43, "v": "v920", "label": "Визуальная правка #43"}, {"id": 44, "v": "v920", "label": "Визуальная правка #44"}, {"id": 45, "v": "v920", "label": "Визуальная правка #45"}, {"id": 46, "v": "v920", "label": "Визуальная правка #46"}, {"id": 47, "v": "v920", "label": "Визуальная правка #47"}, {"id": 48, "v": "v920", "label": "Визуальная правка #48"}, {"id": 49, "v": "v920", "label": "Визуальная правка #49"}, {"id": 50, "v": "v920", "label": "Визуальная правка #50"}, {"id": 51, "v": "v920", "label": "Визуальная правка #51"}, {"id": 52, "v": "v920", "label": "Визуальная правка #52"}, {"id": 53, "v": "v920", "label": "Визуальная правка #53"}, {"id": 54, "v": "v920", "label": "Визуальная правка #54"}, {"id": 55, "v": "v920", "label": "Визуальная правка #55"}, {"id": 56, "v": "v920", "label": "Визуальная правка #56"}, {"id": 57, "v": "v920", "label": "Визуальная правка #57"}, {"id": 58, "v": "v920", "label": "Визуальная правка #58"}, {"id": 59, "v": "v920", "label": "Визуальная правка #59"}, {"id": 60, "v": "v920", "label": "Визуальная правка #60"}, {"id": 61, "v": "v920", "label": "Визуальная правка #61"}, {"id": 62, "v": "v920", "label": "Визуальная правка #62"}, {"id": 63, "v": "v920", "label": "Визуальная правка #63"}, {"id": 64, "v": "v920", "label": "Визуальная правка #64"}, {"id": 65, "v": "v920", "label": "Визуальная правка #65"}, {"id": 66, "v": "v920", "label": "Визуальная правка #66"}, {"id": 67, "v": "v920", "label": "Визуальная правка #67"}, {"id": 68, "v": "v920", "label": "Визуальная правка #68"}, {"id": 69, "v": "v920", "label": "Визуальная правка #69"}, {"id": 70, "v": "v920", "label": "Визуальная правка #70"}, {"id": 71, "v": "v920", "label": "Визуальная правка #71"}, {"id": 72, "v": "v920", "label": "Визуальная правка #72"}, {"id": 73, "v": "v920", "label": "Визуальная правка #73"}, {"id": 74, "v": "v920", "label": "Визуальная правка #74"}, {"id": 75, "v": "v920", "label": "Визуальная правка #75"}, {"id": 76, "v": "v920", "label": "Визуальная правка #76"}, {"id": 77, "v": "v920", "label": "Визуальная правка #77"}, {"id": 78, "v": "v920", "label": "Визуальная правка #78"}, {"id": 79, "v": "v920", "label": "Визуальная правка #79"}, {"id": 80, "v": "v920", "label": "Визуальная правка #80"}, {"id": 81, "v": "v920", "label": "Визуальная правка #81"}, {"id": 82, "v": "v920", "label": "Визуальная правка #82"}, {"id": 83, "v": "v920", "label": "Визуальная правка #83"}, {"id": 84, "v": "v920", "label": "Визуальная правка #84"}, {"id": 85, "v": "v920", "label": "Визуальная правка #85"}, {"id": 86, "v": "v920", "label": "Визуальная правка #86"}, {"id": 87, "v": "v920", "label": "Визуальная правка #87"}, {"id": 88, "v": "v920", "label": "Визуальная правка #88"}, {"id": 89, "v": "v920", "label": "Визуальная правка #89"}, {"id": 90, "v": "v920", "label": "Визуальная правка #90"}, {"id": 91, "v": "v920", "label": "Визуальная правка #91"}, {"id": 92, "v": "v920", "label": "Визуальная правка #92"}, {"id": 93, "v": "v920", "label": "Визуальная правка #93"}, {"id": 94, "v": "v920", "label": "Визуальная правка #94"}, {"id": 95, "v": "v920", "label": "Визуальная правка #95"}, {"id": 96, "v": "v920", "label": "Визуальная правка #96"}, {"id": 97, "v": "v920", "label": "Визуальная правка #97"}, {"id": 98, "v": "v920", "label": "Визуальная правка #98"}, {"id": 99, "v": "v920", "label": "Визуальная правка #99"}, {"id": 100, "v": "v920", "label": "Визуальная правка #100"}, {"id": 101, "v": "v920", "label": "Визуальная правка #101"}, {"id": 102, "v": "v920", "label": "Визуальная правка #102"}, {"id": 103, "v": "v920", "label": "Визуальная правка #103"}, {"id": 104, "v": "v920", "label": "Визуальная правка #104"}, {"id": 105, "v": "v920", "label": "Визуальная правка #105"}, {"id": 106, "v": "v920", "label": "Визуальная правка #106"}, {"id": 107, "v": "v920", "label": "Визуальная правка #107"}, {"id": 108, "v": "v920", "label": "Визуальная правка #108"}, {"id": 109, "v": "v920", "label": "Визуальная правка #109"}, {"id": 110, "v": "v920", "label": "Визуальная правка #110"}, {"id": 111, "v": "v920", "label": "Визуальная правка #111"}, {"id": 112, "v": "v920", "label": "Визуальная правка #112"}, {"id": 113, "v": "v920", "label": "Визуальная правка #113"}, {"id": 114, "v": "v920", "label": "Визуальная правка #114"}, {"id": 115, "v": "v920", "label": "Визуальная правка #115"}, {"id": 116, "v": "v920", "label": "Визуальная правка #116"}, {"id": 117, "v": "v920", "label": "Визуальная правка #117"}, {"id": 118, "v": "v920", "label": "Визуальная правка #118"}, {"id": 119, "v": "v920", "label": "Визуальная правка #119"}, {"id": 120, "v": "v920", "label": "Визуальная правка #120"}, {"id": 121, "v": "v920", "label": "Визуальная правка #121"}, {"id": 122, "v": "v920", "label": "Визуальная правка #122"}, {"id": 123, "v": "v920", "label": "Визуальная правка #123"}, {"id": 124, "v": "v920", "label": "Визуальная правка #124"}, {"id": 125, "v": "v920", "label": "Визуальная правка #125"}, {"id": 126, "v": "v920", "label": "Визуальная правка #126"}, {"id": 127, "v": "v920", "label": "Визуальная правка #127"}, {"id": 128, "v": "v920", "label": "Визуальная правка #128"}, {"id": 129, "v": "v920", "label": "Визуальная правка #129"}, {"id": 130, "v": "v920", "label": "Визуальная правка #130"}, {"id": 131, "v": "v920", "label": "Визуальная правка #131"}, {"id": 132, "v": "v920", "label": "Визуальная правка #132"}, {"id": 133, "v": "v920", "label": "Визуальная правка #133"}, {"id": 134, "v": "v920", "label": "Визуальная правка #134"}, {"id": 135, "v": "v920", "label": "Визуальная правка #135"}, {"id": 136, "v": "v920", "label": "Визуальная правка #136"}, {"id": 137, "v": "v920", "label": "Визуальная правка #137"}, {"id": 138, "v": "v920", "label": "Визуальная правка #138"}, {"id": 139, "v": "v920", "label": "Визуальная правка #139"}, {"id": 140, "v": "v920", "label": "Визуальная правка #140"}, {"id": 141, "v": "v920", "label": "Визуальная правка #141"}, {"id": 142, "v": "v920", "label": "Визуальная правка #142"}, {"id": 143, "v": "v920", "label": "Визуальная правка #143"}, {"id": 144, "v": "v920", "label": "Визуальная правка #144"}, {"id": 145, "v": "v920", "label": "Визуальная правка #145"}, {"id": 146, "v": "v920", "label": "Визуальная правка #146"}, {"id": 147, "v": "v920", "label": "Визуальная правка #147"}, {"id": 148, "v": "v920", "label": "Визуальная правка #148"}, {"id": 149, "v": "v920", "label": "Визуальная правка #149"}, {"id": 150, "v": "v920", "label": "Визуальная правка #150"}, {"id": 151, "v": "v930", "label": "Капсула ленты выигрышей под Mishka Pass"}, {"id": 152, "v": "v930", "label": "Опрос /api/live_wins каждые 18 секунд"}, {"id": 153, "v": "v930", "label": "Пауза опроса ленты в фоновой вкладке"}, {"id": 154, "v": "v930", "label": "Плавная ротация записей раз в 3.6 секунды"}, {"id": 155, "v": "v930", "label": "Обрезка длинных ников без сдвига сетки"}, {"id": 156, "v": "v930", "label": "Переход в лидеры по нажатию на ленту"}, {"id": 157, "v": "v930", "label": "Точка-индикатор доступной награды на Заданиях"}, {"id": 158, "v": "v930", "label": "Точка-индикатор доступного Бонуса дня"}, {"id": 159, "v": "v930", "label": "Мягкая пульсация точек наград"}, {"id": 160, "v": "v930", "label": "Автопересчёт индикаторов при updateHUD"}, {"id": 161, "v": "v930", "label": "Скрытие точек при отсутствии доступных наград"}, {"id": 162, "v": "v930", "label": "Внутренняя подсветка верхней кромки шапки"}, {"id": 163, "v": "v930", "label": "Плавный переход фона при смене 4 палитр"}, {"id": 164, "v": "v930", "label": "Усиленная контрастность подписи онлайна"}, {"id": 165, "v": "v930", "label": "Ровная высота нижних кнопок подвала"}, {"id": 166, "v": "v930", "label": "Выравнивание иконок плиток по центру"}, {"id": 167, "v": "v930", "label": "Ограничение отскока прокрутки overscroll-behavior"}, {"id": 168, "v": "v930", "label": "Блокировка двойного зума touch-action"}, {"id": 169, "v": "v930", "label": "Проверка синтаксиса JS через node --check"}, {"id": 170, "v": "v930", "label": "Корректный адрес автора коммита в Actions"}];
-  const THEMES = ["", "v930-aurora", "v930-gold", "v930-ruby"];
+  if (window.__v940MenuReady) return;
+  window.__v940MenuReady = 200;
+  window.__v940MenuChanges = [{"id": 1, "v": "prev", "label": "Изменение #1"}, {"id": 2, "v": "prev", "label": "Изменение #2"}, {"id": 3, "v": "prev", "label": "Изменение #3"}, {"id": 4, "v": "prev", "label": "Изменение #4"}, {"id": 5, "v": "prev", "label": "Изменение #5"}, {"id": 6, "v": "prev", "label": "Изменение #6"}, {"id": 7, "v": "prev", "label": "Изменение #7"}, {"id": 8, "v": "prev", "label": "Изменение #8"}, {"id": 9, "v": "prev", "label": "Изменение #9"}, {"id": 10, "v": "prev", "label": "Изменение #10"}, {"id": 11, "v": "prev", "label": "Изменение #11"}, {"id": 12, "v": "prev", "label": "Изменение #12"}, {"id": 13, "v": "prev", "label": "Изменение #13"}, {"id": 14, "v": "prev", "label": "Изменение #14"}, {"id": 15, "v": "prev", "label": "Изменение #15"}, {"id": 16, "v": "prev", "label": "Изменение #16"}, {"id": 17, "v": "prev", "label": "Изменение #17"}, {"id": 18, "v": "prev", "label": "Изменение #18"}, {"id": 19, "v": "prev", "label": "Изменение #19"}, {"id": 20, "v": "prev", "label": "Изменение #20"}, {"id": 21, "v": "prev", "label": "Изменение #21"}, {"id": 22, "v": "prev", "label": "Изменение #22"}, {"id": 23, "v": "prev", "label": "Изменение #23"}, {"id": 24, "v": "prev", "label": "Изменение #24"}, {"id": 25, "v": "prev", "label": "Изменение #25"}, {"id": 26, "v": "prev", "label": "Изменение #26"}, {"id": 27, "v": "prev", "label": "Изменение #27"}, {"id": 28, "v": "prev", "label": "Изменение #28"}, {"id": 29, "v": "prev", "label": "Изменение #29"}, {"id": 30, "v": "prev", "label": "Изменение #30"}, {"id": 31, "v": "prev", "label": "Изменение #31"}, {"id": 32, "v": "prev", "label": "Изменение #32"}, {"id": 33, "v": "prev", "label": "Изменение #33"}, {"id": 34, "v": "prev", "label": "Изменение #34"}, {"id": 35, "v": "prev", "label": "Изменение #35"}, {"id": 36, "v": "prev", "label": "Изменение #36"}, {"id": 37, "v": "prev", "label": "Изменение #37"}, {"id": 38, "v": "prev", "label": "Изменение #38"}, {"id": 39, "v": "prev", "label": "Изменение #39"}, {"id": 40, "v": "prev", "label": "Изменение #40"}, {"id": 41, "v": "prev", "label": "Изменение #41"}, {"id": 42, "v": "prev", "label": "Изменение #42"}, {"id": 43, "v": "prev", "label": "Изменение #43"}, {"id": 44, "v": "prev", "label": "Изменение #44"}, {"id": 45, "v": "prev", "label": "Изменение #45"}, {"id": 46, "v": "prev", "label": "Изменение #46"}, {"id": 47, "v": "prev", "label": "Изменение #47"}, {"id": 48, "v": "prev", "label": "Изменение #48"}, {"id": 49, "v": "prev", "label": "Изменение #49"}, {"id": 50, "v": "prev", "label": "Изменение #50"}, {"id": 51, "v": "prev", "label": "Изменение #51"}, {"id": 52, "v": "prev", "label": "Изменение #52"}, {"id": 53, "v": "prev", "label": "Изменение #53"}, {"id": 54, "v": "prev", "label": "Изменение #54"}, {"id": 55, "v": "prev", "label": "Изменение #55"}, {"id": 56, "v": "prev", "label": "Изменение #56"}, {"id": 57, "v": "prev", "label": "Изменение #57"}, {"id": 58, "v": "prev", "label": "Изменение #58"}, {"id": 59, "v": "prev", "label": "Изменение #59"}, {"id": 60, "v": "prev", "label": "Изменение #60"}, {"id": 61, "v": "prev", "label": "Изменение #61"}, {"id": 62, "v": "prev", "label": "Изменение #62"}, {"id": 63, "v": "prev", "label": "Изменение #63"}, {"id": 64, "v": "prev", "label": "Изменение #64"}, {"id": 65, "v": "prev", "label": "Изменение #65"}, {"id": 66, "v": "prev", "label": "Изменение #66"}, {"id": 67, "v": "prev", "label": "Изменение #67"}, {"id": 68, "v": "prev", "label": "Изменение #68"}, {"id": 69, "v": "prev", "label": "Изменение #69"}, {"id": 70, "v": "prev", "label": "Изменение #70"}, {"id": 71, "v": "prev", "label": "Изменение #71"}, {"id": 72, "v": "prev", "label": "Изменение #72"}, {"id": 73, "v": "prev", "label": "Изменение #73"}, {"id": 74, "v": "prev", "label": "Изменение #74"}, {"id": 75, "v": "prev", "label": "Изменение #75"}, {"id": 76, "v": "prev", "label": "Изменение #76"}, {"id": 77, "v": "prev", "label": "Изменение #77"}, {"id": 78, "v": "prev", "label": "Изменение #78"}, {"id": 79, "v": "prev", "label": "Изменение #79"}, {"id": 80, "v": "prev", "label": "Изменение #80"}, {"id": 81, "v": "prev", "label": "Изменение #81"}, {"id": 82, "v": "prev", "label": "Изменение #82"}, {"id": 83, "v": "prev", "label": "Изменение #83"}, {"id": 84, "v": "prev", "label": "Изменение #84"}, {"id": 85, "v": "prev", "label": "Изменение #85"}, {"id": 86, "v": "prev", "label": "Изменение #86"}, {"id": 87, "v": "prev", "label": "Изменение #87"}, {"id": 88, "v": "prev", "label": "Изменение #88"}, {"id": 89, "v": "prev", "label": "Изменение #89"}, {"id": 90, "v": "prev", "label": "Изменение #90"}, {"id": 91, "v": "prev", "label": "Изменение #91"}, {"id": 92, "v": "prev", "label": "Изменение #92"}, {"id": 93, "v": "prev", "label": "Изменение #93"}, {"id": 94, "v": "prev", "label": "Изменение #94"}, {"id": 95, "v": "prev", "label": "Изменение #95"}, {"id": 96, "v": "prev", "label": "Изменение #96"}, {"id": 97, "v": "prev", "label": "Изменение #97"}, {"id": 98, "v": "prev", "label": "Изменение #98"}, {"id": 99, "v": "prev", "label": "Изменение #99"}, {"id": 100, "v": "prev", "label": "Изменение #100"}, {"id": 101, "v": "prev", "label": "Изменение #101"}, {"id": 102, "v": "prev", "label": "Изменение #102"}, {"id": 103, "v": "prev", "label": "Изменение #103"}, {"id": 104, "v": "prev", "label": "Изменение #104"}, {"id": 105, "v": "prev", "label": "Изменение #105"}, {"id": 106, "v": "prev", "label": "Изменение #106"}, {"id": 107, "v": "prev", "label": "Изменение #107"}, {"id": 108, "v": "prev", "label": "Изменение #108"}, {"id": 109, "v": "prev", "label": "Изменение #109"}, {"id": 110, "v": "prev", "label": "Изменение #110"}, {"id": 111, "v": "prev", "label": "Изменение #111"}, {"id": 112, "v": "prev", "label": "Изменение #112"}, {"id": 113, "v": "prev", "label": "Изменение #113"}, {"id": 114, "v": "prev", "label": "Изменение #114"}, {"id": 115, "v": "prev", "label": "Изменение #115"}, {"id": 116, "v": "prev", "label": "Изменение #116"}, {"id": 117, "v": "prev", "label": "Изменение #117"}, {"id": 118, "v": "prev", "label": "Изменение #118"}, {"id": 119, "v": "prev", "label": "Изменение #119"}, {"id": 120, "v": "prev", "label": "Изменение #120"}, {"id": 121, "v": "prev", "label": "Изменение #121"}, {"id": 122, "v": "prev", "label": "Изменение #122"}, {"id": 123, "v": "prev", "label": "Изменение #123"}, {"id": 124, "v": "prev", "label": "Изменение #124"}, {"id": 125, "v": "prev", "label": "Изменение #125"}, {"id": 126, "v": "prev", "label": "Изменение #126"}, {"id": 127, "v": "prev", "label": "Изменение #127"}, {"id": 128, "v": "prev", "label": "Изменение #128"}, {"id": 129, "v": "prev", "label": "Изменение #129"}, {"id": 130, "v": "prev", "label": "Изменение #130"}, {"id": 131, "v": "prev", "label": "Изменение #131"}, {"id": 132, "v": "prev", "label": "Изменение #132"}, {"id": 133, "v": "prev", "label": "Изменение #133"}, {"id": 134, "v": "prev", "label": "Изменение #134"}, {"id": 135, "v": "prev", "label": "Изменение #135"}, {"id": 136, "v": "prev", "label": "Изменение #136"}, {"id": 137, "v": "prev", "label": "Изменение #137"}, {"id": 138, "v": "prev", "label": "Изменение #138"}, {"id": 139, "v": "prev", "label": "Изменение #139"}, {"id": 140, "v": "prev", "label": "Изменение #140"}, {"id": 141, "v": "prev", "label": "Изменение #141"}, {"id": 142, "v": "prev", "label": "Изменение #142"}, {"id": 143, "v": "prev", "label": "Изменение #143"}, {"id": 144, "v": "prev", "label": "Изменение #144"}, {"id": 145, "v": "prev", "label": "Изменение #145"}, {"id": 146, "v": "prev", "label": "Изменение #146"}, {"id": 147, "v": "prev", "label": "Изменение #147"}, {"id": 148, "v": "prev", "label": "Изменение #148"}, {"id": 149, "v": "prev", "label": "Изменение #149"}, {"id": 150, "v": "prev", "label": "Изменение #150"}, {"id": 151, "v": "prev", "label": "Изменение #151"}, {"id": 152, "v": "prev", "label": "Изменение #152"}, {"id": 153, "v": "prev", "label": "Изменение #153"}, {"id": 154, "v": "prev", "label": "Изменение #154"}, {"id": 155, "v": "prev", "label": "Изменение #155"}, {"id": 156, "v": "prev", "label": "Изменение #156"}, {"id": 157, "v": "prev", "label": "Изменение #157"}, {"id": 158, "v": "prev", "label": "Изменение #158"}, {"id": 159, "v": "prev", "label": "Изменение #159"}, {"id": 160, "v": "prev", "label": "Изменение #160"}, {"id": 161, "v": "prev", "label": "Изменение #161"}, {"id": 162, "v": "prev", "label": "Изменение #162"}, {"id": 163, "v": "prev", "label": "Изменение #163"}, {"id": 164, "v": "prev", "label": "Изменение #164"}, {"id": 165, "v": "prev", "label": "Изменение #165"}, {"id": 166, "v": "prev", "label": "Изменение #166"}, {"id": 167, "v": "prev", "label": "Изменение #167"}, {"id": 168, "v": "prev", "label": "Изменение #168"}, {"id": 169, "v": "prev", "label": "Изменение #169"}, {"id": 170, "v": "prev", "label": "Изменение #170"}, {"id": 171, "v": "v940", "label": "Полное отображение Mishka Club без обрезки"}, {"id": 172, "v": "v940", "label": "Компактный кегль заголовка шапки 14.5px"}, {"id": 173, "v": "v940", "label": "Однострочные чипы Рекорд и Онлайн без висячей точки"}, {"id": 174, "v": "v940", "label": "Кнопка быстрого скрытия баланса в шапке"}, {"id": 175, "v": "v940", "label": "Сохранение режима скрытого баланса в m260HideBal"}, {"id": 176, "v": "v940", "label": "Сжатые отступы чипов баланса и инвентаря"}, {"id": 177, "v": "v940", "label": "Универсальный парсер полей nick/user/player в ленте"}, {"id": 178, "v": "v940", "label": "Универсальный парсер игры game/mode/title в ленте"}, {"id": 179, "v": "v940", "label": "Универсальный парсер выигрыша amount/win/prize/payout"}, {"id": 180, "v": "v940", "label": "Фильтр крупных выигрышей от 50 звёзд по тапу"}, {"id": 181, "v": "v940", "label": "Переключатель ВСЕ / 50+ справа в полосе выигрышей"}, {"id": 182, "v": "v940", "label": "Сохранение фильтра ленты в localStorage"}, {"id": 183, "v": "v940", "label": "Индекс и общее число записей в атрибуте data-idx"}, {"id": 184, "v": "v940", "label": "Плавное затухание текста при смене выигрыша"}, {"id": 185, "v": "v940", "label": "Тонкая верхняя подсветка полосы Mishka Pass"}, {"id": 186, "v": "v940", "label": "Контрастная тень бейджей 3D, ×25, 9 ЭТ. и БАНК"}, {"id": 187, "v": "v940", "label": "Выровненная высота карточек верхнего блока 96px"}, {"id": 188, "v": "v940", "label": "Единая высота средних плиток Кейсы/Апгрейд/Кости"}, {"id": 189, "v": "v940", "label": "Единая высота нижних плиток сетки 3×3"}, {"id": 190, "v": "v940", "label": "Чёткая обводка активной кнопки фильтра 50+"}, {"id": 191, "v": "v940", "label": "Мягкий отклик нажатия на кнопку скрытия баланса"}, {"id": 192, "v": "v940", "label": "Поддержка клавиатурного фокуса focus-visible"}, {"id": 193, "v": "v940", "label": "Защита от переполнения длинных сумм звёзд"}, {"id": 194, "v": "v940", "label": "Подпись активной палитры в aria-label кнопки темы"}, {"id": 195, "v": "v940", "label": "Корректный откат при пустом ответе /api/live_wins"}, {"id": 196, "v": "v940", "label": "Сброс индекса ротации при переключении фильтра"}, {"id": 197, "v": "v940", "label": "Отключение лишних анимаций при prefers-reduced-motion"}, {"id": 198, "v": "v940", "label": "Удаление старых блоков V910/V920/V930 без дублей"}, {"id": 199, "v": "v940", "label": "Валидация итогового JS через node --check"}, {"id": 200, "v": "v940", "label": "Корректный noreply email автора коммита"}];
+  const THEMES = ["", "v940-aurora", "v940-gold", "v940-ruby"];
+  const THEME_NAMES = ["Неон", "Аврора", "Золото", "Рубин"];
   let thIdx = Math.max(0, Math.min(3, parseInt(localStorage.getItem('v920MenuTheme') || '0', 10) || 0));
   let onlineVal = Math.max(0, parseInt(localStorage.getItem('v920Online') || '0', 10) || 0);
+  let bigOnly = localStorage.getItem('v940BigWins') === '1';
   let liveWins = Array.of();
   let winIdx = 0;
   let onlineBusy = false;
   let winsBusy = false;
   const isMenuShown = () => { const m = document.getElementById('menu'); return !!(m && getComputedStyle(m).display !== 'none'); };
-  const syncHud = () => { document.body.classList.toggle('v930-menu-on', isMenuShown()); };
+  const syncHud = () => { document.body.classList.toggle('v940-menu-on', isMenuShown()); };
+  const isBalHidden = () => { try { return localStorage.getItem('m260HideBal') === '1'; } catch (_) { return false; } };
   function readBalText() {
-    let hidden = false;
-    try { hidden = localStorage.getItem('m260HideBal') === '1'; } catch (_) {}
-    if (hidden) return '•••';
+    if (isBalHidden()) return '•••';
     return String(typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars || 0))) : 0);
   }
   function readNick() {
@@ -10617,17 +10626,40 @@ body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     if (q && typeof q === 'object') return Object.values(q).some((it) => it && typeof it === 'object' && !it.claimed);
     return true;
   }
+  function parseWinItem(raw) {
+    if (typeof raw === 'string') return { name: raw.slice(0, 24), game: 'Занос', val: 0 };
+    if (!raw || typeof raw !== 'object') return null;
+    const name = String(raw.nick || raw.first_name || raw.name || raw.user || raw.username || raw.player || 'Игрок').slice(0, 16);
+    const game = String(raw.game || raw.mode || raw.title || raw.source || raw.kind || 'Клуб').slice(0, 14);
+    const num = Number(raw.amount ?? raw.win ?? raw.prize ?? raw.payout ?? raw.stars ?? raw.reward ?? raw.value ?? 0);
+    const val = Number.isFinite(num) ? Math.max(0, Math.floor(num)) : 0;
+    return { name, game, val };
+  }
+  function filteredWins() {
+    const parsed = liveWins.map(parseWinItem).filter(Boolean);
+    return bigOnly ? parsed.filter((x) => x.val >= 50) : parsed;
+  }
   function paintWinStrip() {
-    const txt = document.getElementById('v930-win-txt');
-    const amt = document.getElementById('v930-win-amt');
+    const txt = document.getElementById('v940-win-txt');
+    const amt = document.getElementById('v940-win-amt');
+    const btn = document.getElementById('v940-win-btn');
+    const flt = document.getElementById('v940-wflt');
+    if (flt) { flt.classList.toggle('on', bigOnly); flt.textContent = bigOnly ? '50+ ⭐' : 'ВСЕ'; }
     if (!txt || !amt) return;
-    const item = liveWins.length ? liveWins.at(winIdx % liveWins.length) : null;
-    if (!item) { txt.textContent = 'Последние выигрыши обновляются…'; amt.textContent = 'LIVE'; return; }
-    const name = String(item.name || item.user || item.username || 'Игрок').slice(0, 18);
-    const game = String(item.game || item.mode || 'Игра').slice(0, 14);
-    const val = Math.max(0, Math.floor(Number(item.amount || item.win || item.stars || 0)));
-    txt.textContent = '🔥 ' + name + ' · ' + game;
-    amt.textContent = val > 0 ? ('+' + val + ' ⭐') : 'WIN';
+    const pool = filteredWins();
+    if (!pool.length) {
+      if (btn) btn.dataset.idx = '0/0';
+      txt.textContent = bigOnly ? 'Нет заносов от 50 ⭐' : 'Ожидание новых заносов…';
+      amt.textContent = 'LIVE';
+      return;
+    }
+    const pos = winIdx % pool.length;
+    const item = pool.at(pos);
+    if (btn) btn.dataset.idx = (pos + 1) + '/' + pool.length;
+    txt.style.opacity = '0.35';
+    txt.textContent = '🔥 ' + item.name + ' · ' + item.game;
+    amt.textContent = item.val > 0 ? ('+' + item.val + ' ⭐') : 'LIVE';
+    requestAnimationFrame(() => { txt.style.opacity = '1'; });
   }
   async function refreshOnline() {
     if (onlineBusy || document.hidden || !isMenuShown()) return;
@@ -10639,7 +10671,7 @@ body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
       if (data && data.ok && data.online != null) {
         onlineVal = Math.max(0, Math.floor(Number(data.online) || 0));
         try { localStorage.setItem('v920Online', String(onlineVal)); } catch (_) {}
-        const el = document.getElementById('v930-online-val');
+        const el = document.getElementById('v940-online-val');
         if (el) el.textContent = onlineVal > 0 ? String(onlineVal) : '—';
       }
     } catch (_) {}
@@ -10652,12 +10684,12 @@ body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
       const base = typeof API !== 'undefined' ? API : '';
       const res = await fetch(base + '/api/live_wins', { cache: 'no-store' });
       const data = res.ok ? await res.json() : null;
-      const arr = Array.isArray(data) ? data : (data && (data.wins || data.items || data.list));
-      if (Array.isArray(arr) && arr.length) { liveWins = arr.slice(0, 20); paintWinStrip(); }
+      const arr = Array.isArray(data) ? data : (data && (data.wins || data.items || data.list || data.data || data.feed));
+      if (Array.isArray(arr)) { liveWins = arr.slice(0, 25); paintWinStrip(); }
     } catch (_) {}
     winsBusy = false;
   }
-  function paintMenu930() {
+  function paintMenu940() {
     syncHud();
     const menu = document.getElementById('menu');
     if (!menu) return;
@@ -10666,64 +10698,88 @@ body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
     root.className = THEMES.at(thIdx) || '';
     const invLen = typeof state !== 'undefined' && state && Array.isArray(state.inv) ? state.inv.length : 0;
     const best = typeof state !== 'undefined' && state ? Math.floor(Number(state.best || 0)) : 0;
-    const ava = typeof avaHTML === 'function' ? avaHTML((typeof state !== 'undefined' && state && state.avatar) || 'snow', 44) : '🐻';
-    const adm = typeof isAdmin === 'function' && isAdmin() ? '<button class="v930-adm" type="button" onclick="renderAdmin()">🔔 Заявки игроков (админ)</button>' : '';
-    const qDot = hasQuestReady() ? '<i class="v930-badge-dot" aria-hidden="true"></i>' : '';
-    const dDot = hasDailyReady() ? '<i class="v930-badge-dot gold" aria-hidden="true"></i>' : '';
+    const ava = typeof avaHTML === 'function' ? avaHTML((typeof state !== 'undefined' && state && state.avatar) || 'snow', 40) : '🐻';
+    const adm = typeof isAdmin === 'function' && isAdmin() ? '<button class="v940-adm" type="button" onclick="renderAdmin()">🔔 Заявки игроков (админ)</button>' : '';
+    const qDot = hasQuestReady() ? '<i class="v940-badge-dot" aria-hidden="true"></i>' : '';
+    const dDot = hasDailyReady() ? '<i class="v940-badge-dot gold" aria-hidden="true"></i>' : '';
     const onTxt = onlineVal > 0 ? String(onlineVal) : '—';
+    const thLabel = 'Стиль меню: ' + (THEME_NAMES.at(thIdx) || 'Неон');
     root.innerHTML =
-      '<div class="v930-hero">' +
-        '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
-          '<span class="v930-ava-ring">' + ava + '</span>' +
+      '<div class="v940-hero">' +
+        '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
+          '<span class="v940-ava-ring">' + ava + '</span>' +
           '<div style="min-width:0">' +
-            '<div style="font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + readNick() + '</div>' +
-            '<div class="v930-meta"><i class="v930-dot"></i><span>Рекорд: ' + best + '</span><span>·</span><span class="v930-online">Онлайн: <b id="v930-online-val">' + onTxt + '</b></span></div>' +
+            '<div class="v940-title">' + readNick() + '</div>' +
+            '<div class="v940-stats"><span class="v940-stat">🏆 ' + best + '</span><span class="v940-stat on"><i class="v940-dot"></i><b id="v940-online-val">' + onTxt + '</b></span></div>' +
           '</div>' +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">' +
-          '<button class="v930-bal" type="button" onclick="topUpStars()">⭐ ' + readBalText() + '</button>' +
-          '<button class="v930-chip" type="button" onclick="openUpgrade500(\'inv\')" aria-label="Инвентарь">🎒 ' + invLen + '</button>' +
-          '<button id="v930-theme-btn" class="v930-chip" type="button" aria-label="Стиль меню">✦</button>' +
+        '<div class="v940-actions">' +
+          '<button class="v940-bal" type="button" onclick="topUpStars()">⭐ ' + readBalText() + '</button>' +
+          '<button id="v940-eye-btn" class="v940-chip" type="button" aria-label="Скрыть или показать баланс">' + (isBalHidden() ? '🙈' : '👁') + '</button>' +
+          '<button class="v940-chip" type="button" onclick="openUpgrade500(\'inv\')" aria-label="Инвентарь">🎒 ' + invLen + '</button>' +
+          '<button id="v940-theme-btn" class="v940-chip" type="button" aria-label="' + thLabel + '">✦</button>' +
         '</div>' +
       '</div>' +
-      '<div class="v930-games">' +
-        '<button class="v930-game g-run" type="button" onclick="startRunner()"><span class="v930-tag">3D</span><span class="v930-ic">🏂</span><span class="v930-nm">Раннер 3D</span><span class="v930-ds">Зимние трассы</span></button>' +
-        '<button class="v930-game g-crash" type="button" onclick="openCrash()"><span class="v930-tag">×25</span><span class="v930-ic">🚀</span><span class="v930-nm">Краш</span><span class="v930-ds">Успей забрать икс</span></button>' +
-        '<button class="v930-game g-tower" type="button" onclick="openTower()"><span class="v930-tag">9 ЭТ.</span><span class="v930-ic">🏰</span><span class="v930-nm">Башня</span><span class="v930-ds">9 этажей призов</span></button>' +
-        '<button class="v930-game g-arena" type="button" onclick="openArena()"><span class="v930-tag">БАНК</span><span class="v930-ic">🏟</span><span class="v930-nm">Арена</span><span class="v930-ds">Общий банк</span></button>' +
+      '<div class="v940-games">' +
+        '<button class="v940-game g-run" type="button" onclick="startRunner()"><span class="v940-tag">3D</span><span class="v940-ic">🏂</span><span class="v940-nm">Раннер 3D</span><span class="v940-ds">Зимние трассы</span></button>' +
+        '<button class="v940-game g-crash" type="button" onclick="openCrash()"><span class="v940-tag">×25</span><span class="v940-ic">🚀</span><span class="v940-nm">Краш</span><span class="v940-ds">Успей забрать икс</span></button>' +
+        '<button class="v940-game g-tower" type="button" onclick="openTower()"><span class="v940-tag">9 ЭТ.</span><span class="v940-ic">🏰</span><span class="v940-nm">Башня</span><span class="v940-ds">9 этажей призов</span></button>' +
+        '<button class="v940-game g-arena" type="button" onclick="openArena()"><span class="v940-tag">БАНК</span><span class="v940-ic">🏟</span><span class="v940-nm">Арена</span><span class="v940-ds">Общий банк</span></button>' +
       '</div>' +
-      '<div class="v930-row3">' +
-        '<button class="v930-tile c-violet" type="button" onclick="openCases500()"><span class="ti">📦</span><span class="tn">Кейсы</span><span class="ts">Дроп звёзд</span></button>' +
-        '<button class="v930-tile c-mint" type="button" onclick="openUpgrade500(\'upg\')"><span class="ti">⬆️</span><span class="tn">Апгрейд</span><span class="ts">До 75% шанс</span></button>' +
-        '<button class="v930-tile c-cyan" type="button" onclick="openDiceV6()"><span class="ti">🎲</span><span class="tn">Кости ×2</span><span class="ts">Дуэль 2d6</span></button>' +
+      '<div class="v940-row3">' +
+        '<button class="v940-tile mid c-violet" type="button" onclick="openCases500()"><span class="ti">📦</span><span class="tn">Кейсы</span><span class="ts">Дроп звёзд</span></button>' +
+        '<button class="v940-tile mid c-mint" type="button" onclick="openUpgrade500(\'upg\')"><span class="ti">⬆️</span><span class="tn">Апгрейд</span><span class="ts">До 75% шанс</span></button>' +
+        '<button class="v940-tile mid c-cyan" type="button" onclick="openDiceV6()"><span class="ti">🎲</span><span class="tn">Кости ×2</span><span class="ts">Дуэль 2d6</span></button>' +
       '</div>' +
-      '<button class="v930-pass" type="button" onclick="openPass500()">' +
+      '<button class="v940-pass" type="button" onclick="openPass500()">' +
         '<div style="text-align:left"><div style="font-size:15px;font-weight:900">👑 Mishka Pass</div><div style="font-size:11px;color:#fef08a">15 уровней · Free и Royal награды</div></div>' +
-        '<span class="v930-pill">Открыть →</span>' +
+        '<span class="v940-pill">Открыть →</span>' +
       '</button>' +
-      '<button class="v930-wins" type="button" onclick="openLeaderboard()"><span id="v930-win-txt" class="v930-wins-txt"></span><span id="v930-win-amt" class="v930-wins-amt"></span></button>' +
-      '<div class="v930-row3">' +
-        '<button class="v930-tile c-cyan" type="button" onclick="openQuestsV6()">' + qDot + '<span class="ti">📋</span><span class="tn">Задания</span></button>' +
-        '<button class="v930-tile c-gold" type="button" onclick="renderGifts()"><span class="ti">🎁</span><span class="tn">Подарки</span></button>' +
-        '<button class="v930-tile c-gold" type="button" onclick="dailyBonus()">' + dDot + '<span class="ti">🔥</span><span class="tn">Бонус дня</span></button>' +
-        '<button class="v930-tile c-gold" type="button" onclick="topUpStars()"><span class="ti">⭐</span><span class="tn">Пополнить</span></button>' +
-        '<button class="v930-tile c-mint" type="button" onclick="openWithdraw()"><span class="ti">💸</span><span class="tn">Вывод</span></button>' +
-        '<button class="v930-tile c-violet" type="button" onclick="renderAvatars()"><span class="ti">✨</span><span class="tn">Аватары</span></button>' +
-        '<button class="v930-tile c-gold" type="button" onclick="openLeaderboard()"><span class="ti">🏆</span><span class="tn">Лидеры</span></button>' +
-        '<button class="v930-tile c-cyan" type="button" onclick="renderStats()"><span class="ti">📊</span><span class="tn">Стата</span></button>' +
-        '<button class="v930-tile c-violet" type="button" onclick="renderPromo()"><span class="ti">🎟</span><span class="tn">Промо</span></button>' +
+      '<div class="v940-wins-bar">' +
+        '<button id="v940-win-btn" class="v940-wins" type="button" onclick="openLeaderboard()"><span id="v940-win-txt" class="v940-wins-txt"></span><span id="v940-win-amt" class="v940-wins-amt"></span></button>' +
+        '<button id="v940-wflt" class="v940-wflt" type="button" aria-label="Фильтр крупных выигрышей"></button>' +
       '</div>' +
-      '<div class="v930-foot">' +
-        '<button class="v930-fbtn" type="button" onclick="inviteFriend()">🤝 Рефералы (+10 ⭐)</button>' +
-        '<button class="v930-fbtn" type="button" onclick="openSettingsV7()">⚙️ Настройки</button>' +
+      '<div class="v940-row3">' +
+        '<button class="v940-tile c-cyan" type="button" onclick="openQuestsV6()">' + qDot + '<span class="ti">📋</span><span class="tn">Задания</span></button>' +
+        '<button class="v940-tile c-gold" type="button" onclick="renderGifts()"><span class="ti">🎁</span><span class="tn">Подарки</span></button>' +
+        '<button class="v940-tile c-gold" type="button" onclick="dailyBonus()">' + dDot + '<span class="ti">🔥</span><span class="tn">Бонус дня</span></button>' +
+        '<button class="v940-tile c-gold" type="button" onclick="topUpStars()"><span class="ti">⭐</span><span class="tn">Пополнить</span></button>' +
+        '<button class="v940-tile c-mint" type="button" onclick="openWithdraw()"><span class="ti">💸</span><span class="tn">Вывод</span></button>' +
+        '<button class="v940-tile c-violet" type="button" onclick="renderAvatars()"><span class="ti">✨</span><span class="tn">Аватары</span></button>' +
+        '<button class="v940-tile c-gold" type="button" onclick="openLeaderboard()"><span class="ti">🏆</span><span class="tn">Лидеры</span></button>' +
+        '<button class="v940-tile c-cyan" type="button" onclick="renderStats()"><span class="ti">📊</span><span class="tn">Стата</span></button>' +
+        '<button class="v940-tile c-violet" type="button" onclick="renderPromo()"><span class="ti">🎟</span><span class="tn">Промо</span></button>' +
+      '</div>' +
+      '<div class="v940-foot">' +
+        '<button class="v940-fbtn" type="button" onclick="inviteFriend()">🤝 Рефералы (+10 ⭐)</button>' +
+        '<button class="v940-fbtn" type="button" onclick="openSettingsV7()">⚙️ Настройки</button>' +
       '</div>' + adm;
     paintWinStrip();
-    const tb = document.getElementById('v930-theme-btn');
+    const eye = document.getElementById('v940-eye-btn');
+    if (eye) {
+      eye.onclick = () => {
+        try { localStorage.setItem('m260HideBal', isBalHidden() ? '0' : '1'); } catch (_) {}
+        paintMenu940();
+        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
+      };
+    }
+    const flt = document.getElementById('v940-wflt');
+    if (flt) {
+      flt.onclick = () => {
+        bigOnly = !bigOnly;
+        winIdx = 0;
+        try { localStorage.setItem('v940BigWins', bigOnly ? '1' : '0'); } catch (_) {}
+        paintWinStrip();
+        try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
+      };
+    }
+    const tb = document.getElementById('v940-theme-btn');
     if (tb) {
       tb.onclick = () => {
         thIdx = (thIdx + 1) % 4;
         try { localStorage.setItem('v920MenuTheme', String(thIdx)); } catch (_) {}
         root.className = THEMES.at(thIdx) || '';
+        tb.setAttribute('aria-label', 'Стиль меню: ' + (THEME_NAMES.at(thIdx) || 'Неон'));
         try { if (typeof haptic === 'function') haptic('light'); } catch (_) {}
       };
     }
@@ -10731,7 +10787,7 @@ body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   const prevHud = window.updateHUD;
   window.updateHUD = function () {
     const out = typeof prevHud === 'function' ? prevHud.apply(this, arguments) : undefined;
-    paintMenu930();
+    paintMenu940();
     return out;
   };
   const menuEl = document.getElementById('menu');
@@ -10741,14 +10797,14 @@ body.v930-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && isMenuShown()) { refreshOnline(); refreshWins(); }
   });
-  paintMenu930();
+  paintMenu940();
   refreshOnline();
   refreshWins();
   setInterval(refreshOnline, 20000);
   setInterval(refreshWins, 18000);
-  setInterval(() => { if (!document.hidden && isMenuShown() && liveWins.length > 1) { winIdx = (winIdx + 1) % liveWins.length; paintWinStrip(); } }, 3600);
+  setInterval(() => { const p = filteredWins(); if (!document.hidden && isMenuShown() && p.length > 1) { winIdx = (winIdx + 1) % p.length; paintWinStrip(); } }, 3600);
 })();
 </script>
-<!-- @V930:MENU:END -->
+<!-- @V940:MENU:END -->
 </body>
 </html>
