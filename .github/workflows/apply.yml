@@ -16,137 +16,77 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Apply v993 (refChecked, remove rootObs, HMAC verify for cases and dice)
+      - name: Fix bot.py startup (v994)
         run: |
           python3 - <<'PY'
           import py_compile
-          import re
-          import subprocess
-          import tempfile
           from pathlib import Path
 
-          def replace_once(src, old, new, label):
-              assert old in src, f"Pattern not matched: {label}"
-              return src.replace(old, new, 1)
+          p = Path("bot.py")
+          b = p.read_text(encoding="utf-8")
 
-          # 1. bot.py: mark refChecked=True for brand-new players in cmd_start
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-          b = replace_once(
-              b,
-              '                "refBy": ref if (ref and ref.isdigit() and ref != uid and ref in PLAYERS) else "",\n'
-              '                "refCount": 0,',
-              '                "refBy": ref if (ref and ref.isdigit() and ref != uid and ref in PLAYERS) else "",\n'
-              '                "refChecked": True,\n'
-              '                "refCount": 0,',
-              "cmd_start refChecked for brand-new players",
+          # 1. Safe dict guard for MAINT_FILE load at module import time
+          old_maint = 'MAINTENANCE = bool(load_json(MAINT_FILE, {}).get("on", False))'
+          new_maint = (
+              '_maint_raw = load_json(MAINT_FILE, {})\n'
+              'MAINTENANCE = bool(_maint_raw.get("on", False)) if isinstance(_maint_raw, dict) else False'
           )
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
+          assert old_maint in b, "MAINTENANCE pattern not found"
+          b = b.replace(old_maint, new_maint, 1)
 
-          # 2. index.html: disable redundant rootObs + add HMAC-SHA256 verification to V850 & V900 history
-          html_path = Path("index.html")
-          h = html_path.read_text(encoding="utf-8")
-
-          h = replace_once(
-              h,
-              "  const menuEl = document.getElementById('menu');\n"
-              "  if (menuEl) rootObs.observe(menuEl, { childList: true, subtree: true });",
-              "  // v993: rootObs disabled to avoid recursive DOM mutation churn on #menu",
-              "V990 disable rootObs",
+          # 2. Clear webhook before polling so Telegram never blocks with 409 Conflict
+          old_poll = '            bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)'
+          new_poll = (
+              '            try:\n'
+              '                bot.remove_webhook()\n'
+              '            except Exception:\n'
+              '                pass\n'
+              '            bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)'
           )
+          assert old_poll in b, "infinity_polling pattern not found"
+          b = b.replace(old_poll, new_poll, 1)
 
-          old_case_hist_click = (
-              '          if (window.crypto && crypto.subtle && it.seed && it.hash) {\n'
-              '            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(it.seed));\n'
-              '            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
-              '            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал · " : "❌ Несовпадение · ") + "nonce #" + (it.nonce || 0);\n'
-              '          }'
+          # 3. Start HTTP API before blocking Telegram restore so healthcheck port opens immediately
+          old_main = (
+              '    if not PLAYERS:\n'
+              '        tg_restore_backup()\n'
+              '    threading.Thread(target=_backup_loop, daemon=True).start()\n'
+              '    feed_load()\n'
+              '    threading.Thread(target=_ensure_fonts, daemon=True).start()\n'
+              '    threading.Thread(target=refresh_gift_market, args=(True,), daemon=True).start()\n'
+              '    tw_load_state()\n'
+              '    ensure_season()\n'
+              '    threading.Thread(target=crash_auto_loop, daemon=True).start()\n'
+              '    threading.Thread(target=arena_loop, daemon=True).start()\n'
+              '    threading.Thread(target=run_api, daemon=True).start()\n'
+              '    run_bot()'
           )
-          new_case_hist_click = (
-              '          if (window.crypto && crypto.subtle && it.seed && it.hash) {\n'
-              '            const enc = new TextEncoder();\n'
-              '            const buf = await crypto.subtle.digest("SHA-256", enc.encode(it.seed));\n'
-              '            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
-              '            let hmacInfo = "";\n'
-              '            if (it.canonical) {\n'
-              '              const key = await crypto.subtle.importKey("raw", enc.encode(it.seed), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);\n'
-              '              const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(it.canonical)));\n'
-              '              const hHex = Array.from(sig).map((b) => b.toString(16).padStart(2, "0")).join("");\n'
-              '              const rv = parseInt(hHex.slice(0, 12), 16) / 0x1000000000000;\n'
-              '              const mInfo = META[it.tier] || META.basic;\n'
-              '              let acc = 0, rawPick = mInfo.odds[mInfo.odds.length - 1][0];\n'
-              '              for (const [v, pct] of mInfo.odds) {\n'
-              '                acc += pct / 100;\n'
-              '                if (rv < acc) { rawPick = v; break; }\n'
-              '              }\n'
-              '              const expRaw = it.rawWin != null ? Number(it.rawWin) : Number(it.win);\n'
-              '              hmacInfo = " · HMAC " + (rawPick === expRaw ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");\n'
-              '            }\n'
-              '            fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал" : "❌ Несовпадение") + hmacInfo + " · nonce #" + (it.nonce || 0);\n'
-              '          }'
+          new_main = (
+              '    feed_load()\n'
+              '    tw_load_state()\n'
+              '    ensure_season()\n'
+              '    threading.Thread(target=run_api, daemon=True).start()\n'
+              '    if not PLAYERS:\n'
+              '        threading.Thread(target=tg_restore_backup, daemon=True).start()\n'
+              '    threading.Thread(target=_backup_loop, daemon=True).start()\n'
+              '    threading.Thread(target=_ensure_fonts, daemon=True).start()\n'
+              '    threading.Thread(target=refresh_gift_market, args=(True,), daemon=True).start()\n'
+              '    threading.Thread(target=crash_auto_loop, daemon=True).start()\n'
+              '    threading.Thread(target=arena_loop, daemon=True).start()\n'
+              '    run_bot()'
           )
-          h = replace_once(h, old_case_hist_click, new_case_hist_click, "V850 case history HMAC verify")
+          assert old_main in b, "__main__ startup block not found"
+          b = b.replace(old_main, new_main, 1)
 
-          old_dice_hist_click = (
-              "        if (it.seed && it.hash && window.crypto && crypto.subtle) {\n"
-              "          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(it.seed));\n"
-              "          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');\n"
-              "          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал · ' : '❌ Расхождение · ') + 'nonce #' + it.nonce;\n"
-              "        }"
-          )
-          new_dice_hist_click = (
-              "        if (it.seed && it.hash && window.crypto && crypto.subtle) {\n"
-              "          const enc = new TextEncoder();\n"
-              "          const buf = await crypto.subtle.digest('SHA-256', enc.encode(it.seed));\n"
-              "          const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');\n"
-              "          let diceInfo = '';\n"
-              "          if (it.canonical) {\n"
-              "            const key = await crypto.subtle.importKey('raw', enc.encode(it.seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);\n"
-              "            let calc = [4, 3, 3, 2];\n"
-              "            for (let step = 0; step < 64; step++) {\n"
-              "              const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(it.canonical + ':' + step)));\n"
-              "              const hHex = Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('');\n"
-              "              const d1 = (parseInt(hHex.slice(0, 4), 16) % 6) + 1;\n"
-              "              const d2 = (parseInt(hHex.slice(4, 8), 16) % 6) + 1;\n"
-              "              const b1 = (parseInt(hHex.slice(8, 12), 16) % 6) + 1;\n"
-              "              const b2 = (parseInt(hHex.slice(12, 16), 16) % 6) + 1;\n"
-              "              if (d1 + d2 !== b1 + b2) { calc = [d1, d2, b1, b2]; break; }\n"
-              "            }\n"
-              "            const md = Array.isArray(it.myDice) ? it.myDice : [];\n"
-              "            const bd = Array.isArray(it.botDice) ? it.botDice : [];\n"
-              "            const match = md[0] === calc[0] && md[1] === calc[1] && bd[0] === calc[2] && bd[1] === calc[3];\n"
-              "            diceInfo = ' · HMAC ' + (match ? '✓' : '≠') + ' [' + calc[0] + '+' + calc[1] + ' vs ' + calc[2] + '+' + calc[3] + ']';\n"
-              "          }\n"
-              "          $('v900-fair').textContent = (hex === it.hash ? '✅ SHA-256 совпал' : '❌ Расхождение') + diceInfo + ' · nonce #' + it.nonce;\n"
-              "        }"
-          )
-          h = replace_once(h, old_dice_hist_click, new_dice_hist_click, "V900 dice history HMAC verify")
-
-          # Syntax-check inline scripts in index.html
-          scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
-          for idx, code in enumerate(scripts):
-              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-                  tf.write(code)
-                  tmp = tf.name
-              try:
-                  subprocess.run(["node", "--check", tmp], check=True)
-              finally:
-                  Path(tmp).unlink(missing_ok=True)
-
-          html_path.write_text(h, encoding="utf-8")
-          print(f"OK | v993 applied, checked {len(scripts)} inline scripts")
+          p.write_text(b, encoding="utf-8")
+          py_compile.compile(str(p), doraise=True)
+          print("OK | bot.py startup fixed and compiled")
           PY
 
-      - name: Commit v993 fix
+      - name: Commit v994 fix
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(all): v993 add refChecked, drop rootObs, verify HMAC in cases and dice history"
+          git add bot.py
+          git diff --cached --quiet || git commit -m "fix(startup): v994 open API first, guard maintenance.json, clear webhook"
           git push
