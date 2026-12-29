@@ -2447,7 +2447,7 @@ else{toast('Не удалось загрузить 3D — проверь инт�
 function restoreHud(){$('hud').style.display='flex'}
 function restartRunner(){restoreHud();startRunner()}
 function exitRunner(){isRunner=false;stopRainAudio();restoreHud();
-$('menu').style.display='flex';if($('runner-hud'))$('runner-hud').style.display='none';$('game-over').style.display='none';
+$('menu').style.display='flex';if($('runner-hud'))if($('runner-hud'))$('runner-hud').style.display='none';$('game-over').style.display='none';
 if(r3d.cv3)r3d.cv3.style.display='none';
 cv.style.display='block';
 setMusic('menu');updateHUD()}
@@ -2744,7 +2744,7 @@ if(_menuVis&&!_anyModal){menuAcc+=dt;while(menuAcc>=STEP){menuTick();menuAcc-=ST
 requestAnimationFrame(mainLoop)}
 
 resizeCv();initMenuBg();
-$('runner-hud').style.display='none';
+if($('runner-hud'))$('runner-hud').style.display='none';
 updateHUD();
 requestAnimationFrame(mainLoop);
 if(sound.on)setMusic('menu');
@@ -2910,7 +2910,6 @@ window.sfx=function(k){try{
 }catch(e){}};
 /* v1015: dead P67 motor/lastMi/watchToast intervals removed */
 window.__err67=0;
-watchToast();
 /* тап на клик (после отпускания) */
 document.addEventListener('click',function(e){try{
   if(window.__err67&&Date.now()-window.__err67<450)return;
