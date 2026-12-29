@@ -282,7 +282,7 @@ def _gift_names():
                 "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json"):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=4) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             items = []
             if isinstance(data, dict):
@@ -2024,6 +2024,10 @@ def cb_requests(c):
                 if rid:
                     remove_request(rid)
                 grant_to(uid, "stars", n)
+                with LOCK:
+                    _cp = PLAYERS.get(uid)
+                    if _cp:
+                        _sync_ledger_balance(uid, _cp["stars"], reason="cb_wd_reject")
                 try:
                     bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом — звёзды вернулись на баланс.")
                 except Exception:
@@ -2425,6 +2429,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     remove_request(rid)
                     if req.get("type") == "stars":
                         grant_to(uid, "stars", int(req.get("n", 0) or 0))
+                        with LOCK:
+                            _rp = PLAYERS.get(uid)
+                            if _rp:
+                                _sync_ledger_balance(uid, _rp["stars"], reason="wd_reject_stars")
                         try:
                             bot.send_message(int(uid), "❌ Заявка на вывод отклонена — звёзды вернулись на баланс.")
                         except Exception:
@@ -2439,6 +2447,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                             pass
                     elif req.get("type") == "buy":
                         grant_to(uid, "stars", int(req.get("n", 0) or 0))
+                        with LOCK:
+                            _bp = PLAYERS.get(uid)
+                            if _bp:
+                                _sync_ledger_balance(uid, _bp["stars"], reason="wd_reject_buy")
                         try:
                             bot.send_message(int(uid), f"❌ Заявка отклонена — {req.get('n', 0)} ⭐ возвращены. Открой игру заново.")
                         except Exception:
@@ -2511,6 +2523,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                                    "avatar": rec.get("avatar") or "snow",
                                    "boostUntil": rec.get("boostUntil", 0), "level": lvl,
                                    "passXp": rec.get("passXp", 0),
+                                   "dailyDay": rec.get("dailyDay") or "",
+                                   "dailyStreak": int(rec.get("dailyStreak", 0) or 0),
+                                   "wheelDay": rec.get("wheelDay") or "",
+                                   "hideNick": bool(rec.get("hideNick", False)),
+                                   "hideBal": bool(rec.get("hideBal", False)),
                                    "seasonPts": rec.get("seasonPts", 0)},
                                    "towerActive": tower_active,
                            "grant": [],
@@ -2782,8 +2799,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stale = TOWER_GAMES.get(uid)
                     if stale and time.time() - stale.get("created", 0) > 900:
                         me["stars"] = int(me.get("stars", 0) or 0) + int(stale.get("bet", 0) or 0)
+                        _sync_ledger_balance(uid, me["stars"], reason="tower_stale_start")
                         TOWER_GAMES.pop(uid, None)
-                        save_players()
+                        save_players(immediate=True)
                         tw_log("stale_refund", uid, bet=stale.get("bet"), reason="timeout")
                     if uid in TOWER_GAMES:
                         self._reply(200, b'{"ok": false, "error": "busy"}')
@@ -3283,6 +3301,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     me["inv"] = keep
                     me["stars"] = int(me.get("stars", 0) or 0) + sold_sum
+                    _sync_ledger_balance(uid, me["stars"], reason="inv_sell_all", req_id=data.get("reqId"))
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]
@@ -3446,6 +3465,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "noprice"}')
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) + price
+                    _sync_ledger_balance(uid, me["stars"], reason="inv_sell", req_id=data.get("reqId"))
                     me["ts"] = time.time()
                     save_players(immediate=True)
                     stars = me["stars"]

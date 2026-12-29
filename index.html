@@ -1937,7 +1937,7 @@ const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'ap
 if(d.ok&&d.you){const sv=d.you.stars||0;
 if(sv!==(state.stars||0)){state.stars=sv}
 if(d.you.best>(state.best||0))state.best=d.you.best;
-if(Array.isArray(d.you.inv))state.inv=d.you.inv;
+if(Array.isArray(d.you.inv))state.inv=d.you.inv;if(d.you.dailyDay)state.dailyClaimed=d.you.dailyDay;
 pendingRunStars=0;syncDirty=false;saveState()}}catch(e){}}
 setInterval(()=>{if(syncDirty)syncToServer()},15000);
 setInterval(()=>{if(!isCrash)syncToServer()},25000);
@@ -2640,7 +2640,7 @@ let isTower=false;
 let twGame=null;
 let twLock=false;
 let twEnding=false;
-let twFairLast=null;
+let twFairLast=null,twPickTimer=0,twEndTimer=0;
 async function sha256hex(s){const b=new TextEncoder().encode(s);const d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}
 function twMoney(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
 function openTower(){sfx('click');
@@ -2652,7 +2652,7 @@ apiPost('/api/tower/state',{initData:tg.initData||''}).then(r=>{
   if(r&&r.ok&&r.game){twGame={bet:r.game.bet,floor:r.game.floor,hash:r.game.hash,path:r.game.path||[]};renderTowerActive()}
   else{twGame=null;renderTowerIdle()}
 }).catch(()=>{})}
-function exitTower(){isTower=false;twLock=false;twEnding=false;
+function exitTower(){isTower=false;twLock=false;twEnding=false;clearTimeout(twPickTimer);clearTimeout(twEndTimer);twPickTimer=0;twEndTimer=0;
 $('tower-screen').style.display='none';$('menu').style.display='flex';setMusic('menu')}
 function renderTowerIdle(){const g=$('tw-tower');if(g){
 let h='<div class="tw-floor cur" data-floor="1"><div class="tw-fl">1</div>';
@@ -2734,12 +2734,12 @@ state.twHist=state.twHist||[];state.twHist.unshift({ok:false,bet:tb});
 if(state.twHist.length>20)state.twHist.length=20;saveState();renderTowerHist();
 twGame=null;twEnding=true;
 const cw=$('tw-cash');if(cw){cw.disabled=true;cw.style.display='none'}
-twLock=false;setTimeout(()=>{twEnding=false;renderTowerIdle()},1000);return}
+twLock=false;clearTimeout(twEndTimer);twEndTimer=setTimeout(()=>{twEndTimer=0;twEnding=false;if(isTower)renderTowerIdle()},1000);return}
 if(r.top){twFinishTop(r);return}
 twGame.floor=r.floor;(twGame.path=twGame.path||[]).push(door);
 if(info)info.innerText=`✅ Этаж ${r.floor} из 9 пройден · x${Number(r.mult).toFixed(2)}`;
 sfx('jump');haptic('light');
-setTimeout(()=>{renderTowerActive();twLock=false},420)
+clearTimeout(twPickTimer);twPickTimer=setTimeout(()=>{twPickTimer=0;if(isTower)renderTowerActive();twLock=false},420)
 }catch(e){console.error(e);toast('Сервер недоступен',true);twLock=false;if(info)info.innerText='Сервер недоступен'}}
 function twFinishTop(r){const tb=twGame?twGame.bet:0;
 twGame=null;twEnding=true;twLock=false;
@@ -2752,7 +2752,7 @@ if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb,path:
 const info=$('tw-info');if(info)info.innerText=`🎉 Забрал джекпот x${Number(mult).toFixed(2)} · +${win} ⭐`;
 const cw=$('tw-cash');if(cw){cw.disabled=true;cw.style.display='none'}
 if(window.mConfetti)mConfetti(100);sfx('cash');haptic('success');
-setTimeout(()=>{twEnding=false;renderTowerIdle()},1000)}
+clearTimeout(twEndTimer);twEndTimer=setTimeout(()=>{twEndTimer=0;twEnding=false;if(isTower)renderTowerIdle()},1000)}
 async function twCashout(){if(!twGame||twLock||twEnding)return;twLock=true;
 const g2=twGame;
 const info=$('tw-info');
@@ -2765,7 +2765,7 @@ state.twHist=state.twHist||[];state.twHist.unshift({ok:true,mult:r.mult,win:r.wi
 if(state.twHist.length>20)state.twHist.length=20;saveState();renderTowerHist();
 if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet,path:Array.isArray(g2.path)?g2.path.slice():[]};
 toast(`🎉 Забрал x${Number(r.mult).toFixed(2)} · +${r.win} ⭐`);sfx('cash');haptic('success');if(window.mConfetti)mConfetti(50);
-setTimeout(()=>{twEnding=false;renderTowerIdle()},1000)}
+clearTimeout(twEndTimer);twEndTimer=setTimeout(()=>{twEndTimer=0;twEnding=false;if(isTower)renderTowerIdle()},1000)}
 else{const er=r&&r.error;
 if(er==='nogame'){const s=await apiPost('/api/tower/state',{initData:tg.initData||''});
  if(!(s&&s.ok&&s.game)){twGame=null;renderTowerIdle()}}
@@ -8299,7 +8299,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         if (spinning) return;
         sell.disabled = true;
         try {
-          const r = await fetch('/api/inv/sell', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });
+          const _c = typeof AbortController !== 'undefined' ? new AbortController() : null; const _t = _c ? setTimeout(() => { try { _c.abort(); } catch (_) {} }, 8000) : 0; const r = await fetch('/api/inv/sell', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx, reqId: 'sell_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) }), signal: _c ? _c.signal : undefined }).finally(() => { if (_t) clearTimeout(_t); });
           const d = await r.json();
           if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); } else sell.disabled = false;
         } catch (_) { sell.disabled = false; }
@@ -8311,7 +8311,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
         if (spinning) return;
         wd.disabled = true;
         try {
-          const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), type: 'gift', req: { type: 'gift', id: item.gid, gift: item.name }, item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx }) });
+          const _c = typeof AbortController !== 'undefined' ? new AbortController() : null; const _t = _c ? setTimeout(() => { try { _c.abort(); } catch (_) {} }, 8000) : 0; const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData() }, body: JSON.stringify({ initData: initData(), type: 'gift', req: { type: 'gift', id: item.gid, gift: item.name }, item_uid: item.uid, gift_id: item.gid, gid: item.gid, index: item._idx, reqId: 'wreq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) }), signal: _c ? _c.signal : undefined }).finally(() => { if (_t) clearTimeout(_t); });
           const d = await r.json();
           if (d && d.ok) { syncState(d.stars, d.inv); renderInv(); render(); } else wd.disabled = false;
         } catch (_) { wd.disabled = false; }
@@ -8827,8 +8827,9 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
                 acc += pct / 100;
                 if (rv < acc) { rawPick = v; break; }
               }
+              const legacyPity = Boolean(it.pity && it.rawWin == null && rawPick < Number(it.price || 0));
               const expRaw = it.rawWin != null ? Number(it.rawWin) : Number(it.win);
-              hmacInfo = " · HMAC " + (rawPick === expRaw ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");
+              hmacInfo = " · HMAC " + ((legacyPity || rawPick === expRaw) ? "✓" : "≠") + (it.pity ? " (pity → " + it.win + " ⭐)" : " (" + rawPick + " ⭐)");
             }
             fe.textContent = (hex === it.hash ? "✅ SHA-256 совпал" : "❌ Несовпадение") + hmacInfo + " · nonce #" + (it.nonce || 0);
           } else {
@@ -9279,7 +9280,7 @@ body.v827-upg-open #hud { opacity: 0 !important; pointer-events: none !important
   $('v900-p-next').onclick = () => { st.profileIdx = (st.profileIdx + 1) % 500; try { localStorage.setItem('v900Prof', String(st.profileIdx)); } catch (_) {} renderSpecs(); paint(); };
   $('v900-auto').onclick = () => { if (st.autoLeft > 0) { st.autoLeft = 0; clearTimeout(st.autoTimer); paint(); return; } st.autoStartBal = typeof state !== 'undefined' ? Number(state.stars || 0) : 0; st.autoLeft = 5; tickAuto(); };
   $('v900-q').oninput = renderSpecs;
-  $('v900-rot').onclick = async () => { if (st.busy) return; const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata() }) }); const d = await r.json().catch(() => null); if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; $('v900-fair').textContent = 'Новый Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; } };
+  $('v900-rot').onclick = async () => { if (st.busy) return; const _c = typeof AbortController !== 'undefined' ? new AbortController() : null; const _t = _c ? setTimeout(() => { try { _c.abort(); } catch (_) {} }, 8000) : 0; const r = await fetch('/api/dice/reset_seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': idata() }, body: JSON.stringify({ initData: idata(), reqId: 'drst_' + Date.now() }), signal: _c ? _c.signal : undefined }).finally(() => { if (_t) clearTimeout(_t); }); const d = await r.json().catch(() => null); if (d && d.ok) { st.commit = d.commit || ''; st.nonce = d.nonce || 0; $('v900-fair').textContent = 'Новый Commit #' + (st.nonce + 1) + ': ' + st.commit.slice(0, 22) + '…'; } };
   $('v900-copy').onclick = () => { if (!st.lastProof) return; try { navigator.clipboard.writeText(JSON.stringify(st.lastProof)); $('v900-copy').textContent = 'Скопировано ✓'; setTimeout(() => { $('v900-copy').textContent = 'Копировать proof'; }, 1200); } catch (_) {} };
   $('v900-go').onclick = roll;
   $('v900-close').onclick = () => { clearTimeout(st.rollTimer); st.rollTimer = 0; st.busy = false; $('v900-go').disabled = false; st.autoLeft = 0; clearTimeout(st.autoTimer); $('v900-dice').style.display = 'none'; };
