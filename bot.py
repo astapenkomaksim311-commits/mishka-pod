@@ -37,7 +37,6 @@ TOPUP_MAX = 500
 WD_MIN = 50
 WD_MAX = 1000
 SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
-LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
 
 ARENA_MIN = 10
 ARENA_MAX = 500
@@ -68,11 +67,6 @@ VALID_THEMES = ("cosmos", "winter", "neon")
 
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
-CRASH_K = 0.0099
-CRASH_EDGE = 0.10
-CRASH_A = 0.20
-CRASH_B = 0.0
-CRASH_MAXX = 25.0
 CRASH_AUTO_MAX = 24.99
 CRASH_MIN_AMT = 1
 CRASH_MAX_AMT = 500
@@ -326,28 +320,6 @@ except Exception:
     pass
 
 
-def _gift_img_url(fuid, fid):
-    if not fuid or not fid:
-        return ""
-    fn = "".join(ch for ch in str(fuid) if ch.isalnum() or ch in "-_") + ".webp"
-    path = os.path.join(GIFT_IMG_DIR, fn)
-    if not os.path.exists(path):
-        try:
-            r = _tg_api("getFile", {"file_id": fid})
-            fp = (r.get("result") or {}).get("file_path")
-            if not fp:
-                return ""
-            req = urllib.request.Request("https://api.telegram.org/file/bot" + BOT_TOKEN + "/" + fp,
-                                         headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                data = resp.read()
-            if data:
-                with open(path, "wb") as f:
-                    f.write(data)
-        except Exception as e:
-            print("gift img error:", e)
-            return ""
-    return "/api/giftimg?u=" + fn
 
 def refresh_gift_market(force=False):
     try:
@@ -1224,12 +1196,6 @@ def _claim_req_once(uid, data, scope):  # v807: idempotent reqId
         return True
 # @FIX500:LEDGER:END
 
-def cr_hash(n):
-    h = n & 0xFFFFFFFF
-    h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
-    h = ((h ^ (h >> 13)) * 3266489917) & 0xFFFFFFFF
-    h = (h ^ (h >> 16)) & 0xFFFFFFFF
-    return h / 4294967296.0
 
 
 CRASH_BANDS = [
@@ -4448,15 +4414,6 @@ def _case_make_strip(tier, win_val, win_idx=28, total_len=38):
     strip[win_idx] = int(win_val)
     return strip
 
-def _case_roll(tier):
-    table = CASE_PRIZE_TABLE[tier]
-    r = secrets.SystemRandom().random()
-    acc = 0.0
-    for w, v in table:
-        acc += w
-        if r <= acc:
-            return v
-    return table[-1][1]
 # ===== /MISHKA UPGRADES · КЕЙСЫ =====
 # ===== MISHKA UPGRADES · ВОЛНА 2 (ЕЖЕДНЕВНЫЕ ЗАДАНИЯ) =====
 QUESTS_FILE = "/data/quests.json"
@@ -4591,7 +4548,6 @@ def _dice_roll_provably_fair(seed, canonical):
         rerolls += 1
     return 4, 3, 3, 2, rerolls, hashlib.sha256(canonical.encode()).hexdigest()
 
-DICE_V900_COUNT = 500
 DICE_V900_TERMS = ["динамика", "ровность", "предсказуемость", "без кривизны", "без лишнего шума", "красивое оформление", "качество", "звук", "обработка звука", "работа способность", "работоспособность", "плавность", "оптимизация", "автономность", "эргономика", "тактильность", "стабильность", "отклик", "энергоэффективность", "производительность", "быстродействие", "равномерность", "согласованность", "целостность", "аккуратность", "чистота", "прозрачность", "детализация", "разборчивость", "баланс", "естественность", "мягкость", "четкость", "точность", "надежность", "устойчивость", "безотказность", "долговечность", "ремонтопригодность", "адаптивность", "масштабируемость", "совместимость", "универсальность", "функциональность", "практичность", "удобство", "интуитивность", "понятность", "доступность", "управляемость", "маневренность", "гибкость", "вариативность", "последовательность", "ритмичность", "синхронность", "бесшовность", "непрерывность", "бесперебойность", "своевременность", "оперативность", "мгновенность", "быстрота", "скорость", "реактивность", "чувствительность", "восприимчивость", "отзывчивость", "гладкость", "равновесность", "сбалансированность", "гармоничность", "эстетичность", "выразительность", "лаконичность", "читаемость", "различимость", "комфортность", "ресурсоэффективность", "итоговая целостность"]
 # @V900:DICE:HELPERS:END
 DICE_MIN = 1
@@ -4600,7 +4556,6 @@ DICE_PAYOUT = 2.0
 DICE_WIN_CHANCE = 0.50
 # ===== MISHKA PASS (ПАСС РОЯЛЬ) =====
 PASS_PRICE = 150
-PASS_STEP_XP = 100
 PASS_LEVELS = [
     {"lvl": 1,  "free": {"type": "stars", "val": 2,  "label": "2 ⭐"},  "royal": {"type": "stars", "val": 10, "label": "10 ⭐"}},
     {"lvl": 2,  "free": {"type": "stars", "val": 2,  "label": "2 ⭐"},  "royal": {"type": "stars", "val": 12, "label": "12 ⭐"}},
