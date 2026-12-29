@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1022 (Crash sound button, NFT rocket lifecycle, exact auto-cashout everywhere)
+      - name: Apply v1023 (Crash streamer fix, locked NFT rocket, 3 quality tiers + 25 upgrades)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -39,193 +39,412 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          # 1. Fix Crash sound toggle (#c8-btn-sfx): persist to mishkaPrefsV7 + c8Sfx and sync all audio buses
+          # 1. Fix streamer button (#c8-btn-str) to toggle and sync both hideNick and hideBal cleanly
           h = replace_once(
               h,
-              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
-              "      soundEnabled = !soundEnabled;\n"
-              '      e.currentTarget.classList.toggle("on", soundEnabled);\n'
-              '      e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";\n'
-              "      if (!soundEnabled) stopHum();\n"
+              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
+              "      streamerMode = !streamerMode;\n"
+              '      e.currentTarget.classList.toggle("on", streamerMode);\n'
+              "      try {\n"
+              '        const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}");\n'
+              "        p7.hideBal = streamerMode;\n"
+              '        localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));\n'
+              '        localStorage.setItem("m260HideBal", streamerMode ? "1" : "0");\n'
+              "      } catch (_) {}\n"
+              '      apiPost("/api/sync", {\n'
+              "        initData: getInitData(),\n"
+              "        best: (state && state.best) || 0,\n"
+              '        avatar: (state && state.avatar) || "snow",\n'
+              "        hideBal: streamerMode\n"
+              "      });\n"
+              "      paintTopBalance();\n"
+              "      updateHUD();\n"
               "    });",
-              '    document.getElementById("c8-btn-sfx").addEventListener("click", (e) => {\n'
-              "      soundEnabled = !soundEnabled;\n"
-              '      e.currentTarget.classList.toggle("on", soundEnabled);\n'
-              '      e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";\n'
+              '    document.getElementById("c8-btn-str").addEventListener("click", (e) => {\n'
+              "      streamerMode = !streamerMode;\n"
+              '      e.currentTarget.classList.toggle("on", streamerMode);\n'
+              '      e.currentTarget.setAttribute("aria-pressed", streamerMode ? "true" : "false");\n'
               "      try {\n"
               '        const p7 = JSON.parse(localStorage.getItem("mishkaPrefsV7") || "{}") || {};\n'
-              "        p7.sfxOn = soundEnabled;\n"
-              "        if (soundEnabled && !(Number(p7.sfxVol) > 0)) p7.sfxVol = 80;\n"
+              "        p7.hideNick = streamerMode;\n"
+              "        p7.hideBal = streamerMode;\n"
               '        localStorage.setItem("mishkaPrefsV7", JSON.stringify(p7));\n'
-              '        localStorage.setItem("c8Sfx", soundEnabled ? "1" : "0");\n'
-              '        localStorage.setItem("v900Snd", soundEnabled ? "1" : "0");\n'
-              "        const lvl = soundEnabled ? (Number(p7.sfxVol || 80) / 100) : 0;\n"
-              "        if (window.__FX67 && window.__FX67.gain) window.__FX67.gain.value = 0.65 * lvl;\n"
-              "        if (window.A500 && window.A500.prefs) {\n"
-              "          window.A500.prefs.sfx = soundEnabled;\n"
-              "          window.A500.prefs.volume = lvl;\n"
-              "          if (window.A500.audio && window.A500.audio.master) window.A500.audio.master.gain.value = lvl;\n"
-              "        }\n"
-              '        if (typeof sound !== "undefined" && sound) sound.on = soundEnabled;\n'
+              '        localStorage.setItem("m260HideBal", streamerMode ? "1" : "0");\n'
               "      } catch (_) {}\n"
-              "      if (!soundEnabled) stopHum();\n"
-              "      else ensureHum();\n"
+              '      apiPost("/api/sync", {\n'
+              "        initData: getInitData(),\n"
+              "        best: (state && state.best) || 0,\n"
+              '        avatar: (state && state.avatar) || "snow",\n'
+              "        hideNick: streamerMode,\n"
+              "        hideBal: streamerMode\n"
+              "      });\n"
+              "      paintTopBalance();\n"
+              "      renderFeed();\n"
+              "      if (typeof updateHUD === \"function\") updateHUD();\n"
               "    });",
-              "Crash #c8-btn-sfx full audio persistence",
+              "Crash #c8-btn-str sync hideNick + hideBal",
           )
 
-          # 2. Live input parsing for #c8-auto-val (comma/dot safe, updates chart line & payout immediately)
-          h = replace_once(
-              h,
-              '    document.getElementById("c8-auto-val").addEventListener("change", (e) => {\n'
-              '      const norm = String(e.target.value || "").replace(",", ".");\n'
-              "      const n = Math.max(1.1, Math.min(24.99, Number(norm) || 2.0));\n"
-              "      autoTarget = Math.round(n * 100) / 100;\n"
-              "      e.target.value = autoTarget.toFixed(2);\n"
-              '      try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}\n'
-              "    });",
-              '    const _autoInpEl = document.getElementById("c8-auto-val");\n'
-              "    const _syncAutoInput = (commitFmt) => {\n"
-              '      const norm = String(_autoInpEl.value || "").replace(",", ".").replace(/[^0-9.]/g, "");\n'
-              "      const parsed = parseFloat(norm);\n"
-              "      if (Number.isFinite(parsed)) {\n"
-              "        const clamped = Math.max(1.1, Math.min(24.99, parsed));\n"
-              "        autoTarget = Math.floor(clamped * 100 + 0.5 + 1e-9) / 100;\n"
-              '        try { localStorage.setItem("c8AutoVal", autoTarget.toFixed(2)); } catch (_) {}\n'
+          # 2. Upgraded dual-oscillator warm rocket engine audio with compressor & smooth glide
+          old_hum = (
+              "  let humOsc = null;\n"
+              "  let humGain = null;\n"
+              "  let humFlt = null;"
+          )
+          new_hum = (
+              "  let humOsc = null;\n"
+              "  let humSub = null;\n"
+              "  let humGain = null;\n"
+              "  let humFlt = null;\n"
+              '  let gfxQuality = (() => { try { const q = localStorage.getItem("c8Quality"); return (q === "low" || q === "mid" || q === "high") ? q : "high"; } catch (_) { return "high"; } })();'
+          )
+          h = replace_once(h, old_hum, new_hum, "Crash dual-osc + gfxQuality state")
+
+          old_ensure_hum = (
+              "    if (!humOsc) {\n"
+              "      try {\n"
+              "        humOsc = ac.createOscillator();\n"
+              "        humFlt = ac.createBiquadFilter();\n"
+              "        humGain = ac.createGain();\n"
+              '        humOsc.type = "sawtooth";\n'
+              "        humOsc.frequency.value = 68;\n"
+              '        humFlt.type = "lowpass";\n'
+              "        humFlt.frequency.value = 260;\n"
+              "        humGain.gain.value = 0.0001;\n"
+              "        humOsc.connect(humFlt);\n"
+              "        humFlt.connect(humGain);\n"
+              "        humGain.connect(ac.destination);\n"
+              "        humOsc.start();\n"
+              "      } catch (_) {\n"
+              "        humOsc = null;\n"
               "      }\n"
-              "      if (commitFmt) _autoInpEl.value = autoTarget.toFixed(2);\n"
-              "      updateCta();\n"
-              "    };\n"
-              '    _autoInpEl.addEventListener("input", () => _syncAutoInput(false));\n'
-              '    _autoInpEl.addEventListener("change", () => _syncAutoInput(true));',
-              "Crash live auto-cashout input sync",
+              "    }\n"
+              "    if (humOsc && humFlt && humGain) {\n"
+              "      const l = Math.log(Math.max(1, liveMult));\n"
+              "      humOsc.frequency.setTargetAtTime(68 + l * 46, ac.currentTime, 0.06);\n"
+              "      humFlt.frequency.setTargetAtTime(240 + l * 420, ac.currentTime, 0.06);\n"
+              "      const _hs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
+              "      humGain.gain.setTargetAtTime(0.035 * _hs, ac.currentTime, 0.08);\n"
+              "    }"
           )
+          new_ensure_hum = (
+              "    if (!humOsc) {\n"
+              "      try {\n"
+              "        humOsc = ac.createOscillator();\n"
+              "        humSub = ac.createOscillator();\n"
+              "        humFlt = ac.createBiquadFilter();\n"
+              "        const comp = ac.createDynamicsCompressor();\n"
+              "        comp.threshold.value = -14;\n"
+              "        comp.ratio.value = 6;\n"
+              "        humGain = ac.createGain();\n"
+              '        humOsc.type = "sawtooth";\n'
+              '        humSub.type = "triangle";\n'
+              "        humOsc.frequency.value = 72;\n"
+              "        humSub.frequency.value = 36;\n"
+              '        humFlt.type = "lowpass";\n'
+              "        humFlt.frequency.value = 220;\n"
+              "        humFlt.Q.value = 2.2;\n"
+              "        humGain.gain.value = 0.0001;\n"
+              "        humOsc.connect(humFlt);\n"
+              "        humSub.connect(humFlt);\n"
+              "        humFlt.connect(comp);\n"
+              "        comp.connect(humGain);\n"
+              "        humGain.connect(ac.destination);\n"
+              "        humOsc.start();\n"
+              "        humSub.start();\n"
+              "      } catch (_) {\n"
+              "        humOsc = null;\n"
+              "        humSub = null;\n"
+              "      }\n"
+              "    }\n"
+              "    if (humOsc && humFlt && humGain) {\n"
+              "      const l = Math.log(Math.max(1, liveMult));\n"
+              "      const baseF = 72 + l * 52;\n"
+              "      humOsc.frequency.setTargetAtTime(baseF, ac.currentTime, 0.07);\n"
+              "      if (humSub) humSub.frequency.setTargetAtTime(baseF * 0.5, ac.currentTime, 0.07);\n"
+              "      humFlt.frequency.setTargetAtTime(220 + l * 520, ac.currentTime, 0.07);\n"
+              "      const _hs = window.__v1004SfxScale ? window.__v1004SfxScale() : 1;\n"
+              "      humGain.gain.setTargetAtTime(0.042 * _hs, ac.currentTime, 0.09);\n"
+              "    }"
+          )
+          h = replace_once(h, old_ensure_hum, new_ensure_hum, "Crash upgraded dual-osc rocket hum")
 
-          # 3. Hide NFT rocket immediately outside FLYING phase (BETTING / CRASHED / RESETTING)
           h = replace_once(
               h,
-              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);\n'
+              "      const o = humOsc;\n"
+              "      setTimeout(() => { try { o.stop(); } catch (_) {} }, 120);\n"
+              "    } catch (_) {}\n"
+              "    humOsc = null;\n"
+              "    humGain = null;\n"
+              "    humFlt = null;",
+              "      const o = humOsc;\n"
+              "      const sb = humSub;\n"
+              "      setTimeout(() => { try { o.stop(); } catch (_) {} try { if (sb) sb.stop(); } catch (_) {} }, 130);\n"
+              "    } catch (_) {}\n"
+              "    humOsc = null;\n"
+              "    humSub = null;\n"
+              "    humGain = null;\n"
+              "    humFlt = null;",
+              "Crash stop sub oscillator cleanly",
+          )
+
+          # 3. Redesign bet list cards with player avatar, level badge, own-bet highlight, and AUTO badge
+          old_render_feed = (
+              "    box.innerHTML = liveRows.map((x) => {\n"
+              "      const won = Boolean(x.cash);\n"
+              "      const val = won\n"
+              "        ? (x.auto ? 'AUTO ' : '') + Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'\n"
+              '        : (fsm === "FLYING" ? liveMult.toFixed(2) + \'×\' : "—");\n'
+              "      return (\n"
+              '        \'<div class="c8-row\' + (won ? " won" : "") + \'">\' +\n'
+              "          '<span>' + escH(x.name) + ' · <b>' + x.amt + ' ⭐</b></span>' +\n"
+              '          \'<span style="font-weight:900;color:\' + (won ? "#2ff5b2" : "#93a8cf") + \'">\' + val + \'</span>\' +\n'
+              "        '</div>'\n"
+              "      );\n"
+              '    }).join("");'
+          )
+          new_render_feed = (
+              '    const meId = typeof myUid === "function" ? myUid() : "";\n'
+              "    box.innerHTML = liveRows.map((x) => {\n"
+              "      const won = Boolean(x.cash);\n"
+              "      const isMine = meId && String(x.uid || '') === String(meId);\n"
+              '      const ava = typeof avaHTML === "function" ? avaHTML(x.avatar || "snow", 26) : "🐻";\n'
+              "      const autoChip = x.autoTarget ? ('<em class=\"v1023-auto\">AUTO ' + Number(x.autoTarget).toFixed(2) + '×</em>') : (x.auto ? '<em class=\"v1023-auto\">AUTO</em>' : '');\n"
+              "      const val = won\n"
+              "        ? Number(x.mult).toFixed(2) + '× · +' + Math.floor(x.amt * x.mult) + ' ⭐'\n"
+              "        : (fsm === \"FLYING\" ? (liveMult.toFixed(2) + '× → ' + Math.floor(x.amt * liveMult) + ' ⭐') : (x.amt + ' ⭐'));\n"
+              "      return (\n"
+              "        '<div class=\"c8-row v1023-betcard' + (won ? ' won' : '') + (isMine ? ' mine' : '') + '\">' +\n"
+              "          '<div class=\"v1023-bleft\">' + ava +\n"
+              "            '<div class=\"v1023-bmeta\"><b>' + escH(x.name) + (isMine ? ' · ты' : '') + '</b>' +\n"
+              "            '<small>Ур. ' + (x.lvl || 1) + ' · ' + x.amt + ' ⭐ ' + autoChip + '</small></div></div>' +\n"
+              "          '<span class=\"v1023-bval\" style=\"color:' + (won ? '#2ff5b2' : (fsm === 'FLYING' ? '#7dd3fc' : '#fde047')) + '\">' + val + '</span>' +\n"
+              "        '</div>'\n"
+              "      );\n"
+              '    }).join("");'
+          )
+          h = replace_once(h, old_render_feed, new_render_feed, "Crash redesigned bet cards with avatars")
+
+          # 4. Respect 3 quality tiers (low = zero effects, mid = clean, high = full glow/dust/shards) in drawScene
+          h = replace_once(
+              h,
+              "    if (nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {\n"
+              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
               "    }",
-              '      if (window.__placeNftRocket) window.__placeNftRocket(fsm === "FLYING", ex, ey, tangentAng, roundIdx);\n'
-              "    } else if (window.__placeNftRocket) {\n"
-              "      window.__placeNftRocket(false, 0, 0, 0, roundIdx);\n"
+              "    const _q = gfxQuality;\n"
+              "    if (_q === 'high' && nowP < shakeUntil && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {\n"
+              "      c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);\n"
               "    }",
-              "Crash hide NFT rocket outside FLYING",
+              "Crash quality-gated shake",
           )
-
-          # 4. Exact auto-cashout line coordinate & label on canvas (matches curve tip + shows star payout)
           h = replace_once(
               h,
-              "      if (autoOn && autoTarget >= 1.1 && autoTarget <= 24.99) {\n"
-              "        const aProg = Math.min(1, Math.log(autoTarget) / Math.log(25));\n"
-              "        const ay = (h - padB) - spanY * Math.pow(aProg, 0.88);\n"
-              "        c.save();\n"
-              "        c.setLineDash([5, 5]);\n"
-              '        c.strokeStyle = liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.72)" : "rgba(142,238,255,.32)";\n'
-              "        c.lineWidth = 1.2;\n"
-              "        c.beginPath(); c.moveTo(padL, ay); c.lineTo(w - 14, ay); c.stroke();\n"
-              "        c.setLineDash([]);\n"
-              '        c.fillStyle = "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";\n'
-              '        c.fillText("AUTO " + autoTarget.toFixed(2) + "×", w - 16, ay - 6);\n'
-              "        c.restore();\n"
-              "      }",
-              "      if (autoOn && autoTarget >= 1.1 && autoTarget <= 24.99) {\n"
-              "        const aProg = Math.max(0, Math.min(1, Math.log(autoTarget) / Math.log(25)));\n"
-              "        const ay = Math.max(18, Math.min(baseY - 4, baseY - spanY * Math.pow(aProg, 0.88)));\n"
-              '        const _stElA = document.getElementById("c8-stake");\n'
-              "        const _stA = isPlaced && activeBet > 0 ? activeBet : Math.max(MIN_BET, Math.min(MAX_BET, parseInt(_stElA ? _stElA.value : 10, 10) || 10));\n"
-              "        const _payA = Math.floor(_stA * autoTarget);\n"
-              "        const _hitA = liveMult >= autoTarget;\n"
-              "        c.save();\n"
-              "        c.setLineDash([5, 5]);\n"
-              '        c.strokeStyle = _hitA ? "rgba(47,245,178,.9)" : (liveMult >= autoTarget * 0.85 ? "rgba(47,245,178,.68)" : "rgba(142,238,255,.38)");\n'
-              "        c.lineWidth = _hitA ? 1.8 : 1.2;\n"
-              "        c.beginPath(); c.moveTo(padL, ay); c.lineTo(w - 14, ay); c.stroke();\n"
-              "        c.setLineDash([]);\n"
-              '        c.fillStyle = _hitA ? "#2ff5b2" : "#8eeeff"; c.font = "800 10px system-ui, sans-serif"; c.textAlign = "right";\n'
-              '        c.fillText("AUTO " + autoTarget.toFixed(2) + "× · +" + _payA + " ⭐", w - 16, Math.max(12, ay - 5));\n'
-              "        c.restore();\n"
-              "      }",
-              "Crash exact AUTO line & payout label",
+              "    const g1 = c.createRadialGradient(w * 0.28, h * 0.25, 10, w * 0.28, h * 0.25, w * 0.75);\n"
+              '    g1.addColorStop(0, "hsla(" + glowHue.toFixed(0) + ", 88%, 54%, " + (liveMult >= 5 ? "0.24" : "0.14") + ")");\n'
+              '    g1.addColorStop(1, "rgba(6, 11, 24, 0)");\n'
+              "    c.fillStyle = g1;\n"
+              "    c.fillRect(0, 0, w, h);\n"
+              "\n"
+              '    const speedFactor = fsm === "FLYING" ? (1 + Math.log(Math.max(1, liveMult)) * 2.1) : 0.25;\n'
+              '    c.strokeStyle = "rgba(130, 174, 255, 0.08)";\n'
+              "    c.lineWidth = 1;\n"
+              "    const gridStep = Math.max(28, 52 / Math.sqrt(camScale));\n"
+              "    const gxOff = (nowP * 0.03 * speedFactor) % gridStep;\n"
+              "    const gyOff = (nowP * 0.018 * speedFactor) % gridStep;\n"
+              "    for (let x = -gxOff; x < w; x += gridStep) {\n"
+              "      c.beginPath();\n"
+              "      c.moveTo(x, 0);\n"
+              "      c.lineTo(x, h);\n"
+              "      c.stroke();\n"
+              "    }\n"
+              "    for (let y = gyOff; y < h; y += gridStep) {\n"
+              "      c.beginPath();\n"
+              "      c.moveTo(0, y);\n"
+              "      c.lineTo(w, y);\n"
+              "      c.stroke();\n"
+              "    }\n"
+              "\n"
+              "    bgDust.forEach((p) => {\n"
+              "      p.x -= dt * 0.04 * p.z * speedFactor;\n"
+              "      p.y += dt * 0.018 * p.z * speedFactor;\n"
+              "      if (p.x < 0) p.x += 1;\n"
+              "      if (p.y > 1) p.y -= 1;\n"
+              '      c.fillStyle = "rgba(210, 232, 255, 0.42)";\n'
+              "      c.beginPath();\n"
+              "      c.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);\n"
+              "      c.fill();\n"
+              "    });",
+              '    const speedFactor = fsm === "FLYING" ? (1 + Math.log(Math.max(1, liveMult)) * 2.1) : 0.25;\n'
+              "    if (_q !== 'low') {\n"
+              "      const g1 = c.createRadialGradient(w * 0.28, h * 0.25, 10, w * 0.28, h * 0.25, w * 0.75);\n"
+              '      g1.addColorStop(0, "hsla(" + glowHue.toFixed(0) + ", 88%, 54%, " + (_q === "high" ? (liveMult >= 5 ? "0.26" : "0.16") : "0.09") + ")");\n'
+              '      g1.addColorStop(1, "rgba(6, 11, 24, 0)");\n'
+              "      c.fillStyle = g1;\n"
+              "      c.fillRect(0, 0, w, h);\n"
+              '      c.strokeStyle = "rgba(130, 174, 255, 0.08)";\n'
+              "      c.lineWidth = 1;\n"
+              "      const gridStep = Math.max(28, 52 / Math.sqrt(camScale));\n"
+              "      const gxOff = (nowP * 0.03 * speedFactor) % gridStep;\n"
+              "      const gyOff = (nowP * 0.018 * speedFactor) % gridStep;\n"
+              "      for (let x = -gxOff; x < w; x += gridStep) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }\n"
+              "      for (let y = gyOff; y < h; y += gridStep) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }\n"
+              "      const dustLim = _q === 'high' ? bgDust.length : 14;\n"
+              "      for (let di = 0; di < dustLim; di++) {\n"
+              "        const p = bgDust[di];\n"
+              "        p.x -= dt * 0.04 * p.z * speedFactor;\n"
+              "        p.y += dt * 0.018 * p.z * speedFactor;\n"
+              "        if (p.x < 0) p.x += 1;\n"
+              "        if (p.y > 1) p.y -= 1;\n"
+              '        c.fillStyle = "rgba(210, 232, 255, 0.42)";\n'
+              "        c.beginPath(); c.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2); c.fill();\n"
+              "      }\n"
+              "    }",
+              "Crash quality-gated glow, grid, and dust",
           )
-
-          # 5. Show active auto-cashout target on CTA button during BETTING and FLYING
           h = replace_once(
               h,
-              '      if (isPlaced) {\n'
-              '        btn.className = "wait";\n'
-              '        btn.textContent = "Ставка " + activeBet + " ⭐ принята";\n'
-              "      } else {\n"
-              '        btn.className = "";\n'
-              '        btn.textContent = "Поставить " + stake + " ⭐";\n'
-              "      }",
-              '      const autoSuffix = autoOn ? (" · авто " + autoTarget.toFixed(2) + "×") : "";\n'
-              "      if (isPlaced) {\n"
-              '        btn.className = "wait";\n'
-              '        btn.textContent = "Ставка " + activeBet + " ⭐ принята" + autoSuffix;\n'
-              "      } else {\n"
-              '        btn.className = "";\n'
-              '        btn.textContent = "Поставить " + stake + " ⭐" + autoSuffix;\n'
-              "      }",
-              "Crash CTA show autoTarget in BETTING",
+              "    shards.forEach((s) => {",
+              "    if (_q !== 'low') shards.forEach((s) => {",
+              "Crash disable explosion shards on low quality",
           )
 
-          # 6. Prevent 60 FPS re-mounting in V802 while Lottie JSON is downloading + preserve rocket body parts
+          # 5. Lock NFT rocket model once per round at flight start so it never switches mid-flight
           h = replace_once(
               h,
-              "  let activeGiftId = \"\";\n"
-              "  let activeAnim = null;\n"
-              "  let lottieLoading = false;",
               '  let activeGiftId = "";\n'
               '  let loadingGiftId = "";\n'
               "  let activeAnim = null;\n"
               "  let lottieLoading = false;",
-              "V802 track loadingGiftId",
+              '  let activeGiftId = "";\n'
+              '  let loadingGiftId = "";\n'
+              "  let lockedRoundSeed = null;\n"
+              "  let lockedGiftObj = null;\n"
+              "  let activeAnim = null;\n"
+              "  let lottieLoading = false;",
+              "V802 lock NFT rocket state per round",
           )
           h = replace_once(
               h,
-              '    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("rect"))) return true;',
-              '    if (ly.ty === 4 && (nm.includes("card") || nm.includes("frame") || nm.includes("backdrop"))) return true;',
-              "V802 keep rocket shape layers",
-          )
-          h = replace_once(
-              h,
-              "  function mountRealNft(el, gift) {\n"
-              '    if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;\n'
-              "    activeGiftId = gift.id;\n"
-              "    ensureLottieLib(() => {\n"
-              "      loadNftJson(gift.id).then((animData) => {\n"
-              "        if (activeGiftId !== gift.id || !animData || !window.lottie) return;",
-              "  function mountRealNft(el, gift) {\n"
-              "    if (loadingGiftId === gift.id) return;\n"
-              '    if (activeGiftId === gift.id && activeAnim && el.querySelector("svg")) return;\n'
-              "    loadingGiftId = gift.id;\n"
-              "    activeGiftId = gift.id;\n"
-              "    ensureLottieLib(() => {\n"
-              "      loadNftJson(gift.id).then((animData) => {\n"
-              '        loadingGiftId = "";\n'
-              "        if (activeGiftId !== gift.id || !animData || !window.lottie) return;",
-              "V802 dedupe inflight mountRealNft",
-          )
-          h = replace_once(
-              h,
-              "    if (activeGiftId !== gift.id || !activeAnim) mountRealNft(el, gift);",
-              "    if (loadingGiftId !== gift.id && (activeGiftId !== gift.id || !activeAnim)) mountRealNft(el, gift);",
-              "V802 guard per-frame mountRealNft",
+              "    if (!visible) {\n"
+              '      el.style.opacity = "0";\n'
+              "      return;\n"
+              "    }\n"
+              "    const gift = NFT_GIFTS[Math.abs(Number(idxSeed) || 0) % NFT_GIFTS.length];",
+              "    if (!visible) {\n"
+              '      el.style.opacity = "0";\n'
+              "      lockedRoundSeed = null;\n"
+              "      lockedGiftObj = null;\n"
+              "      return;\n"
+              "    }\n"
+              "    const rKey = Number(idxSeed) || 0;\n"
+              "    if (lockedGiftObj === null || lockedRoundSeed !== rKey) {\n"
+              "      lockedRoundSeed = rKey;\n"
+              "      lockedGiftObj = NFT_GIFTS[Math.abs(rKey) % NFT_GIFTS.length];\n"
+              "    }\n"
+              "    const gift = lockedGiftObj;",
+              "V802 keep NFT rocket fixed for entire flight",
           )
 
-          # 7. Unify #c8-nft-rocket CSS sizing without !important fighting JS
+          # 6. Inject v1023 iridescent styles, 3-tier quality switcher, and relocated "Подробнее"
+          h = re.sub(r"<!-- @V1023:CRASH:START -->.*?<!-- @V1023:CRASH:END -->\n?", "", h, flags=re.S)
+          v1023_block = (
+              "<!-- @V1023:CRASH:START -->\n"
+              '<style id="v1023-crash-css">\n'
+              "@keyframes v1023Shift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}\n"
+              "#c8-shell .c8-stage{border:1.5px solid rgba(94,234,212,.38);background:#050914}\n"
+              "#c8-shell:not(.q-low) .c8-stage{box-shadow:0 0 28px rgba(56,232,255,.16),inset 0 0 36px rgba(0,0,0,.6)}\n"
+              "#c8-shell:not(.q-low) #c8-cta:not(.wait):not(.queued){background:linear-gradient(120deg,#38e8ff,#34f5b5,#a78bfa,#38e8ff);background-size:240% 240%;animation:v1023Shift 4.5s ease infinite}\n"
+              "#c8-shell.q-low *,#c8-shell.q-low *::before,#c8-shell.q-low *::after{animation:none!important;transition:none!important;box-shadow:none!important}\n"
+              ".v1023-qbar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:3px;border-radius:12px;background:rgba(9,15,34,.92);border:1px solid rgba(142,182,255,.2)}\n"
+              ".v1023-qbtn{height:28px;border:0;border-radius:9px;background:transparent;color:#93a8cf;font-size:11px;font-weight:900;touch-action:manipulation}\n"
+              ".v1023-qbtn.on{background:linear-gradient(135deg,rgba(56,232,255,.24),rgba(167,125,255,.26));color:#f8fafc;border:1px solid rgba(125,211,252,.45)}\n"
+              "#c8-shell .v1023-betcard{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:7px 9px!important;border-radius:12px!important;background:linear-gradient(145deg,rgba(20,31,62,.88),rgba(10,16,34,.94))!important;border:1px solid rgba(142,182,255,.18)!important}\n"
+              "#c8-shell .v1023-betcard.mine{border-color:#fde047!important;background:linear-gradient(145deg,rgba(66,48,14,.55),rgba(14,22,46,.94))!important}\n"
+              ".v1023-bleft{display:flex;align-items:center;gap:8px;min-width:0;flex:1}\n"
+              ".v1023-bmeta{display:flex;flex-direction:column;min-width:0;line-height:1.2}\n"
+              ".v1023-bmeta b{font-size:12px;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n"
+              ".v1023-bmeta small{font-size:10px;color:#93a8cf;display:flex;align-items:center;gap:4px;flex-wrap:wrap}\n"
+              ".v1023-auto{font-style:normal;padding:1px 5px;border-radius:999px;background:rgba(56,232,255,.16);border:1px solid rgba(56,232,255,.38);color:#7dd3fc;font-size:9px;font-weight:900}\n"
+              ".v1023-bval{font-size:11.5px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}\n"
+              "#c8-shell #c840-more{margin-top:0;padding:4px 8px;border-radius:10px;background:rgba(10,17,38,.86)}\n"
+              "#c8-shell #c840-more>summary{font-size:10.5px;padding:2px 0}\n"
+              "#c8-shell #c8-list{min-height:92px;max-height:24vh}\n"
+              "</" + "style>\n"
+              '<script id="v1023-crash-js">\n'
+              "(() => {\n"
+              '  "use strict";\n'
+              "  if (window.__v1023Ready) return;\n"
+              "  window.__v1023Ready = 1;\n"
+              "  const Q_LABELS = [['low', 'Минимум'], ['mid', 'Среднее'], ['high', 'Высокое']];\n"
+              "  function getQ() {\n"
+              "    try {\n"
+              '      const v = localStorage.getItem("c8Quality");\n'
+              '      return (v === "low" || v === "mid" || v === "high") ? v : "high";\n'
+              '    } catch (_) { return "high"; }\n'
+              "  }\n"
+              "  function applyQ(q) {\n"
+              '    try { localStorage.setItem("c8Quality", q); } catch (_) {}\n'
+              '    const sh = document.getElementById("c8-shell");\n'
+              "    if (sh) {\n"
+              '      sh.classList.toggle("q-low", q === "low");\n'
+              '      sh.classList.toggle("q-mid", q === "mid");\n'
+              '      sh.classList.toggle("q-high", q === "high");\n'
+              "    }\n"
+              '    document.querySelectorAll(".v1023-qbtn").forEach((b) => {\n'
+              "      const on = b.dataset.q === q;\n"
+              '      b.classList.toggle("on", on);\n'
+              '      b.setAttribute("aria-pressed", on ? "true" : "false");\n'
+              "    });\n"
+              "  }\n"
+              "  function mountCrashV1023() {\n"
+              '    const sh = document.getElementById("c8-shell");\n'
+              '    const strip = document.getElementById("c8-strip");\n'
+              "    if (!sh || !strip) return;\n"
+              '    if (!document.getElementById("v1023-qbar")) {\n'
+              '      const bar = document.createElement("div");\n'
+              '      bar.id = "v1023-qbar";\n'
+              '      bar.className = "v1023-qbar";\n'
+              '      bar.setAttribute("role", "tablist");\n'
+              '      bar.setAttribute("aria-label", "Качество графики");\n'
+              "      Q_LABELS.forEach(([key, title]) => {\n"
+              '        const b = document.createElement("button");\n'
+              '        b.type = "button";\n'
+              '        b.className = "v1023-qbtn";\n'
+              "        b.dataset.q = key;\n"
+              "        b.textContent = title;\n"
+              "        b.onclick = () => { applyQ(key); };\n"
+              "        bar.appendChild(b);\n"
+              "      });\n"
+              "      strip.insertAdjacentElement('afterend', bar);\n"
+              "    }\n"
+              '    const more = document.getElementById("c840-more");\n'
+              '    const feed = sh.querySelector(".c8-feed");\n'
+              "    if (more && feed && more.parentElement !== sh) {\n"
+              "      sh.insertBefore(more, feed);\n"
+              "    }\n"
+              "    applyQ(getQ());\n"
+              "  }\n"
+              "  const origOpen = window.openCrash;\n"
+              '  if (typeof origOpen === "function") {\n'
+              "    window.openCrash = function () {\n"
+              "      const out = origOpen.apply(this, arguments);\n"
+              "      mountCrashV1023();\n"
+              "      return out;\n"
+              "    };\n"
+              "  }\n"
+              "})();\n"
+              "</" + "script>\n"
+              "<!-- @V1023:CRASH:END -->\n"
+          )
+          close_body = "</" + "body>"
+          assert close_body in h, "closing body tag not found"
+          h = h.replace(close_body, v1023_block + close_body, 1)
+
           h = replace_once(
               h,
-              "/* @V802:CRASH:CSS:START */\n"
-              "#c8-nft-rocket {\n"
-              "  width: 122px !important;\n"
-              "  height: 122px !important;",
-              "/* @V802:CRASH:CSS:START */\n"
-              "#c8-nft-rocket {\n"
-              "  width: 128px;\n"
-              "  height: 128px;",
-              "V802 remove !important size conflict",
+              "    const _q = gfxQuality;",
+              '    const _q = (() => { try { const q = localStorage.getItem("c8Quality"); return (q === "low" || q === "mid" || q === "high") ? q : gfxQuality; } catch (_) { return gfxQuality; } })();',
+              "Crash live read gfxQuality without flicker",
           )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
@@ -241,26 +460,14 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-
-          # 8. Return exact numeric autoTarget in bot.py /api/crash/state
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-          b = replace_once(
-              b,
-              '                     "auto": bool(b.get("auto")),',
-              '                     "auto": bool(b.get("auto")),\n'
-              '                     "autoTarget": float(b["auto"]) if b.get("auto") else None,',
-              "bot.py expose autoTarget in crash state bets",
-          )
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | v1022 applied ({len(scripts)} inline scripts verified)")
+          py_compile.compile("bot.py", doraise=True)
+          print(f"OK | v1023 applied ({len(scripts)} inline scripts verified)")
           PY
 
-      - name: Commit v1022
+      - name: Commit v1023
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(crash): v1022 persist sound toggle, fix NFT rocket lifecycle, unify auto-cashout display"
+          git add index.html
+          git diff --cached --quiet || git commit -m "feat(crash): v1023 streamer fix, locked NFT flight, 3 quality tiers, bet cards, dual-osc sound"
           git push
