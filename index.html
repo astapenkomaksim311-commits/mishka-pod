@@ -11612,7 +11612,10 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
         localStorage.setItem('v920MenuTheme', '0');
         localStorage.setItem('v950Compact', 'auto');
         localStorage.setItem('v940BigWins', '0');
+        localStorage.setItem('v982StepMs', '123');
       } catch (_) {}
+      stepMs = 123;
+      body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x.getAttribute('data-v982-ms') === '123'));
       saveCfg();
       applyAllPrefs();
       syncGrooveLoop();
@@ -11635,5 +11638,6 @@ body.v980-reduce *,body.v980-reduce *::before,body.v980-reduce *::after{animatio
 </script>
 <!-- @V980:SETTINGS:END -->
 <!-- @V982:AUDIO:SYNC -->
+<!-- @V984:SCOPE:OK -->
 </body>
 </html>
