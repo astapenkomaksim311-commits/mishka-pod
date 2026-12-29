@@ -2157,7 +2157,7 @@ function renderArena(){if(!isArena||!arState)return;
 const panel=$('ar-panel'),empty=$('ar-empty'),center=$('ar-center'),totalEl=$('ar-total');
 const ph=$('ar-phase'),tf=$('ar-timerfill'),act=$('ar-action');
 const rnd=arState.round;
-if(!rnd){empty.style.display='flex';center.style.display='none';
+if(!rnd){const _rm=$('ar-res');if(_rm)_rm.style.display='none';empty.style.display='flex';center.style.display='none';
 panel.querySelectorAll('.ar-seg').forEach(s=>s.remove());arPanelSig='';
 ph.textContent='Ожидание игроков — сделай ставку первым!';
 tf.style.width='0%';
@@ -2188,6 +2188,7 @@ if(l.dataset.sig!==apSig){l.dataset.sig=apSig;
 l.innerHTML=players.map(p=>`<div class="ap-row${p.uid===myUid()?' mine':''}"><span class="ap-name">${escH(p.name)}${p.uid===myUid()?' (ты)':''}</span><span class="ap-amt">⭐ ${p.stake}</span><span class="ap-chance">${p.chance}%</span></div>`).join('')}
 const myUidIn=players.some(p=>p.uid===myUid());
 if(rnd.phase==='countdown'){
+const _rm=$('ar-res');if(_rm)_rm.style.display='none';
 if(arBallRunning)arStopBall();
 if(players.length<2){
 ph.innerHTML='⏳ Ждём второго игрока — таймер стартует, когда зайдёт кто-то ещё';
@@ -2271,11 +2272,13 @@ panel.appendChild(wrap);
 const aimA=dirx>0?(diry>0?45:-45):(diry>0?135:225);
 const A=aimA+720+Math.random()*360;
 let prevSeg=-1,t0=performance.now();
-arBallTimer=setInterval(()=>{
-const el=performance.now()-t0;
+const arFrame=(now)=>{
+if(!arBallRunning)return;
+const el=now-t0;
 if(el<SPIN){
 const p=Math.min(1,el/SPIN),e=1-Math.pow(1-p,3);
 wrap.style.transform='translate(-50%,-50%) rotate('+(A*e)+'deg)';
+arBallTimer=requestAnimationFrame(arFrame);
 return}
 if(wrap.parentNode)wrap.parentNode.removeChild(wrap);
 const p=Math.min(1,(el-SPIN)/FLY),e=1-Math.pow(1-p,2);
@@ -2285,14 +2288,17 @@ const s=segIdx(x);
 if(s!==prevSeg){prevSeg=s;
 segs.forEach((sg,i)=>{if(sg)sg.style.filter=i===s?'brightness(1.5)':''});
 if(s!==segIdx(wCenter))sfx('tick')}
-if(p>=1){clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;
+if(p>=1){arBallTimer=null;arBallRunning=false;
 ball.style.left=wCenter+'px';ball.style.top=gy+'px';
 segs.forEach(sg=>{if(sg)sg.style.filter=''});
 const wSeg=segIdx(wCenter);
 if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';
 sfx('win');haptic('success');
-setTimeout(()=>{arStopBall();arShowResult(res)},700)}},16)}
-function arStopBall(){if(arBallTimer){clearInterval(arBallTimer);arBallTimer=null}
+setTimeout(()=>{arStopBall();arShowResult(res)},700);
+return}
+arBallTimer=requestAnimationFrame(arFrame)};
+arBallTimer=requestAnimationFrame(arFrame)}
+function arStopBall(){if(arBallTimer){cancelAnimationFrame(arBallTimer);arBallTimer=null}
 arBallRunning=false;
 const aw=$('ar-arrow');if(aw)aw.remove();
 const ball=$('ar-ball');if(ball)ball.style.display='none';
@@ -2714,7 +2720,7 @@ if(!(r&&r.ok)){
  if(r&&r.error==='nogame'){twGame=null;renderTowerIdle();return}
  toast('Сервер недоступен',true);haptic('heavy');twLock=false;if(info)info.innerText='Сервер недоступен';return}
 if(r.boom){const tb=twGame.bet,tf=r.floor;
-twFairLast={hash:r.hash,seed:r.seed,floor:tf,bet:tb};
+twFairLast={hash:r.hash,seed:r.seed,floor:tf,bet:tb,path:Array.isArray(twGame.path)?twGame.path.slice():[]};
 const row=document.querySelector(`#tw-tower .tw-floor[data-floor="${tf+1}"]`);
 if(row){const ds=row.querySelectorAll('.tw-door');
  ds.forEach((el,idx)=>{
@@ -2742,7 +2748,7 @@ const mult=(r&&r.mult)||TOWER_MULTS[TOWER_FLOORS-1];
 const win=(r&&r.win)||Math.floor(tb*mult);
 state.twHist=state.twHist||[];state.twHist.unshift({ok:true,mult:mult,win:win});
 if(state.twHist.length>20)state.twHist.length=20;saveState();renderTowerHist();
-if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb};
+if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:TOWER_FLOORS,bet:tb,path:Array.isArray(r.path)?r.path.slice():[]};
 const info=$('tw-info');if(info)info.innerText=`🎉 Забрал джекпот x${Number(mult).toFixed(2)} · +${win} ⭐`;
 const cw=$('tw-cash');if(cw){cw.disabled=true;cw.style.display='none'}
 if(window.mConfetti)mConfetti(100);sfx('cash');haptic('success');
@@ -2757,7 +2763,7 @@ if(r.stars!=null){state.stars=r.stars;const sb=$('tw-stars');if(sb)sb.innerText=
 if(info)info.innerText=`🎉 Забрал x${Number(r.mult).toFixed(2)} · +${r.win} ⭐`;
 state.twHist=state.twHist||[];state.twHist.unshift({ok:true,mult:r.mult,win:r.win});
 if(state.twHist.length>20)state.twHist.length=20;saveState();renderTowerHist();
-if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet};
+if(r&&r.seed)twFairLast={hash:r.hash,seed:r.seed,floor:g2.floor,bet:g2.bet,path:Array.isArray(g2.path)?g2.path.slice():[]};
 toast(`🎉 Забрал x${Number(r.mult).toFixed(2)} · +${r.win} ⭐`);sfx('cash');haptic('success');if(window.mConfetti)mConfetti(50);
 setTimeout(()=>{twEnding=false;renderTowerIdle()},1000)}
 else{const er=r&&r.error;
@@ -2777,7 +2783,16 @@ let html='';
 const g=twGame||twFairLast;
 if(g){html+=`<div><b>Этаж:</b> ${g.floor} · <b>Ставка:</b> ${g.bet} ⭐<br><b>Хэш (был известен до подъёма):</b><br>${g.hash}<br>`;
 if(g.seed){const calc=await sha256hex(g.seed);const ok=calc===g.hash;
-html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style="color:#2ecc71">✅ Совпало — башня честная</span>':'<span style="color:#e74c3c">❌ Несовпадение</span>'}`}
+const pList=Array.isArray(g.path)?g.path:[];
+const rows=[];
+for(let fl=0;fl<TOWER_FLOORS;fl++){
+const fHex=await sha256hex(g.seed+':'+fl);
+const safeDoor=parseInt(fHex.slice(0,12),16)%3;
+const picked=pList[fl];
+const stTxt=picked==null?'':(Number(picked)===safeDoor?' ✓':' ≠');
+rows.push(`Эт.${fl+1}: дверь #${safeDoor+1}${stTxt}`);
+}
+html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style="color:#2ecc71">✅ Совпало — башня честная</span>':'<span style="color:#e74c3c">❌ Несовпадение</span>'}<br><br><b>Формула:</b> int(sha256(seed + ':' + floor)[:12], 16) % 3<br>${rows.join(' · ')}`}
 else html+='<br>Сид раскроется, когда раунд закончится.';
 html+='</div>'}
 b.innerHTML=html;$('fair').style.display='flex'}
