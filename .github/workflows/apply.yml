@@ -175,23 +175,23 @@ jobs:
           specs_json = json.dumps(changes_250, ensure_ascii=False)
           themes_json = json.dumps(list(("", "v950-aurora", "v950-gold", "v950-ruby")))
           theme_names_json = json.dumps(list(("Неон", "Аврора", "Золото", "Рубин")), ensure_ascii=False)
-          kind_map_json = json.dumps(dict(
-              stars="Звёзды",
-              runner="Раннер 3D",
-              crash="Краш",
-              tower="Башня",
-              arena="Арена",
-              cases="Кейсы",
-              case="Кейс",
-              upgrade="Апгрейд",
-              dice="Кости ×2",
-              pass="Mishka Pass",
-              quest="Задание",
-              daily="Бонус дня",
-              gift="Подарок",
-              promo="Промокод",
-              ref="Реферал",
-          ), ensure_ascii=False)
+          kind_map_json = json.dumps({
+              "stars": "Звёзды",
+              "runner": "Раннер 3D",
+              "crash": "Краш",
+              "tower": "Башня",
+              "arena": "Арена",
+              "cases": "Кейсы",
+              "case": "Кейс",
+              "upgrade": "Апгрейд",
+              "dice": "Кости ×2",
+              "pass": "Mishka Pass",
+              "quest": "Задание",
+              "daily": "Бонус дня",
+              "gift": "Подарок",
+              "promo": "Промокод",
+              "ref": "Реферал",
+          }, ensure_ascii=False)
 
           js_code = "\n".join((
               "(() => {",
