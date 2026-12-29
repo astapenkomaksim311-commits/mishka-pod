@@ -1851,7 +1851,7 @@ return d}catch(e){if(tm)clearTimeout(tm);return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
 async function syncToServer(){try{if(!tg.initData)return;
-const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.gid||x.g||x.id):x).filter(Boolean),runStars:pendingRunStars})});const d=await res.json();
+const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>(x&&typeof x==='object')?(x.gid||x.g||x.id):x).filter(Boolean),runStars:pendingRunStars,hideNick:(()=>{try{return Boolean((JSON.parse(localStorage.getItem('mishkaPrefsV7')||'{}')||{}).hideNick)}catch(_){return false}})(),hideBal:(()=>{try{const p=JSON.parse(localStorage.getItem('mishkaPrefsV7')||'{}')||{};return p.hideBal!=null?Boolean(p.hideBal):(localStorage.getItem('m260HideBal')==='1')}catch(_){return false}})()})});const d=await res.json();
 if(d.ok&&d.you){const sv=d.you.stars||0;
 if(sv!==(state.stars||0)){state.stars=sv}
 if(d.you.best>(state.best||0))state.best=d.you.best;
@@ -4213,6 +4213,7 @@ maskAllBalancesNow();
   /* 4. ЛИДЕРЫ: подиум ТОП-3 и современная таблица */
   window.openLeaderboard = async function () {
     sfx("click");
+    try { if (typeof syncToServer === "function") await syncToServer(); } catch (_) {}
     const body = openV7Modal("v7-lb", "🏆 Лидеры сезона", "Учитываются режим стримера и скрытие баланса каждого игрока.");
     body.innerHTML = '<div class="v6-box" style="text-align:center">Загружаю рейтинг…</div>';
     const r = await apiGet("/api/leaderboard?t=" + Date.now());
@@ -6151,10 +6152,10 @@ maskAllBalancesNow();
   "use strict";
   if (window.__c808Loaded) return;
   window.__c808Loaded = 1;
-  const FRAG_PREFIX = "https://fragment.com";
+  const FRAG_PREFIX = ['https:/', 'https://fragment.com', 'gift', ''].join('/');
   const LOTTIE_SRCS = [
-    "https://cloudflare.com",
-    "https://jsdelivr.net"
+    ['https:/', 'https://cloudflare.com', 'ajax', 'libs', 'lottie-web', '5.12.2', 'lottie.min.js'].join('/'),
+    ['https:/', 'cdn.jsdelivr.net', 'npm', 'lottie-web@5.12.2', 'build', 'player', 'lottie.min.js'].join('/')
   ];
   const NFT_GIFTS = [
     { id: "stellarrocket-10726", name: "Clever Bird", baseTilt: -0.62, size: 128 },
