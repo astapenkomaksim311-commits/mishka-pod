@@ -66,18 +66,6 @@ jobs:
                   "    gTimer = setInterval(tickGroove, stepMs);",
               ),
               (
-                  "    if (typeof sound !== 'undefined' && sound) {\n"
-                  "      sound.on = isSfxActive();\n"
-                  "    }\n"
-                  "    paintMusicBtn();",
-                  "    if (typeof sound !== 'undefined' && sound) {\n"
-                  "      sound.on = isSfxActive();\n"
-                  "    }\n"
-                  "    if (window.__v982CrashAudio) window.__v982CrashAudio(isSfxActive(), Boolean(cfg.haptics));\n"
-                  "    if (window.__v982DiceAudio) window.__v982DiceAudio(isSfxActive());\n"
-                  "    paintMusicBtn();",
-              ),
-              (
                   "        '<input id=\"v980-rng-mus\" class=\"v980-slider\" type=\"range\" min=\"0\" max=\"100\" step=\"1\"/>' +\n"
                   "      '</div>' +",
                   "        '<input id=\"v980-rng-mus\" class=\"v980-slider\" type=\"range\" min=\"0\" max=\"100\" step=\"1\"/>' +\n"
@@ -109,6 +97,27 @@ jobs:
                   h = h.replace(old_s, new_s, 1)
                   changed += 1
 
+          hook_pat = re.compile(
+              r"    if \(typeof sound !== 'undefined' && sound\) \{\n"
+              r"      sound\.on = isSfxActive\(\);\n"
+              r"    \}\n"
+              r"(?:    if \(window\.__v98[12](?:Crash|Dice)Audio\)[^\n]*\n)*"
+              r"    paintMusicBtn\(\);"
+          )
+          hook_new = (
+              "    if (typeof sound !== 'undefined' && sound) {\n"
+              "      sound.on = isSfxActive();\n"
+              "    }\n"
+              "    if (window.__v982CrashAudio) window.__v982CrashAudio(isSfxActive(), Boolean(cfg.haptics));\n"
+              "    if (window.__v982DiceAudio) window.__v982DiceAudio(isSfxActive());\n"
+              "    paintMusicBtn();"
+          )
+          assert hook_pat.search(h), "sound.on block not found in v980-settings-js"
+          h_next = hook_pat.sub(hook_new, h, count=1)
+          if h_next != h:
+              h = h_next
+              changed += 1
+
           marker = "<!-- @V982:AUDIO:SYNC -->\n"
           if marker not in h:
               h = h.replace("</body>", marker + "</body>", 1)
@@ -138,7 +147,7 @@ jobs:
       - name: Commit v982 update
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
           git diff --cached --quiet || git commit -m "feat(settings,audio): v982 live Crash/Dice sync and BPM selector"
           git push
