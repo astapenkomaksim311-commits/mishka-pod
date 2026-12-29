@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1020 (guard runner-hud, drop watchToast call, move _gift_names out of lock)
+      - name: Apply v1020 (idempotent guard for runner-hud, watchToast, _gift_names)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,17 +30,15 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          # 1. index.html
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          target_rh = "$('runner-hud').style.display='none';"
-          assert target_rh in h, "runner-hud line not found"
-          h = h.replace(target_rh, "if($('runner-hud'))$('runner-hud').style.display='none';")
-
-          target_wt = "window.__err67=0;\nwatchToast();"
-          assert target_wt in h, "watchToast() call not found"
-          h = h.replace(target_wt, "window.__err67=0;", 1)
+          h = re.sub(
+              r"(?<!if\(\$\('runner-hud'\)\))\$\('runner-hud'\)\.style\.display='none';",
+              "if($('runner-hud'))$('runner-hud').style.display='none';",
+              h,
+          )
+          h = re.sub(r"\bwatchToast\(\);\s*", "", h)
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -56,42 +54,43 @@ jobs:
 
           html_path.write_text(h, encoding="utf-8")
 
-          # 2. bot.py
           bot_path = Path("bot.py")
           b = bot_path.read_text(encoding="utf-8")
-          old_gm = (
-              '            lst.sort(key=lambda x: x["tg"])\n'
-              "            nm = _gift_names()\n"
-              "            for x in lst:\n"
-              '                info = nm.get(x["id"])\n'
-              "                if info:\n"
-              '                    x["name"] = info["name"]\n'
-              '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
-              "            if lst:\n"
-              '                GIFT_MARKET["list"] = lst\n'
-              '                GIFT_MARKET["ts"] = now\n'
-              '            return GIFT_MARKET["list"]'
+          b_new, n = re.subn(
+              r'            lst\.sort\(key=lambda x: x\["tg"\]\)\n'
+              r'            nm = _gift_names\(\)\n'
+              r'            for x in lst:\n'
+              r'                info = nm\.get\(x\["id"\]\)\n'
+              r'                if info:\n'
+              r'                    x\["name"\] = info\["name"\]\n'
+              r'                x\["img"\] = "([^"]+)" \+ x\["id"\] \+ "\.webp"\n'
+              r'            if lst:\n'
+              r'                GIFT_MARKET\["list"\] = lst\n'
+              r'                GIFT_MARKET\["ts"\] = now\n'
+              r'            return GIFT_MARKET\["list"\]',
+              lambda m: (
+                  '            lst.sort(key=lambda x: x["tg"])\n'
+                  '            for x in lst:\n'
+                  f'                x["img"] = "{m.group(1)}" + x["id"] + ".webp"\n'
+                  '        nm = _gift_names()\n'
+                  '        with GIFT_MARKET_LOCK:\n'
+                  '            for x in lst:\n'
+                  '                info = nm.get(x["id"])\n'
+                  '                if info:\n'
+                  '                    x["name"] = info["name"]\n'
+                  '            if lst:\n'
+                  '                GIFT_MARKET["list"] = lst\n'
+                  '                GIFT_MARKET["ts"] = time.time()\n'
+                  '            return GIFT_MARKET["list"]'
+              ),
+              b,
+              count=1,
           )
-          new_gm = (
-              '            lst.sort(key=lambda x: x["tg"])\n'
-              "            for x in lst:\n"
-              '                x["img"] = "https://jsdelivr.net" + x["id"] + ".webp"\n'
-              "        nm = _gift_names()\n"
-              "        with GIFT_MARKET_LOCK:\n"
-              "            for x in lst:\n"
-              '                info = nm.get(x["id"])\n'
-              "                if info:\n"
-              '                    x["name"] = info["name"]\n'
-              "            if lst:\n"
-              '                GIFT_MARKET["list"] = lst\n'
-              '                GIFT_MARKET["ts"] = time.time()\n'
-              '            return GIFT_MARKET["list"]'
-          )
-          assert old_gm in b, "refresh_gift_market block not found"
-          b = b.replace(old_gm, new_gm, 1)
+          if n:
+              b = b_new
           bot_path.write_text(b, encoding="utf-8")
           py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | v1020 applied, verified {len(scripts)} inline scripts and bot.py")
+          print(f"OK | v1020 verified ({len(scripts)} inline scripts, gm_moved={n})")
           PY
 
       - name: Commit v1020
@@ -99,5 +98,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@example.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(boot): v1020 guard runner-hud, drop watchToast call, unlock _gift_names"
+          git diff --cached --quiet || git commit -m "fix(boot): v1020 idempotent runner-hud, watchToast, _gift_names"
           git push
