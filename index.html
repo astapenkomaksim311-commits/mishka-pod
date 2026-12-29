@@ -11034,6 +11034,8 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   if (window.__v962Ready) return;
   window.__v962Ready = 1;
 
+  let grooveOn = localStorage.getItem('v963Groove') !== '0';
+
   /* 1. Перестраиваем шапку в 2 ровные строки без наложений */
   function layoutHero962() {
     const hero = document.querySelector('#v960-top .v960-hero');
@@ -11057,7 +11059,6 @@ body.v960-menu-on #hud{opacity:0!important;pointer-events:none!important;visibil
   layoutHero962();
 
   /* 2. Бесконечный весёлый и качающий грув 122 BPM (без писков и шума) */
-  let grooveOn = localStorage.getItem('v963Groove') !== '0';
   let gCtx = null;
   let gBus = null;
   let gTimer = 0;
