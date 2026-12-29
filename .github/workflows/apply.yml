@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v996 (auto-fix JS syntax error, instant boot hide, clean bot.py)
+      - name: Apply v998
         run: |
           python3 - <<'PY'
           import py_compile
@@ -30,111 +30,85 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          def node_check(js_code: str):
+          p = Path("index.html")
+          h = p.read_text(encoding="utf-8")
+
+          h = h.replace(
+              "  window.__v982DiceAudio = function (sfxOn) {\n    st.sound = Boolean(sfxOn);\n    paint();\n  };",
+              "  window.__v982DiceAudio = function (sfxOn) {\n    st.sound = Boolean(sfxOn);\n    const btn = $('v900-snd');\n    if (btn) { btn.classList.toggle('on', st.sound); btn.textContent = st.sound ? '🔊' : '🔇'; }\n  };",
+              1,
+          )
+
+          for tag in ("V992", "V997"):
+              h = re.sub(f"<!-- @{tag}:FIX:START -->.*?<!-- @{tag}:FIX:END -->\n?", "", h, flags=re.S)
+              h = re.sub(f"<!-- @{tag}:BOOT:START -->.*?<!-- @{tag}:BOOT:END -->\n?", "", h, flags=re.S)
+
+          patch = (
+              "<!-- @V992:FIX:START -->\n"
+              "<script>\n"
+              "(() => {\n"
+              "  if (window.__v992Ready) return;\n"
+              "  window.__v992Ready = 1;\n"
+              "  let locking = false;\n"
+              "  function applyState() {\n"
+              "    if (locking) return;\n"
+              "    locking = true;\n"
+              "    try {\n"
+              "      const raw = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {};\n"
+              "      const hideBal = raw.hideBal != null ? Boolean(raw.hideBal) : (localStorage.getItem('m260HideBal') === '1');\n"
+              "      const sVol = Number.isFinite(Number(raw.sfxVol)) ? Math.max(0, Math.min(100, Math.round(Number(raw.sfxVol)))) : 80;\n"
+              "      const sfxOn = (raw.sfxOn != null ? Boolean(raw.sfxOn) : sVol > 0) && sVol > 0;\n"
+              "      const stars = typeof state !== 'undefined' && state ? Math.max(0, Math.floor(Number(state.stars) || 0)) : 0;\n"
+              "      ['stars', 'cb-wallet', 'ar-stars', 'tw-stars', 'c8-bal-val'].forEach((id) => {\n"
+              "        const el = document.getElementById(id);\n"
+              "        const v = hideBal ? '•••' : String(stars);\n"
+              "        if (el && el.textContent !== v) el.textContent = v;\n"
+              "      });\n"
+              "      ['v827-bal', 'v850-bal', 'v900-bal'].forEach((id) => {\n"
+              "        const el = document.getElementById(id);\n"
+              "        const v = hideBal ? '••• ⭐' : (stars + ' ⭐');\n"
+              "        if (el && el.textContent !== v) el.textContent = v;\n"
+              "      });\n"
+              "      if (typeof sound !== 'undefined' && sound) sound.on = sfxOn;\n"
+              "      if (window.__v982CrashAudio) window.__v982CrashAudio(sfxOn, raw.haptics !== false);\n"
+              "      if (window.__v982DiceAudio) window.__v982DiceAudio(sfxOn);\n"
+              "    } catch (_) {} finally {\n"
+              "      locking = false;\n"
+              "    }\n"
+              "  }\n"
+              "  const origHud = window.updateHUD;\n"
+              "  window.updateHUD = function () {\n"
+              "    if (locking) return;\n"
+              "    const out = typeof origHud === 'function' ? origHud.apply(this, arguments) : undefined;\n"
+              "    applyState();\n"
+              "    return out;\n"
+              "  };\n"
+              "  applyState();\n"
+              "})();\n"
+              "</script>\n"
+              "<!-- @V992:FIX:END -->\n"
+          )
+
+          assert "</body>" in h, "</body> not found"
+          h = h.replace("</body>", patch + "</body>", 1)
+          for code in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-                  tf.write(js_code)
+                  tf.write(code)
                   tmp = tf.name
               try:
-                  return subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+                  subprocess.run(["node", "--check", tmp], check=True)
               finally:
                   Path(tmp).unlink(missing_ok=True)
 
-          # 1. Fix index.html inline scripts and guarantee boot splash removal
-          html_path = Path("index.html")
-          h = html_path.read_text(encoding="utf-8")
-
-          script_pat = re.compile(r"(<script(?![^>]*\bsrc=)[^>]*>)(.*?)(</script>)", flags=re.S | re.I)
-
-          def fix_script_block(match):
-              open_tag, code, close_tag = match.group(1), match.group(2), match.group(3)
-              for _attempt in range(5):
-                  res = node_check(code)
-                  if res.returncode == 0:
-                      return open_tag + code + close_tag
-                  m_line = re.search(r"\.js:(\d+)", res.stderr)
-                  if m_line and "Unexpected token '}'" in res.stderr:
-                      ln = int(m_line.group(1)) - 1
-                      lines = code.splitlines(keepends=True)
-                      if 0 <= ln < len(lines) and lines[ln].strip() == "}":
-                          lines.pop(ln)
-                          code = "".join(lines)
-                          continue
-                  raise RuntimeError(f"Unresolved JS syntax error:\n{res.stderr}")
-              res = node_check(code)
-              if res.returncode != 0:
-                  raise RuntimeError(f"JS syntax error persists:\n{res.stderr}")
-              return open_tag + code + close_tag
-
-          h = script_pat.sub(fix_script_block, h)
-
-          # Remove any previous v996 guard and add failsafe splash killer right before </body>
-          h = re.sub(r"<!-- @V996:BOOT:START -->.*?<!-- @V996:BOOT:END -->\n?", "", h, flags=re.S)
-          boot_guard = (
-              "<!-- @V996:BOOT:START -->\n"
-              "<script>\n"
-              "(function(){\n"
-              "  function killBoot(){\n"
-              "    var b = document.getElementById('mishka-boot');\n"
-              "    if (b && b.parentNode) b.parentNode.removeChild(b);\n"
-              "    var m = document.getElementById('menu');\n"
-              "    if (m && getComputedStyle(m).display === 'none') {\n"
-              "      var anyOpen = ['crash-screen','tower-screen','arena-screen','v824-shell','v827-upg','v850-cases','v900-dice'].some(function(id){\n"
-              "        var el = document.getElementById(id);\n"
-              "        return el && getComputedStyle(el).display !== 'none';\n"
-              "      });\n"
-              "      if (!anyOpen) { m.style.display = 'flex'; m.style.opacity = '1'; m.style.visibility = 'visible'; }\n"
-              "    }\n"
-              "  }\n"
-              "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', killBoot);\n"
-              "  else killBoot();\n"
-              "  setTimeout(killBoot, 300);\n"
-              "  setTimeout(killBoot, 1200);\n"
-              "})();\n"
-              "</script>\n"
-              "<!-- @V996:BOOT:END -->\n"
-          )
-          assert "</body>" in h, "</body> not found"
-          h = h.replace("</body>", boot_guard + "</body>", 1)
-
-          # Final strict check of every inline script in index.html
-          all_scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
-          for idx, sc in enumerate(all_scripts):
-              r = node_check(sc)
-              if r.returncode != 0:
-                  raise RuntimeError(f"Inline script #{idx} failed node --check:\n{r.stderr}")
-
-          html_path.write_text(h, encoding="utf-8")
-
-          # 2. Clean duplicate remove_webhook in bot.py and compile-check
-          bot_path = Path("bot.py")
-          b = bot_path.read_text(encoding="utf-8")
-          dup_wh = (
-              "            try:\n"
-              "                bot.remove_webhook()\n"
-              "            except Exception:\n"
-              "                pass\n"
-              "            try:\n"
-              "                bot.remove_webhook()\n"
-              "            except Exception:\n"
-              "                pass"
-          )
-          one_wh = (
-              "            try:\n"
-              "                bot.remove_webhook()\n"
-              "            except Exception:\n"
-              "                pass"
-          )
-          if dup_wh in b:
-              b = b.replace(dup_wh, one_wh, 1)
-          bot_path.write_text(b, encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | v996 verified {len(all_scripts)} inline scripts and bot.py")
+          p.write_text(h, encoding="utf-8")
+          py_compile.compile("bot.py", doraise=True)
+          print("OK | v998 applied")
           PY
 
-      - name: Commit v996 fix
+      - name: Commit v998
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(entry): v996 strip stray brace, force-hide boot splash, dedupe remove_webhook"
+          git config user.name "github-actions"
+          git config user.email "actions@example.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(boot): v998 drop MutationObserver balance loop"
           git push
