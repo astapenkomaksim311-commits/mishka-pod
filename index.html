@@ -2862,7 +2862,7 @@ document.addEventListener('gesturestart',function(e){e.preventDefault()});
   var spT=null;
   function runnerOn(){var h=document.getElementById("runner-hud");return !!(h&&h.offsetParent!==null)}
   function spOn(e){if(!runnerOn()||(e&&e.target&&e.target.closest&&e.target.closest("button")))return;clearTimeout(spT);spT=setTimeout(function(){if(runnerOn())window.MISHKA_SPRINT=true},160)}
-  setTimeout(function(){try{if(typeof loadThree==="function"&&!window.THREE)loadThree(function(){})}catch(_){}},1800);
+  /* v1010: load three.min.js only when Runner 3D is opened */
   function spOff(){clearTimeout(spT);window.MISHKA_SPRINT=false}
   ["pointerdown","touchstart"].forEach(function(ev){document.addEventListener(ev,spOn,{passive:true,capture:true})});
   ["pointerup","pointercancel","touchend","touchcancel"].forEach(function(ev){document.addEventListener(ev,spOff,{passive:true,capture:true})});
@@ -6546,8 +6546,7 @@ maskAllBalancesNow();
     });
   }
 
-  ensureLottieLib();
-  NFT_GIFTS.forEach((g) => { loadNftJson(g.id); });
+  /* v1010: load lottie.min.js and NFT rocket JSON only when Crash renders */
 
   window.__placeNftRocket = function (visible, x, y, tangentAng, idxSeed) {
     const stage = document.querySelector(".c8-stage");
@@ -10586,10 +10585,6 @@ body.v980-reduce .v990-live-dot,body.v980-reduce #v960-feed-left,body.v980-reduc
     setTimeout(() => {
       upgradeLiveStrip();
       syncAllModesDisplay();
-      if (t.id === 'v980-btn-sync') {
-        const ts = document.getElementById('v980-sync-ts');
-        if (ts) ts.textContent = 'Синхронизация: ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      }
     }, 30);
   });
 
