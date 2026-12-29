@@ -21,91 +21,62 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v1002 (strip dead 2D crash, dead 3D runner, and unused bot.py helpers)
+      - name: Apply v1003 (instant hideBal mask in V827/V850/V900 + max() safe-area inset)
         run: |
           python3 - <<'PY'
-          import ast
           import py_compile
           import re
           import subprocess
           import tempfile
           from pathlib import Path
 
-          # 1. bot.py: remove unused functions and constants by AST line spans
-          bot_path = Path("bot.py")
-          b_lines = bot_path.read_text(encoding="utf-8").splitlines(keepends=True)
-          tree = ast.parse("".join(b_lines))
+          def replace_once(src, old, new, label):
+              if old in src:
+                  return src.replace(old, new, 1)
+              print(f"SKIP | {label}")
+              return src
 
-          drop_funcs = {"cr_hash", "_case_roll", "_gift_img_url"}
-          drop_consts = {
-              "CRASH_K",
-              "CRASH_EDGE",
-              "CRASH_A",
-              "CRASH_B",
-              "CRASH_MAXX",
-              "PASS_STEP_XP",
-              "DICE_V900_COUNT",
-              "LEVEL_GIFTS",
-          }
-
-          spans = []
-          for node in tree.body:
-              if isinstance(node, ast.FunctionDef) and node.name in drop_funcs:
-                  spans.append((node.lineno - 1, node.end_lineno))
-              elif isinstance(node, ast.Assign):
-                  names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-                  if len(names) == 1 and names[0] in drop_consts:
-                      spans.append((node.lineno - 1, node.end_lineno))
-
-          for start, end in sorted(spans, reverse=True):
-              del b_lines[start:end]
-
-          bot_path.write_text("".join(b_lines), encoding="utf-8")
-          py_compile.compile(str(bot_path), doraise=True)
-          print(f"OK | bot.py removed {len(spans)} unused definitions")
-
-          # 2. index.html: strip dead legacy 2D crash and dead legacy 3D runner
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          crash_re = re.compile(
-              r"function crashTick\(\)\{.*?\n// ===== РАННЕР 3D v35:",
-              flags=re.S,
+          hide_expr = (
+              "(() => { try { "
+              "const p = JSON.parse(localStorage.getItem('mishkaPrefsV7') || '{}') || {}; "
+              "return p.hideBal != null ? Boolean(p.hideBal) : (localStorage.getItem('m260HideBal') === '1'); "
+              "} catch (_) { return false; } })()"
           )
-          if crash_re.search(h):
-              h = crash_re.sub(
-                  "function crashTick(){}\nfunction updateCrashFx(){}\nfunction drawCrash(){}\n// ===== РАННЕР 3D v35:",
-                  h,
-                  count=1,
-              )
-          else:
-              print("SKIP | legacy 2D crash block")
 
-          runner_re = re.compile(
-              r"function resize3d\(\)\{.*?function startRunner\(\)\{",
-              flags=re.S,
+          # 1. V827 Upgrade render(): mask #v827-bal immediately
+          h = replace_once(
+              h,
+              '    $("v827-bal").textContent = getStars() + " ⭐";',
+              f'    $("v827-bal").textContent = ({hide_expr} ? "•••" : getStars()) + " ⭐";',
+              "V827 instant hideBal mask",
           )
-          if runner_re.search(h):
-              h = runner_re.sub(
-                  "function resize3d(){}\nfunction startRunner(){",
-                  h,
-                  count=1,
-              )
-          else:
-              print("SKIP | legacy 3D runner init block")
 
-          runner_tick_re = re.compile(
-              r"function runnerTick\(\)\{.*?\n// ===== ФОН МЕНЮ =====",
-              flags=re.S,
+          # 2. V850 Cases paint(): mask #v850-bal immediately
+          h = replace_once(
+              h,
+              '    $("v850-bal").textContent = bal + " ⭐";',
+              f'    $("v850-bal").textContent = ({hide_expr} ? "•••" : bal) + " ⭐";',
+              "V850 instant hideBal mask",
           )
-          if runner_tick_re.search(h):
-              h = runner_tick_re.sub(
-                  "function runnerTick(){}\nfunction drawRunner(){}\n// ===== ФОН МЕНЮ =====",
-                  h,
-                  count=1,
-              )
-          else:
-              print("SKIP | legacy 3D runner loop block")
+
+          # 3. V900 Dice paint(): mask #v900-bal immediately
+          h = replace_once(
+              h,
+              "    $('v900-bal').textContent = bal + ' ⭐';",
+              f"    $('v900-bal').textContent = ({hide_expr} ? '•••' : bal) + ' ⭐';",
+              "V900 instant hideBal mask",
+          )
+
+          # 4. Replace summed safe-area-inset-top with max(env, tg-safe) + tg-content-safe
+          h = replace_once(
+              h,
+              ":root{--v999-top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}",
+              ":root{--v999-top:calc(max(env(safe-area-inset-top,0px), var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))}",
+              "V999 max() safe-area-inset-top",
+          )
 
           scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", h, flags=re.S | re.I)
           for idx, code in enumerate(scripts):
@@ -120,13 +91,14 @@ jobs:
                   Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print(f"OK | index.html verified ({len(scripts)} inline scripts)")
+          py_compile.compile("bot.py", doraise=True)
+          print(f"OK | v1003 applied, verified {len(scripts)} inline scripts")
           PY
 
-      - name: Commit v1002
+      - name: Commit v1003
         run: |
           git config user.name "github-actions"
           git config user.email "actions@example.com"
-          git add bot.py index.html
-          git diff --cached --quiet || git commit -m "chore(cleanup): v1002 strip legacy 2D crash, 3D runner, and unused bot.py helpers"
+          git add index.html
+          git diff --cached --quiet || git commit -m "fix(ui): v1003 mask balance inside mode renders and deduplicate top safe-area"
           git push
