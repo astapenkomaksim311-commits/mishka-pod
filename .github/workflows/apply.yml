@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v985 (fix Dice/Crash hooks + BPM reset)
+      - name: Apply v986 (live BPM title + clean trailing markers)
         run: |
           python - <<'PY'
           import re
@@ -32,81 +32,54 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          m600 = re.search(r"(/\* @V600:JS:START \*/\n)(.*?)(/\* @V600:JS:END \*/)", h, flags=re.S)
-          assert m600, "missing @V600:JS block"
-          b600 = re.sub(
-              r"  window\.__v98[12]DiceAudio = function \(sfxOn\) \{\n"
-              r"    st\.sound = Boolean\(sfxOn\);\n"
-              r"    paint\(\);\n"
-              r"  \};\n",
-              "",
-              m600.group(2),
+          pairs = (
+              (
+                  "          '<div class=\"v980-txt\"><b>🎵 Музыка в меню (122 BPM)</b><small>Бесконечный качающий грув без писков и шума</small></div>' +",
+                  "          '<div class=\"v980-txt\"><b id=\"v986-bpm-title\">🎵 Музыка в меню (' + (stepMs === 134 ? 112 : stepMs === 115 ? 130 : 122) + ' BPM)</b><small>Бесконечный качающий грув без писков и шума</small></div>' +",
+              ),
+              (
+                  "        body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x === b));\n"
+                  "        syncGrooveLoop();",
+                  "        body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x === b));\n"
+                  "        const bt = document.getElementById('v986-bpm-title');\n"
+                  "        if (bt) bt.textContent = '🎵 Музыка в меню (' + (stepMs === 134 ? 112 : stepMs === 115 ? 130 : 122) + ' BPM)';\n"
+                  "        syncGrooveLoop();",
+              ),
+              (
+                  "      body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x.getAttribute('data-v982-ms') === '123'));",
+                  "      body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x.getAttribute('data-v982-ms') === '123'));\n"
+                  "      const btRst = document.getElementById('v986-bpm-title');\n"
+                  "      if (btRst) btRst.textContent = '🎵 Музыка в меню (122 BPM)';",
+              ),
           )
-          assert "__v982DiceAudio" not in b600
-          h = h[:m600.start(2)] + b600 + h[m600.end(2):]
 
-          m800 = re.search(r"(/\* @V800:CRASH:JS:START \*/\n)(.*?)(/\* @V800:CRASH:JS:END \*/)", h, flags=re.S)
-          assert m800, "missing @V800:CRASH:JS block"
-          b800 = re.sub(
-              r"  window\.__v981CrashAudio = function \(sfxOn, hapOn\) \{\n.*?\n  \};\n",
-              "",
-              m800.group(2),
-              flags=re.S,
-          )
-          assert "__v982CrashAudio" in b800
-          h = h[:m800.start(2)] + b800 + h[m800.end(2):]
+          for old_s, new_s in pairs:
+              if new_s not in h:
+                  assert old_s in h, f"pattern not found: {old_s[:60]}"
+                  h = h.replace(old_s, new_s, 1)
 
-          m900 = re.search(r'(<script id="v900-dice-js">\n)(.*?)(</script>)', h, flags=re.S)
-          assert m900, "missing #v900-dice-js"
-          d_body = m900.group(2)
-          target = "  window.openDiceV6 = function () {"
-          assert target in d_body
-          if "window.__v982DiceAudio" not in d_body:
-              dice_hook = (
-                  "  window.__v982DiceAudio = function (sfxOn) {\n"
-                  "    st.sound = Boolean(sfxOn);\n"
-                  "    paint();\n"
-                  "  };\n"
-              )
-              d_body = d_body.replace(target, dice_hook + target, 1)
-              h = h[:m900.start(2)] + d_body + h[m900.end(2):]
+          for old_tag in (
+              "<!-- @V982:AUDIO:SYNC -->\n",
+              "<!-- @V984:SCOPE:OK -->\n",
+          ):
+              h = h.replace(old_tag, "")
 
-          old_rst = (
-              "        localStorage.setItem('v940BigWins', '0');\n"
-              "      } catch (_) {}"
-          )
-          new_rst = (
-              "        localStorage.setItem('v940BigWins', '0');\n"
-              "        localStorage.setItem('v982StepMs', '123');\n"
-              "      } catch (_) {}\n"
-              "      stepMs = 123;\n"
-              "      body.querySelectorAll('[data-v982-ms]').forEach((x) => x.classList.toggle('on', x.getAttribute('data-v982-ms') === '123'));"
-          )
-          if "stepMs = 123;" not in h:
-              assert old_rst in h
-              h = h.replace(old_rst, new_rst, 1)
-
-          marker = "<!-- @V985:SCOPE:OK -->\n"
-          if marker not in h:
-              h = h.replace("</body>", marker + "</body>", 1)
-
-          for sid in ("v900-dice-js", "v980-settings-js"):
-              m = re.search(rf'<script id="{sid}">\n(.*?)</script>', h, flags=re.S)
-              assert m, f"missing script #{sid}"
-              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
-                  tf.write(m.group(1))
-                  tmp = tf.name
-              subprocess.run(["node", "--check", tmp], check=True)
-              Path(tmp).unlink(missing_ok=True)
+          m = re.search(r'<script id="v980-settings-js">\n(.*?)</script>', h, flags=re.S)
+          assert m, "missing script #v980-settings-js"
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+              tf.write(m.group(1))
+              tmp = tf.name
+          subprocess.run(["node", "--check", tmp], check=True)
+          Path(tmp).unlink(missing_ok=True)
 
           html_path.write_text(h, encoding="utf-8")
-          print("OK | v985 applied")
+          print("OK | v986 applied (live BPM header + old markers cleaned)")
           PY
 
-      - name: Commit v985 fix
+      - name: Commit v986 polish
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add index.html
-          git diff --cached --quiet || git commit -m "fix(dice,settings): v985 isolate __v982DiceAudio in v900-dice-js and reset BPM"
+          git diff --cached --quiet || git commit -m "chore(settings): v986 dynamic BPM title and clean trailing markers"
           git push
