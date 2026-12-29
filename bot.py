@@ -349,15 +349,17 @@ def refresh_gift_market(force=False):
                 except Exception:
                     continue
             lst.sort(key=lambda x: x["tg"])
-            nm = _gift_names()
+            for x in lst:
+                x["img"] = "https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/webp/by_id/" + x["id"] + ".webp"
+        nm = _gift_names()
+        with GIFT_MARKET_LOCK:
             for x in lst:
                 info = nm.get(x["id"])
                 if info:
                     x["name"] = info["name"]
-                x["img"] = "https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/webp/by_id/" + x["id"] + ".webp"
             if lst:
                 GIFT_MARKET["list"] = lst
-                GIFT_MARKET["ts"] = now
+                GIFT_MARKET["ts"] = time.time()
             return GIFT_MARKET["list"]
     except Exception as e:
         print("gift market error:", e)
