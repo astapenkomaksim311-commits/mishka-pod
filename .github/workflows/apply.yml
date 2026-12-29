@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Apply v995 (fix stuck boot screen in index.html + safe startup in bot.py)
+      - name: Apply v995 (fix boot screen in index.html + safe startup in bot.py)
         run: |
           python3 - <<'PY'
           import py_compile
@@ -34,21 +34,22 @@ jobs:
           html_path = Path("index.html")
           h = html_path.read_text(encoding="utf-8")
 
-          broken_tower = (
-              "const info=$('tw-info');if(info)info.innerText=twGame.floor>0?"
-              "`Этаж ${twGame.floor}/9 пройден · след. x${TOWER_MULTS[twGame.floor].toFixed(2)}`:"
-              "'Выбери дверь на 1-м этаже'}\n"
-              "function renderTowerHist(){"
-          )
-          fixed_tower = (
+          # Undo extra brace if a previous local run inserted it
+          extra_brace = (
               "const info=$('tw-info');if(info)info.innerText=twGame.floor>0?"
               "`Этаж ${twGame.floor}/9 пройден · след. x${TOWER_MULTS[twGame.floor].toFixed(2)}`:"
               "'Выбери дверь на 1-м этаже'}\n"
               "}\n"
               "function renderTowerHist(){"
           )
-          if broken_tower in h:
-              h = h.replace(broken_tower, fixed_tower, 1)
+          clean_tower = (
+              "const info=$('tw-info');if(info)info.innerText=twGame.floor>0?"
+              "`Этаж ${twGame.floor}/9 пройден · след. x${TOWER_MULTS[twGame.floor].toFixed(2)}`:"
+              "'Выбери дверь на 1-м этаже'}\n"
+              "function renderTowerHist(){"
+          )
+          if extra_brace in h:
+              h = h.replace(extra_brace, clean_tower, 1)
 
           old_boot = (
               "  function forceShow(){\n"
@@ -179,5 +180,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add bot.py index.html
-          git diff --cached --quiet || git commit -m "fix(boot): v995 fix JS syntax error blocking menu and harden startup"
+          git diff --cached --quiet || git commit -m "fix(boot): v995 remove extra brace and harden startup"
           git push
